@@ -173,15 +173,7 @@ export const M_SERIES_ROUND_LABELS = {
 // D30/D110: 12-15mm, D50: 16/20/24mm
 // User designs in landscape, printer rotates output
 export const D_SERIES_LABEL_SIZES = {
-  '40x12': { width: 40, height: 12 },
-  '30x12': { width: 30, height: 12 },
-  '22x12': { width: 22, height: 12 },
-  '12x12': { width: 12, height: 12 },
-  '30x14': { width: 30, height: 14 },
-  '22x14': { width: 22, height: 14 },
-  '40x15': { width: 40, height: 15 },
-  '30x15': { width: 30, height: 15 },
-  // D50 wider labels (16/20/24mm tape widths)
+  // D50 labels (16/20/24mm heights) — most common, listed first
   '44x16': { width: 44, height: 16 },
   '40x16': { width: 40, height: 16 },
   '30x16': { width: 30, height: 16 },
@@ -191,6 +183,15 @@ export const D_SERIES_LABEL_SIZES = {
   '30x20': { width: 30, height: 20 },
   '20x20': { width: 20, height: 20 },
   '40x24': { width: 40, height: 24 },
+  // D30/D110 labels (12/14/15mm heights)
+  '40x12': { width: 40, height: 12 },
+  '30x12': { width: 30, height: 12 },
+  '22x12': { width: 22, height: 12 },
+  '12x12': { width: 12, height: 12 },
+  '30x14': { width: 30, height: 14 },
+  '22x14': { width: 22, height: 14 },
+  '40x15': { width: 40, height: 15 },
+  '30x15': { width: 30, height: 15 },
 };
 
 // Round/circle labels for D-series printers - diameter in mm
