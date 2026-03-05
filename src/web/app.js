@@ -836,6 +836,23 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
     }
   }
 
+  // Add saved custom sizes from storage
+  const savedCustomSizes = getJSON(KEYS.CUSTOM_LABEL_SIZES, []);
+  if (savedCustomSizes.length > 0) {
+    const savedSeparator = document.createElement('option');
+    savedSeparator.disabled = true;
+    savedSeparator.textContent = '── Saved Sizes ──';
+    select.appendChild(savedSeparator);
+
+    for (const saved of savedCustomSizes) {
+      const option = document.createElement('option');
+      option.value = `saved_${saved.name}`;
+      const dims = saved.round ? `${saved.width}mm Round` : `${saved.width}x${saved.height}mm`;
+      option.textContent = `\u2605 ${saved.name} (${dims})`;
+      select.appendChild(option);
+    }
+  }
+
   // Add custom option
   const customOption = document.createElement('option');
   customOption.value = 'custom';
@@ -855,6 +872,22 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
   if (currentValue === 'multi-label') {
     // Keep multi-label mode if already in it
     select.value = 'multi-label';
+  } else if (currentValue && currentValue.startsWith('saved_')) {
+    // Restore saved custom size selection if it still exists
+    const savedExists = [...select.options].some(o => o.value === currentValue);
+    if (savedExists) {
+      select.value = currentValue;
+      $('#custom-size').classList.add('hidden');
+    } else {
+      select.value = defaultKey;
+      state.labelSize = { ...LABEL_SIZES[defaultKey] };
+      state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
+      state.renderer.clearCache();
+      updatePrintSize();
+      zoomToFitIfNeeded();
+      render();
+      $('#custom-size').classList.add('hidden');
+    }
   } else if (LABEL_SIZES[currentKey]) {
     select.value = currentKey;
     $('#custom-size').classList.add('hidden');
@@ -935,6 +968,23 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
       const option = document.createElement('option');
       option.value = key;
       option.textContent = key;
+      mobileSelect.appendChild(option);
+    }
+  }
+
+  // Add saved custom sizes from storage
+  const savedCustomSizes = getJSON(KEYS.CUSTOM_LABEL_SIZES, []);
+  if (savedCustomSizes.length > 0) {
+    const savedSeparator = document.createElement('option');
+    savedSeparator.disabled = true;
+    savedSeparator.textContent = '── Saved Sizes ──';
+    mobileSelect.appendChild(savedSeparator);
+
+    for (const saved of savedCustomSizes) {
+      const option = document.createElement('option');
+      option.value = `saved_${saved.name}`;
+      const dims = saved.round ? `${saved.width}mm Round` : `${saved.width}x${saved.height}mm`;
+      option.textContent = `\u2605 ${saved.name} (${dims})`;
       mobileSelect.appendChild(option);
     }
   }
@@ -2381,6 +2431,7 @@ function handleLabelSizeChange() {
     // Show multi-label configuration modal
     $('#custom-size').classList.add('hidden');
     showMultiLabelModal();
+    updateDeleteCustomSizeVisibility();
     return;
   } else if (value === 'custom') {
     $('#custom-size').classList.remove('hidden');
@@ -2392,6 +2443,15 @@ function handleLabelSizeChange() {
     const w = validateLabelWidth($('#custom-width').value);
     const h = validateLabelHeight($('#custom-height').value);
     state.labelSize = { width: w, height: h, round: false };
+  } else if (value.startsWith('saved_')) {
+    // Saved custom size selected
+    $('#custom-size').classList.add('hidden');
+    const sizeName = value.substring(6);
+    const savedSizes = getJSON(KEYS.CUSTOM_LABEL_SIZES, []);
+    const saved = savedSizes.find(s => s.name === sizeName);
+    if (saved) {
+      state.labelSize = { width: saved.width, height: saved.height, round: saved.round || false };
+    }
   } else {
     $('#custom-size').classList.add('hidden');
     const preset = LABEL_SIZES[value];
@@ -2399,6 +2459,9 @@ function handleLabelSizeChange() {
       state.labelSize = { ...preset };
     }
   }
+
+  // Update delete button visibility
+  updateDeleteCustomSizeVisibility();
 
   // Disable multi-label mode if switching to a single-label preset
   if (state.multiLabel.enabled) {
@@ -2460,6 +2523,97 @@ function handleCustomSizeChange() {
   if ($('#mobile-custom-width')) $('#mobile-custom-width').value = w;
   if ($('#mobile-custom-height')) $('#mobile-custom-height').value = h;
   if ($('#mobile-custom-round')) $('#mobile-custom-round').checked = isRound;
+}
+
+// =============================================================================
+// CUSTOM LABEL SIZE SAVE / DELETE
+// =============================================================================
+
+/**
+ * Save the current custom size dimensions with a user-provided name.
+ * Persists to storage and refreshes the label size dropdown.
+ */
+function saveCustomLabelSize() {
+  const w = parseInt($('#custom-width').value, 10);
+  const h = parseInt($('#custom-height').value, 10);
+  const isRound = $('#custom-round').checked;
+
+  if (!w || w < 10 || (!isRound && (!h || h < 10))) {
+    showError('Please enter valid dimensions before saving.', ErrorLevel.WARN);
+    return;
+  }
+
+  const defaultName = isRound ? `${w}mm Round` : `${w}x${h}mm`;
+  const name = prompt('Name for this custom size:', defaultName);
+  if (!name || !name.trim()) return; // User cancelled or empty
+
+  const trimmedName = name.trim();
+
+  // Load existing saved sizes
+  const savedSizes = getJSON(KEYS.CUSTOM_LABEL_SIZES, []);
+
+  // Check for duplicate name
+  if (savedSizes.some(s => s.name === trimmedName)) {
+    if (!confirm(`A saved size named "${trimmedName}" already exists. Replace it?`)) return;
+    // Remove the old one
+    const idx = savedSizes.findIndex(s => s.name === trimmedName);
+    if (idx !== -1) savedSizes.splice(idx, 1);
+  }
+
+  // Add new size
+  savedSizes.push({
+    name: trimmedName,
+    width: w,
+    height: isRound ? w : h,
+    round: isRound,
+  });
+
+  setJSON(KEYS.CUSTOM_LABEL_SIZES, savedSizes);
+
+  // Refresh dropdown and select the newly saved size
+  const deviceName = state.transport?.getDeviceName?.() || '';
+  const model = state.printSettings.printerModel;
+  updateLabelSizeDropdown(deviceName, model);
+
+  // Select the new saved size in the dropdown
+  const savedValue = `saved_${trimmedName}`;
+  $('#label-size').value = savedValue;
+  handleLabelSizeChange();
+}
+
+/**
+ * Delete the currently selected saved custom size.
+ */
+function deleteCustomLabelSize() {
+  const select = $('#label-size');
+  const value = select.value;
+  if (!value.startsWith('saved_')) return;
+
+  const sizeName = value.substring(6); // strip 'saved_' prefix
+  const savedSizes = getJSON(KEYS.CUSTOM_LABEL_SIZES, []);
+  const idx = savedSizes.findIndex(s => s.name === sizeName);
+  if (idx === -1) return;
+
+  if (!confirm(`Delete saved size "${sizeName}"?`)) return;
+
+  savedSizes.splice(idx, 1);
+  setJSON(KEYS.CUSTOM_LABEL_SIZES, savedSizes);
+
+  // Refresh dropdown and fall back to default
+  const deviceName = state.transport?.getDeviceName?.() || '';
+  const model = state.printSettings.printerModel;
+  updateLabelSizeDropdown(deviceName, model);
+  handleLabelSizeChange();
+}
+
+/**
+ * Update visibility of the delete button for saved custom sizes.
+ */
+function updateDeleteCustomSizeVisibility() {
+  const value = $('#label-size').value;
+  const isSavedCustom = value.startsWith('saved_');
+  $('#delete-custom-size')?.classList.toggle('hidden', !isSavedCustom);
+  $('#mobile-delete-custom-size')?.classList.toggle('hidden', !isSavedCustom);
 }
 
 // =============================================================================
@@ -6946,6 +7100,9 @@ function syncMobileLabelSize() {
   } else {
     mobileCustomSize?.classList.add('hidden');
   }
+
+  // Update delete button visibility for saved custom sizes
+  updateDeleteCustomSizeVisibility();
 }
 
 /**
@@ -6987,6 +7144,12 @@ function init() {
   $('#custom-width').addEventListener('change', handleCustomSizeChange);
   $('#custom-height').addEventListener('change', handleCustomSizeChange);
   $('#custom-round').addEventListener('change', handleCustomSizeChange);
+
+  // Save / delete custom label sizes
+  $('#save-custom-size')?.addEventListener('click', saveCustomLabelSize);
+  $('#delete-custom-size')?.addEventListener('click', deleteCustomLabelSize);
+  $('#mobile-save-custom-size')?.addEventListener('click', saveCustomLabelSize);
+  $('#mobile-delete-custom-size')?.addEventListener('click', deleteCustomLabelSize);
 
   // P12/A30 label length adjust buttons
   $('#length-plus')?.addEventListener('click', () => adjustLabelLength(5));

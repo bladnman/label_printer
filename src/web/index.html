@@ -169,7 +169,10 @@
               <input type="checkbox" id="custom-round" class="w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
               <span class="text-xs text-gray-500">Round</span>
             </label>
+            <button id="save-custom-size" class="ml-1 px-2 py-1 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Save this custom size for quick re-use">Save</button>
           </div>
+          <!-- Delete saved custom size (hidden by default, shown when a saved custom size is selected) -->
+          <button id="delete-custom-size" class="hidden ml-1 px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Delete this saved size">Delete</button>
         </div>
       </div>
 
@@ -1637,11 +1640,16 @@
               <input type="number" id="mobile-custom-height" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Height" min="10" max="200">
               <span class="text-base text-gray-400">mm</span>
             </div>
-            <label class="flex items-center gap-2 mt-2 cursor-pointer">
-              <input type="checkbox" id="mobile-custom-round" class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-              <span class="text-base text-gray-600">Round/Circle label</span>
-            </label>
+            <div class="flex items-center gap-2 mt-2">
+              <label class="flex items-center gap-2 flex-1 cursor-pointer">
+                <input type="checkbox" id="mobile-custom-round" class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                <span class="text-base text-gray-600">Round/Circle label</span>
+              </label>
+              <button id="mobile-save-custom-size" class="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Save this custom size">Save Size</button>
+            </div>
           </div>
+          <!-- Delete saved custom size (mobile, hidden by default) -->
+          <button id="mobile-delete-custom-size" class="hidden mt-2 w-full px-3 py-2 text-sm bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Delete this saved size">Delete Saved Size</button>
         </div>
 
         <!-- Connection -->
