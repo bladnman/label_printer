@@ -18,6 +18,7 @@ import {
   createQRElement,
   createShapeElement,
   createIconElement,
+  createEmojiElement,
   updateElement,
   deleteElement,
   duplicateElement,
@@ -49,6 +50,13 @@ import {
   getIconSvg,
   hasFilledVariant,
 } from './icon-pack.js';
+import {
+  getAllEmojis,
+  getEmojisByCategory,
+  getEmojiCategories,
+  searchEmojis,
+  getEmojiSvg,
+} from './emoji-pack.js';
 import {
   HandleType,
   getHandleAtPoint,
@@ -2313,6 +2321,7 @@ function updatePropertiesPanel() {
   $('#props-qr').classList.add('hidden');
   $('#props-shape').classList.add('hidden');
   $('#props-icon').classList.add('hidden');
+  $('#props-emoji').classList.add('hidden');
 
   // Show and populate type-specific panel
   switch (element.type) {
@@ -2434,6 +2443,17 @@ function updatePropertiesPanel() {
         filledBtn.classList.add('opacity-40', 'cursor-not-allowed');
       }
       $('#prop-icon-lock-ratio').checked = element.lockAspectRatio !== false;
+      break;
+
+    case 'emoji':
+      $('#props-emoji').classList.remove('hidden');
+      $('#prop-emoji-name').textContent = element.emojiName || 'Emoji';
+      // Render SVG preview
+      const emojiPreview = $('#prop-emoji-preview');
+      if (emojiPreview && element.emojiSvgContent) {
+        emojiPreview.innerHTML = '<svg class="w-8 h-8" viewBox="0 0 72 72">' + element.emojiSvgContent + '</svg>';
+      }
+      $('#prop-emoji-lock-ratio').checked = element.lockAspectRatio !== false;
       break;
   }
 
@@ -3322,9 +3342,9 @@ function handleCanvasMouseMove(e) {
       case 'resize':
         // Single element resize
         const resizeEl = state.dragStartElements[0];
-        // For images/icons with lockAspectRatio, preserve aspect by default (Shift to unlock)
+        // For images/icons/emojis with lockAspectRatio, preserve aspect by default (Shift to unlock)
         // For other elements, Shift preserves aspect
-        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
         const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
         modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
@@ -3937,7 +3957,7 @@ function handleCanvasPointerMove(e) {
 
       case 'resize': {
         const resizeEl = state.dragStartElements[0];
-        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
         const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
         modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
@@ -4383,7 +4403,7 @@ function handleCanvasTouchMove(e) {
 
     case 'resize': {
       const resizeEl = state.dragStartElements[0];
-      const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+      const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
       const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, isLockedType);
       modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
       break;
@@ -4701,6 +4721,8 @@ let iconPickerCategory = 'All';
 let iconPickerStyle = 'outline'; // 'outline' or 'filled'
 let iconPickerDebounceTimer = null;
 let iconFavorites = getJSON(KEYS.ICON_FAVORITES, []);
+let pickerMode = 'icons'; // 'icons' or 'emojis'
+let emojiFavorites = getJSON(KEYS.EMOJI_FAVORITES, []);
 
 function isIconFavorite(iconName) {
   return iconFavorites.includes(iconName);
@@ -4721,9 +4743,61 @@ function toggleIconFavorite(iconName) {
   populateIconGrid(getFilteredIcons());
 }
 
+function isEmojiFavorite(emojiName) {
+  return emojiFavorites.includes(emojiName);
+}
+
+function saveEmojiFavorites() {
+  setJSON(KEYS.EMOJI_FAVORITES, emojiFavorites);
+}
+
+function toggleEmojiFavorite(emojiName) {
+  if (isEmojiFavorite(emojiName)) {
+    emojiFavorites = emojiFavorites.filter(n => n !== emojiName);
+  } else {
+    emojiFavorites.push(emojiName);
+  }
+  saveEmojiFavorites();
+  buildIconCategoryTabs();
+  populateIconGrid(getFilteredIcons());
+}
+
+function isPickerFavorite(name) {
+  return pickerMode === 'emojis' ? isEmojiFavorite(name) : isIconFavorite(name);
+}
+
+function togglePickerFavorite(name) {
+  if (pickerMode === 'emojis') {
+    toggleEmojiFavorite(name);
+  } else {
+    toggleIconFavorite(name);
+  }
+}
+
 function getFilteredIcons() {
   const searchInput = $('#icon-picker-search');
   const query = searchInput ? searchInput.value.trim() : '';
+
+  if (pickerMode === 'emojis') {
+    let items;
+    if (iconPickerCategory === 'Favorites') {
+      items = getAllEmojis().filter(e => isEmojiFavorite(e.name));
+      if (query) {
+        const lowerQuery = query.toLowerCase();
+        items = items.filter(e => e.name.toLowerCase().includes(lowerQuery));
+      }
+    } else if (query) {
+      items = searchEmojis(query);
+      if (iconPickerCategory !== 'All') {
+        items = items.filter(e => e.category === iconPickerCategory);
+      }
+    } else if (iconPickerCategory === 'All') {
+      items = getAllEmojis();
+    } else {
+      items = getEmojisByCategory(iconPickerCategory);
+    }
+    return items;
+  }
 
   let icons;
   if (iconPickerCategory === 'Favorites') {
@@ -4759,7 +4833,9 @@ function showIconPicker() {
   // Reset category to All and style to outline
   iconPickerCategory = 'All';
   iconPickerStyle = 'outline';
+  pickerMode = 'icons';
   updateIconStyleToggle();
+  updatePickerModeToggle();
 
   // Build category tabs
   buildIconCategoryTabs();
@@ -4801,6 +4877,35 @@ function updateIconStyleToggle() {
 }
 
 /**
+ * Update the picker mode toggle button states (Icons/Emojis)
+ */
+function updatePickerModeToggle() {
+  const iconsBtn = $('#picker-mode-icons');
+  const emojisBtn = $('#picker-mode-emojis');
+  if (!iconsBtn || !emojisBtn) return;
+
+  const styleToggle = $('#icon-style-toggle');
+
+  if (pickerMode === 'icons') {
+    iconsBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg bg-gray-900 text-white';
+    emojisBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg text-gray-600 hover:bg-gray-100';
+    // Show style toggle for icons
+    if (styleToggle) styleToggle.classList.remove('hidden');
+  } else {
+    iconsBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg text-gray-600 hover:bg-gray-100';
+    emojisBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg bg-gray-900 text-white';
+    // Hide style toggle for emojis (no outline/filled variants)
+    if (styleToggle) styleToggle.classList.add('hidden');
+  }
+
+  // Update search placeholder
+  const searchInput = $('#icon-picker-search');
+  if (searchInput) {
+    searchInput.placeholder = pickerMode === 'emojis' ? 'Search emojis...' : 'Search icons...';
+  }
+}
+
+/**
  * Build the category filter tabs
  */
 function buildIconCategoryTabs() {
@@ -4808,13 +4913,15 @@ function buildIconCategoryTabs() {
   if (!container) return;
 
   const categories = [];
-  if (iconFavorites.length > 0) {
+  const favs = pickerMode === 'emojis' ? emojiFavorites : iconFavorites;
+  if (favs.length > 0) {
     categories.push('Favorites');
   }
-  categories.push('All', ...getCategories());
+  const sourceCategories = pickerMode === 'emojis' ? getEmojiCategories() : getCategories();
+  categories.push('All', ...sourceCategories);
 
   // If current category was Favorites but no favorites remain, reset to All
-  if (iconPickerCategory === 'Favorites' && iconFavorites.length === 0) {
+  if (iconPickerCategory === 'Favorites' && favs.length === 0) {
     iconPickerCategory = 'All';
   }
 
@@ -4854,22 +4961,34 @@ function populateIconGrid(icons) {
   const container = $('#icon-picker-grid');
   if (!container) return;
 
+  const isEmojiMode = pickerMode === 'emojis';
+  const emptyLabel = isEmojiMode ? 'No emojis found' : 'No icons found';
+
   if (!icons || icons.length === 0) {
-    container.innerHTML = '<div class="text-sm text-gray-400 text-center py-8 col-span-full">No icons found</div>';
+    container.innerHTML = `<div class="text-sm text-gray-400 text-center py-8 col-span-full">${emptyLabel}</div>`;
     return;
   }
 
-  const gridHtml = icons.map(icon => {
-    const hasFilled = hasFilledVariant(icon);
-    const previewStyle = iconPickerStyle === 'filled' && hasFilled ? 'filled' : 'outline';
-    const svgPreview = getIconSvg(icon, 32, 'black', 2, previewStyle);
-    const displayName = icon.name.replace(/-/g, ' ');
-    const isFav = isIconFavorite(icon.name);
+  const gridHtml = icons.map(item => {
+    const isEmoji = !!item.svgContent;
+    let svgPreview;
+    let opacityClass = '';
+
+    if (isEmoji) {
+      svgPreview = getEmojiSvg(item, 32, 'black');
+    } else {
+      const hasFilled = hasFilledVariant(item);
+      const previewStyle = iconPickerStyle === 'filled' && hasFilled ? 'filled' : 'outline';
+      svgPreview = getIconSvg(item, 32, 'black', 2, previewStyle);
+      opacityClass = iconPickerStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
+    }
+
+    const displayName = item.name.replace(/-/g, ' ');
+    const isFav = isEmoji ? isEmojiFavorite(item.name) : isIconFavorite(item.name);
     const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
     const starTitle = isFav ? 'Remove from favorites' : 'Add to favorites';
-    const opacityClass = iconPickerStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
-    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
-      <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-fav-icon="${icon.name}" title="${starTitle}">
+    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}" data-icon-name="${item.name}" data-icon-category="${item.category}" data-is-emoji="${isEmoji}" title="${displayName}">
+      <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-fav-icon="${item.name}" data-fav-emoji="${isEmoji}" title="${starTitle}">
         <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
       </span>
       <div class="w-10 h-10 flex items-center justify-center">${svgPreview}</div>
@@ -4879,21 +4998,37 @@ function populateIconGrid(icons) {
 
   container.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>`;
 
-  // Add click handlers for icon selection
+  // Add click handlers for icon/emoji selection
   container.querySelectorAll('.icon-grid-item').forEach(btn => {
     btn.addEventListener('click', () => {
-      const iconName = btn.dataset.iconName;
-      const iconCategory = btn.dataset.iconCategory;
-      // Find the full icon object
-      const allIcons = iconPickerCategory === 'All' ? getAllIcons() : getIconsByCategory(iconPickerCategory);
-      const searchInput = $('#icon-picker-search');
-      const query = searchInput ? searchInput.value.trim() : '';
-      let iconList = query ? searchIcons(query) : allIcons;
-      const icon = iconList.find(i => i.name === iconName && i.category === iconCategory)
-        || getAllIcons().find(i => i.name === iconName);
-      if (icon) {
-        addIconElement(icon, iconPickerStyle);
-        hideIconPicker();
+      const itemName = btn.dataset.iconName;
+      const itemCategory = btn.dataset.iconCategory;
+      const isEmoji = btn.dataset.isEmoji === 'true';
+
+      if (isEmoji) {
+        // Find the full emoji object
+        const allEmojis = iconPickerCategory === 'All' ? getAllEmojis() : getEmojisByCategory(iconPickerCategory);
+        const searchInput = $('#icon-picker-search');
+        const query = searchInput ? searchInput.value.trim() : '';
+        let emojiList = query ? searchEmojis(query) : allEmojis;
+        const emoji = emojiList.find(e => e.name === itemName && e.category === itemCategory)
+          || getAllEmojis().find(e => e.name === itemName);
+        if (emoji) {
+          addEmojiElement(emoji);
+          hideIconPicker();
+        }
+      } else {
+        // Find the full icon object
+        const allIcons = iconPickerCategory === 'All' ? getAllIcons() : getIconsByCategory(iconPickerCategory);
+        const searchInput = $('#icon-picker-search');
+        const query = searchInput ? searchInput.value.trim() : '';
+        let iconList = query ? searchIcons(query) : allIcons;
+        const icon = iconList.find(i => i.name === itemName && i.category === itemCategory)
+          || getAllIcons().find(i => i.name === itemName);
+        if (icon) {
+          addIconElement(icon, iconPickerStyle);
+          hideIconPicker();
+        }
       }
     });
   });
@@ -4903,8 +5038,13 @@ function populateIconGrid(icons) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
-      const iconName = btn.dataset.favIcon;
-      toggleIconFavorite(iconName);
+      const itemName = btn.dataset.favIcon;
+      const isEmoji = btn.dataset.favEmoji === 'true';
+      if (isEmoji) {
+        toggleEmojiFavorite(itemName);
+      } else {
+        toggleIconFavorite(itemName);
+      }
     });
   });
 }
@@ -4929,6 +5069,27 @@ function addIconElement(icon, style = 'outline') {
   autoCloneIfEnabled();
   selectElement(element.id);
   setStatus(`Icon "${icon.name}" added`);
+}
+
+/**
+ * Add an emoji element to the canvas
+ * @param {Object} emoji - Emoji object from emoji-pack
+ */
+function addEmojiElement(emoji) {
+  saveHistory();
+  const dims = state.renderer.getSingleLabelDimensions();
+  const size = Math.min(dims.width, dims.height) * 0.4;
+  const element = createEmojiElement(emoji, {
+    x: (dims.width - size) / 2,
+    y: (dims.height - size) / 2,
+    width: size,
+    height: size,
+    zone: state.activeZone,
+  });
+  state.elements.push(element);
+  autoCloneIfEnabled();
+  selectElement(element.id);
+  setStatus(`Emoji "${emoji.name}" added`);
 }
 
 /**
@@ -5658,6 +5819,8 @@ function getElementLabel(el) {
       return shapeNames[el.shapeType] || 'Shape';
     case 'icon':
       return el.iconName ? `Icon: ${el.iconName}` : 'Icon';
+    case 'emoji':
+      return el.emojiName ? `Emoji: ${el.emojiName}` : 'Emoji';
     default:
       return 'Element';
   }
@@ -6516,6 +6679,8 @@ function populateMobileProps() {
     shape: selected.shapeType ? selected.shapeType.charAt(0).toUpperCase() + selected.shapeType.slice(1) : 'Shape',
     barcode: 'Barcode',
     qr: 'QR Code',
+    icon: 'Icon',
+    emoji: 'Emoji',
   };
   title.textContent = typeNames[selected.type] || 'Properties';
 
@@ -7580,6 +7745,24 @@ function init() {
     filterIconGrid();
   });
 
+  // Icon picker mode toggle (Icons/Emojis)
+  $('#picker-mode-icons').addEventListener('click', () => {
+    if (pickerMode === 'icons') return;
+    pickerMode = 'icons';
+    iconPickerCategory = 'All';
+    updatePickerModeToggle();
+    buildIconCategoryTabs();
+    filterIconGrid();
+  });
+  $('#picker-mode-emojis').addEventListener('click', () => {
+    if (pickerMode === 'emojis') return;
+    pickerMode = 'emojis';
+    iconPickerCategory = 'All';
+    updatePickerModeToggle();
+    buildIconCategoryTabs();
+    filterIconGrid();
+  });
+
   // Shape dropdown toggle
   $('#add-shape-btn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -7938,6 +8121,15 @@ function init() {
   $('#prop-icon-lock-ratio').addEventListener('change', (e) => {
     const element = getSelected();
     if (element && element.type === 'icon') {
+      saveHistory();
+      modifyElement(element.id, { lockAspectRatio: e.target.checked });
+    }
+  });
+
+  // Emoji lock aspect ratio checkbox
+  $('#prop-emoji-lock-ratio').addEventListener('change', (e) => {
+    const element = getSelected();
+    if (element && element.type === 'emoji') {
       saveHistory();
       modifyElement(element.id, { lockAspectRatio: e.target.checked });
     }

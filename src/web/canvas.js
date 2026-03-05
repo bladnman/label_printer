@@ -6,6 +6,7 @@
 import { drawHandles, drawGroupHandles } from './handles.js';
 import { logError, ErrorLevel } from './utils/errors.js';
 import { getIconSvg, hasFilledVariant } from './icon-pack.js';
+import { getEmojiSvg } from './emoji-pack.js';
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
 const PX_PER_MM = 8;
@@ -889,6 +890,9 @@ export class CanvasRenderer {
       case 'icon':
         this.renderIconElement(element, width, height);
         break;
+      case 'emoji':
+        this.renderEmojiElement(element, width, height);
+        break;
     }
 
     this.ctx.restore();
@@ -1407,6 +1411,56 @@ export class CanvasRenderer {
         this.loadingImages.delete(svgKey);
         URL.revokeObjectURL(url);
         logError(`Icon load error for element: ${element.id}`, 'renderIcon', ErrorLevel.WARNING);
+      };
+      img.src = url;
+      this._addToImageCache(cacheKey, img);
+    }
+
+    if (img.complete && img.naturalWidth > 0) {
+      this.ctx.drawImage(img, -width / 2, -height / 2, width, height);
+    }
+  }
+
+  /**
+   * Render emoji element (centered at origin)
+   * Converts SVG to Image via Blob URL, caches for performance
+   */
+  renderEmojiElement(element, width, height) {
+    const { emojiSvgContent } = element;
+
+    if (!emojiSvgContent) return;
+
+    // Build a cache key from emoji content
+    const cacheKey = `emoji_${element.id}`;
+    const svgString = '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' + emojiSvgContent + '</svg>';
+    const svgKey = `${cacheKey}_${svgString.length}`;
+
+    // Get or create cached image
+    let img = this._getFromImageCache(cacheKey);
+
+    if (!img || img._svgKey !== svgKey) {
+      // Skip if this exact emoji is already loading
+      if (this.loadingImages.has(svgKey)) {
+        return;
+      }
+
+      this.loadingImages.add(svgKey);
+      const blob = new Blob([svgString], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+
+      img = new Image();
+      img._svgKey = svgKey;
+      img.onload = () => {
+        this.loadingImages.delete(svgKey);
+        URL.revokeObjectURL(url);
+        if (this.onAsyncLoad) {
+          this.onAsyncLoad();
+        }
+      };
+      img.onerror = () => {
+        this.loadingImages.delete(svgKey);
+        URL.revokeObjectURL(url);
+        logError(`Emoji load error for element: ${element.id}`, 'renderEmoji', ErrorLevel.WARNING);
       };
       img.src = url;
       this._addToImageCache(cacheKey, img);

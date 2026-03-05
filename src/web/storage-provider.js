@@ -25,6 +25,7 @@ export const KEYS = {
   MULTI_LABEL_PRESETS: 'phomymo_multi_label_presets',
   LOCAL_FONTS_ENABLED: 'phomymo_local_fonts_enabled',
   ICON_FAVORITES: 'iconFavorites',
+  EMOJI_FAVORITES: 'emojiFavorites',
   INFO_SEEN: 'phomymo_info_seen',
   PRINT_SETTINGS: 'phomymo_print_settings',
   SELECTED_LABEL_SIZE: 'phomymo_selected_label_size',

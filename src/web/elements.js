@@ -148,6 +148,30 @@ export function createIconElement(iconData, options = {}) {
 }
 
 /**
+ * Create an emoji element
+ * @param {Object} emojiData - Emoji object from emoji-pack { name, hexcode, emoji, category, tags, svgContent }
+ * @param {object} options - Position, size, and rendering options
+ */
+export function createEmojiElement(emojiData, options = {}) {
+  return {
+    id: generateId(),
+    type: 'emoji',
+    zone: options.zone ?? 0,
+    x: options.x ?? 50,
+    y: options.y ?? 50,
+    width: options.width ?? 80,
+    height: options.height ?? 80,
+    rotation: options.rotation ?? 0,
+    // Emoji-specific
+    emojiName: emojiData.name,
+    emojiHexcode: emojiData.hexcode,
+    emojiCategory: emojiData.category,
+    emojiSvgContent: emojiData.svgContent,
+    emojiTags: emojiData.tags,
+  };
+}
+
+/**
  * Update element properties
  */
 export function updateElement(elements, id, changes) {
