@@ -126,76 +126,77 @@ export class BLETransport {
       }
     }
 
-    // No paired device worked - show picker
-    // May need multiple picker selections due to "Unsupported device" issue on first pairing
-    for (let pickerAttempt = 0; pickerAttempt < 3; pickerAttempt++) {
-      console.log('Showing device picker...');
+    // Show device picker once
+    console.log('Showing device picker...');
+    const optionalServices = BLE.ALT_SERVICE_UUIDS || [BLE.SERVICE_UUID];
 
-      // Include all potential service UUIDs for different printer models
-      const optionalServices = BLE.ALT_SERVICE_UUIDS || [BLE.SERVICE_UUID];
-
-      if (showAllDevices) {
-        // User requested to see all devices (Shift+Click on Connect)
-        console.log('Showing ALL Bluetooth devices (filter bypassed)');
+    if (showAllDevices) {
+      console.log('Showing ALL Bluetooth devices (filter bypassed)');
+      this.device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices,
+      });
+    } else {
+      try {
+        this.device = await navigator.bluetooth.requestDevice({
+          filters: [
+            { namePrefix: 'M' },      // M110, M220, M260, etc.
+            { namePrefix: 'D' },      // D30, D110, etc.
+            { namePrefix: 'P' },      // P12, P12 Pro, PM-241
+            { namePrefix: 'Q' },      // M110S (advertises as Q199E... pattern)
+            { namePrefix: 'T' },      // T02
+            { namePrefix: 'A' },      // A30
+            { namePrefix: 'Mr.in' },  // Mr.in series
+            { namePrefix: 'Phomemo' },
+          ],
+          optionalServices,
+        });
+      } catch (filterError) {
+        console.log('Name filter failed, trying acceptAllDevices:', filterError.message);
         this.device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices,
         });
-      } else {
-        // Use name prefix filter to show Phomemo printers
-        // This helps filter out ghost devices while still showing the printer
-        try {
-          this.device = await navigator.bluetooth.requestDevice({
-            filters: [
-              { namePrefix: 'M' },      // M110, M220, M260, etc.
-              { namePrefix: 'D' },      // D30, D110, etc.
-              { namePrefix: 'P' },      // P12, P12 Pro, PM-241
-              { namePrefix: 'Q' },      // M110S (advertises as Q199E... pattern)
-              { namePrefix: 'T' },      // T02
-              { namePrefix: 'A' },      // A30
-              { namePrefix: 'Mr.in' },  // Mr.in series
-              { namePrefix: 'Phomemo' },
-            ],
-            optionalServices,
-          });
-        } catch (filterError) {
-          console.log('Name filter failed, trying acceptAllDevices:', filterError.message);
-          this.device = await navigator.bluetooth.requestDevice({
-            acceptAllDevices: true,
-            optionalServices,
-          });
-        }
       }
+    }
 
-      // Log device name prominently so users can report unrecognized devices
-      console.log('═══════════════════════════════════════════════════');
-      console.log('SELECTED DEVICE NAME:', this.device.name);
-      console.log('If this device is not recognized, please report this name');
-      console.log('═══════════════════════════════════════════════════');
+    const selectedDeviceName = this.device.name;
+    console.log('═══════════════════════════════════════════════════');
+    console.log('SELECTED DEVICE NAME:', selectedDeviceName);
+    console.log('If this device is not recognized, please report this name');
+    console.log('═══════════════════════════════════════════════════');
 
-      // Wait for device to be ready
+    // Try connecting — if "Unsupported" error, get a fresh device handle via getDevices()
+    // instead of showing the picker again
+    for (let attempt = 0; attempt < 3; attempt++) {
       await this.waitForDeviceReady();
 
       try {
-        // Try to connect with retries
         await this.retryWithBackoff(
           () => this.connectGATT(),
           BLE.MAX_RETRIES,
           BLE.INITIAL_RETRY_DELAY_MS,
-          (attempt, error) => console.log(`Connection attempt ${attempt} failed, retrying...`)
+          (retryNum, error) => console.log(`Connection attempt ${retryNum} failed, retrying...`)
         );
         return true; // Success!
       } catch (error) {
-        // If we get "Unsupported device", the device object from this requestDevice is broken
-        // Clear it and try getting a fresh one from the picker
-        if (error.message && error.message.includes('Unsupported')) {
-          console.log('Device object appears broken, will request fresh device from picker...');
+        if (error.message && error.message.includes('Unsupported') && 'getDevices' in navigator.bluetooth) {
+          console.log(`Device handle broken (attempt ${attempt + 1}/3), getting fresh handle via getDevices()...`);
           this.device = null;
-          // Small delay before showing picker again
-          await this.delay(500);
-          continue; // Try picker again
+          await this.delay(1000);
+
+          // Get a fresh device handle without showing picker
+          const devices = await navigator.bluetooth.getDevices();
+          const freshDevice = devices.find(d => d.name === selectedDeviceName);
+          if (freshDevice) {
+            console.log('Got fresh device handle for:', selectedDeviceName);
+            this.device = freshDevice;
+            continue; // Retry GATT with fresh handle
+          }
+          console.log('Could not get fresh handle, device not in paired list');
+          throw error;
         }
-        throw error; // Other errors, propagate up
+        throw error;
       }
     }
 
