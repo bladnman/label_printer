@@ -65,8 +65,9 @@ export class BLETransport {
    * Main connect method
    * @param {Object} options - Connection options
    * @param {boolean} options.showAllDevices - If true, show all Bluetooth devices instead of filtering
+   * @param {string|null} options.lastPrinterName - Name of last connected printer to try auto-reconnecting
    */
-  async connect({ showAllDevices = false } = {}) {
+  async connect({ showAllDevices = false, lastPrinterName = null } = {}) {
     if (!BLETransport.isAvailable()) {
       throw new Error('Bluetooth not supported');
     }
@@ -93,12 +94,36 @@ export class BLETransport {
       }
     }
 
-    // Skip trying previously paired devices - they're often "ghost" entries
-    // that give "Unsupported device" errors. Go straight to picker where
-    // the user can select the device showing signal strength.
-    if ('getDevices' in navigator.bluetooth) {
-      const devices = await navigator.bluetooth.getDevices();
-      console.log('Skipping paired devices (may be ghosts):', devices.map(d => d.name).join(', ') || 'none');
+    // Try reconnecting to last remembered printer via getDevices() API
+    // This works without a user gesture for previously authorized devices
+    if (lastPrinterName && 'getDevices' in navigator.bluetooth) {
+      try {
+        const devices = await navigator.bluetooth.getDevices();
+        const lastDevice = devices.find(d => d.name === lastPrinterName);
+        if (lastDevice) {
+          console.log('Found remembered printer in paired devices:', lastPrinterName);
+          this.device = lastDevice;
+          try {
+            await this.retryWithBackoff(
+              () => this.connectGATT(),
+              BLE.MAX_RETRIES,
+              BLE.INITIAL_RETRY_DELAY_MS,
+              (attempt, error) => console.log(`Auto-reconnect attempt ${attempt} failed: ${error.message}`)
+            );
+            console.log('Auto-reconnected to remembered printer:', lastPrinterName);
+            return true;
+          } catch (e) {
+            console.log('Auto-reconnect to remembered printer failed:', e.message);
+            this.device = null;
+            // Fall through to picker
+          }
+        } else {
+          console.log('Remembered printer not found in paired devices:', lastPrinterName,
+            '(available:', devices.map(d => d.name).join(', ') || 'none', ')');
+        }
+      } catch (e) {
+        console.log('getDevices() failed:', e.message);
+      }
     }
 
     // No paired device worked - show picker

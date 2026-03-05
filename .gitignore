@@ -2,6 +2,8 @@
 *.md
 !README.md
 node_modules/
+dist/
+src-tauri/target/
 
 # Site-specific SEO files (contain domain-specific URLs)
 src/web/sitemap.xml

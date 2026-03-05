@@ -2564,6 +2564,17 @@ function saveCustomLabelSize() {
     return;
   }
 
+  // Warn if dimensions don't match any preset for the current printer type
+  const connDeviceName = state.transport?.getDeviceName?.() || '';
+  const connModel = state.printSettings.printerModel;
+  if (isDSeriesPrinter(connDeviceName, connModel)) {
+    const labelHeight = isRound ? w : h;
+    const maxPresetHeight = 24; // Largest D-series label width (D50)
+    if (labelHeight > maxPresetHeight) {
+      if (!confirm(`Warning: Height ${labelHeight}mm exceeds D-series maximum (~${maxPresetHeight}mm).\nThe printer may silently ignore prints with this size.\n\nSave anyway?`)) return;
+    }
+  }
+
   const defaultName = isRound ? `${w}mm Round` : `${w}x${h}mm`;
   const name = prompt('Name for this custom size:', defaultName);
   if (!name || !name.trim()) return; // User cancelled or empty
@@ -5027,7 +5038,9 @@ async function handleConnect(event) {
       state.transport = USBTransport.getShared();
     }
 
-    await state.transport.connect({ showAllDevices });
+    // Pass last printer name for auto-reconnect (BLE only)
+    const lastPrinterName = isBLE ? getString(KEYS.LAST_PRINTER, null) : null;
+    await state.transport.connect({ showAllDevices, lastPrinterName });
 
     if (!state.transport.isConnected()) {
       throw new Error('Connection failed');
@@ -5037,6 +5050,12 @@ async function handleConnect(event) {
 
     // Check device recognition and handle accordingly
     const deviceName = state.transport.getDeviceName?.() || '';
+
+    // Remember this printer for next session auto-reconnect
+    if (deviceName) {
+      setString(KEYS.LAST_PRINTER, deviceName);
+    }
+
     const recognized = isDeviceRecognized(deviceName);
     const savedModel = getSavedDeviceModel(deviceName);
     const printerModel = state.printSettings.printerModel;
@@ -5149,6 +5168,17 @@ async function handlePrint() {
     const rasterData = isRotatedPrinter(deviceName, printerModel)
       ? state.renderer.getRasterDataRaw(elementsToRender, ditherMode)
       : state.renderer.getRasterData(elementsToRender, printerWidth, printerDpi, ditherMode, printerAlignment);
+
+    // Warn if D-series label dimensions might be too large for the printer
+    if (isDSeriesPrinter(deviceName, printerModel)) {
+      const rotatedWidthMm = state.labelSize.height; // height becomes width after rotation
+      const maxPresetHeightMm = 24; // largest D-series preset (D50 24mm labels)
+      if (rotatedWidthMm > maxPresetHeightMm) {
+        setStatus(`Warning: Label height ${rotatedWidthMm}mm may exceed printer capacity (max ~${maxPresetHeightMm}mm). Print may silently fail.`);
+        console.warn(`D-series warning: label height ${rotatedWidthMm}mm exceeds max preset ${maxPresetHeightMm}mm — printer may ignore data`);
+        await new Promise(r => setTimeout(r, 2000)); // Show warning briefly
+      }
+    }
 
     // Print multiple copies if requested
     for (let copy = 1; copy <= copies; copy++) {
@@ -7380,6 +7410,22 @@ function init() {
         }
       }
       // If saved value doesn't exist, updateLabelSizeDropdown already set a sensible default
+    }
+  }
+
+  // Show last connected printer name on connect button as a hint
+  {
+    const lastPrinter = getString(KEYS.LAST_PRINTER, null);
+    if (lastPrinter) {
+      const connectBtn = $('#connect-btn');
+      if (connectBtn) {
+        connectBtn.textContent = `Connect (${lastPrinter})`;
+        connectBtn.title = `Last connected: ${lastPrinter}. Click to reconnect.`;
+      }
+      const mobileConnectBtn = $('#mobile-connect-btn');
+      if (mobileConnectBtn) {
+        mobileConnectBtn.title = `Last connected: ${lastPrinter}`;
+      }
     }
   }
 

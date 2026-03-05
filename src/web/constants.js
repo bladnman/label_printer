@@ -169,7 +169,8 @@ export const M_SERIES_ROUND_LABELS = {
   '50mm Round': { width: 50, height: 50, round: true },
 };
 
-// D-series printers (D30, D110) - max width is 12-15mm
+// D-series printers (D30, D110, D50) - label width (height in app) varies by model
+// D30/D110: 12-15mm, D50: 16/20/24mm
 // User designs in landscape, printer rotates output
 export const D_SERIES_LABEL_SIZES = {
   '40x12': { width: 40, height: 12 },
@@ -180,11 +181,22 @@ export const D_SERIES_LABEL_SIZES = {
   '22x14': { width: 22, height: 14 },
   '40x15': { width: 40, height: 15 },
   '30x15': { width: 30, height: 15 },
+  // D50 wider labels (16/20/24mm tape widths)
+  '44x16': { width: 44, height: 16 },
+  '40x16': { width: 40, height: 16 },
+  '30x16': { width: 30, height: 16 },
+  '60x20': { width: 60, height: 20 },
+  '50x20': { width: 50, height: 20 },
+  '40x20': { width: 40, height: 20 },
+  '30x20': { width: 30, height: 20 },
+  '20x20': { width: 20, height: 20 },
+  '40x24': { width: 40, height: 24 },
 };
 
 // Round/circle labels for D-series printers - diameter in mm
 export const D_SERIES_ROUND_LABELS = {
   '14mm Round': { width: 14, height: 14, round: true },
+  '20mm Round': { width: 20, height: 20, round: true },
 };
 
 // Tape printers (P12, A30) - continuous tape with variable widths
