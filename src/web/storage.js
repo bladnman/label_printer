@@ -2,22 +2,13 @@
  * localStorage persistence for Phomymo label designs
  */
 
-import { STORAGE_KEYS } from './constants.js';
-
-const STORAGE_KEY = STORAGE_KEYS.DESIGNS;
-const MULTI_LABEL_PRESETS_KEY = STORAGE_KEYS.MULTI_LABEL_PRESETS;
+import { getJSON, setJSON, KEYS } from './storage-provider.js';
 
 /**
  * Get all saved designs from localStorage
  */
 function getAllDesigns() {
-  try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    return data ? JSON.parse(data) : {};
-  } catch (e) {
-    console.error('Failed to load designs:', e);
-    return {};
-  }
+  return getJSON(KEYS.DESIGNS, {});
 }
 
 /**
@@ -25,7 +16,7 @@ function getAllDesigns() {
  */
 function setAllDesigns(designs) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(designs));
+    setJSON(KEYS.DESIGNS, designs);
     return true;
   } catch (e) {
     console.error('Failed to save designs:', e);
@@ -244,13 +235,7 @@ export function getStorageInfo() {
  * @returns {object} - { presetName: { labelWidth, labelHeight, labelsAcross, gapMm }, ... }
  */
 export function getMultiLabelPresets() {
-  try {
-    const data = localStorage.getItem(MULTI_LABEL_PRESETS_KEY);
-    return data ? JSON.parse(data) : {};
-  } catch (e) {
-    console.error('Failed to load multi-label presets:', e);
-    return {};
-  }
+  return getJSON(KEYS.MULTI_LABEL_PRESETS, {});
 }
 
 /**
@@ -271,13 +256,8 @@ export function saveMultiLabelPreset(name, config) {
     gapMm: config.gapMm,
   };
 
-  try {
-    localStorage.setItem(MULTI_LABEL_PRESETS_KEY, JSON.stringify(presets));
-    return true;
-  } catch (e) {
-    console.error('Failed to save multi-label preset:', e);
-    throw new Error('Failed to save preset');
-  }
+  setJSON(KEYS.MULTI_LABEL_PRESETS, presets);
+  return true;
 }
 
 /**
@@ -291,13 +271,8 @@ export function deleteMultiLabelPreset(name) {
   }
 
   delete presets[name];
-  try {
-    localStorage.setItem(MULTI_LABEL_PRESETS_KEY, JSON.stringify(presets));
-    return true;
-  } catch (e) {
-    console.error('Failed to delete multi-label preset:', e);
-    return false;
-  }
+  setJSON(KEYS.MULTI_LABEL_PRESETS, presets);
+  return true;
 }
 
 /**

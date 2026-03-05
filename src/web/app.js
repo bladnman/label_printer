@@ -87,7 +87,6 @@ import {
   HISTORY,
   GUIDES,
   TOUCH,
-  STORAGE_KEYS,
   M_SERIES_LABEL_SIZES,
   M_SERIES_ROUND_LABELS,
   D_SERIES_LABEL_SIZES,
@@ -95,6 +94,7 @@ import {
   TAPE_LABEL_SIZES,
   PM241_LABEL_SIZES,
 } from './constants.js';
+import { getJSON, setJSON, getString, setString, getBoolean, setBoolean, KEYS } from './storage-provider.js';
 import {
   bindCheckbox,
   bindToggleButton,
@@ -110,10 +110,6 @@ import {
   configureErrorHandlers,
   safeAsync,
   trySafe,
-  safeJsonParse,
-  safeJsonStringify,
-  safeStorageGet,
-  safeStorageSet,
   showError,
   logError,
   ErrorLevel,
@@ -236,15 +232,15 @@ const state = {
   },
 };
 
-// Note: GUIDES.SNAP_THRESHOLD, HISTORY.MAX_SIZE, and STORAGE_KEYS are imported from constants.js
+// Note: GUIDES.SNAP_THRESHOLD, HISTORY.MAX_SIZE are imported from constants.js
+// Storage keys (KEYS) and helpers are imported from storage-provider.js
 
 /**
  * Get saved device-to-model mappings from localStorage
  * @returns {Object} Map of deviceName -> printerModel
  */
 function getDeviceMappings() {
-  const saved = safeStorageGet(STORAGE_KEYS.DEVICE_MAPPING);
-  return safeJsonParse(saved, {});
+  return getJSON(KEYS.DEVICE_MAPPING, {});
 }
 
 /**
@@ -256,7 +252,7 @@ function saveDeviceMapping(deviceName, printerModel) {
   if (!deviceName) return;
   const mappings = getDeviceMappings();
   mappings[deviceName] = printerModel;
-  safeStorageSet(STORAGE_KEYS.DEVICE_MAPPING, safeJsonStringify(mappings));
+  setJSON(KEYS.DEVICE_MAPPING, mappings);
 }
 
 /**
@@ -312,7 +308,7 @@ async function loadLocalFonts() {
     state.localFontsEnabled = true;
 
     // Persist preference
-    localStorage.setItem(STORAGE_KEYS.LOCAL_FONTS_ENABLED, 'true');
+    setBoolean(KEYS.LOCAL_FONTS_ENABLED, true);
 
     // Update all font dropdowns
     updateFontDropdowns();
@@ -376,7 +372,7 @@ async function initLocalFonts() {
   }
 
   // Check if user previously enabled local fonts
-  const wasEnabled = localStorage.getItem(STORAGE_KEYS.LOCAL_FONTS_ENABLED) === 'true';
+  const wasEnabled = getBoolean(KEYS.LOCAL_FONTS_ENABLED, false);
 
   if (wasEnabled) {
     // Auto-load fonts (permission should be remembered)
@@ -1017,19 +1013,14 @@ function saveTapeWidthForDevice() {
   const deviceName = state.transport?.getDeviceName?.();
   if (!deviceName) return;
 
-  try {
-    const stored = localStorage.getItem(STORAGE_KEYS.DEVICE_MAPPING) || '{}';
-    const mapping = JSON.parse(stored);
+  const mapping = getJSON(KEYS.DEVICE_MAPPING, {});
 
-    if (!mapping[deviceName]) {
-      mapping[deviceName] = {};
-    }
-    mapping[deviceName].tapeWidth = state.tapeWidth;
-
-    localStorage.setItem(STORAGE_KEYS.DEVICE_MAPPING, JSON.stringify(mapping));
-  } catch (e) {
-    console.warn('Failed to save tape width preference:', e);
+  if (!mapping[deviceName]) {
+    mapping[deviceName] = {};
   }
+  mapping[deviceName].tapeWidth = state.tapeWidth;
+
+  setJSON(KEYS.DEVICE_MAPPING, mapping);
 }
 
 /**
@@ -1038,13 +1029,8 @@ function saveTapeWidthForDevice() {
  * @returns {number} Tape width in mm (default 12)
  */
 function loadTapeWidthForDevice(deviceName) {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEYS.DEVICE_MAPPING) || '{}';
-    const mapping = JSON.parse(stored);
-    return mapping[deviceName]?.tapeWidth || 12;
-  } catch (e) {
-    return 12;
-  }
+  const mapping = getJSON(KEYS.DEVICE_MAPPING, {});
+  return mapping[deviceName]?.tapeWidth || 12;
 }
 
 /**
@@ -2659,7 +2645,7 @@ function autoCloneIfEnabled() {
  * Load multi-label presets from localStorage
  */
 function loadMultiLabelPresets() {
-  const presets = safeJsonParse(safeStorageGet(STORAGE_KEYS.MULTI_LABEL_PRESETS), {});
+  const presets = getJSON(KEYS.MULTI_LABEL_PRESETS, {});
   const select = $('#multi-label-preset');
 
   // Clear existing options (except first)
@@ -2683,7 +2669,7 @@ function saveMultiLabelPreset() {
   const name = prompt('Enter preset name:');
   if (!name || !name.trim()) return;
 
-  const presets = safeJsonParse(safeStorageGet(STORAGE_KEYS.MULTI_LABEL_PRESETS), {});
+  const presets = getJSON(KEYS.MULTI_LABEL_PRESETS, {});
 
   presets[name.trim()] = {
     labelWidth: parseFloat($('#multi-label-width').value) || 10,
@@ -2692,7 +2678,7 @@ function saveMultiLabelPreset() {
     gapMm: parseFloat($('#multi-label-gap').value) || 2,
   };
 
-  safeStorageSet(STORAGE_KEYS.MULTI_LABEL_PRESETS, safeJsonStringify(presets));
+  setJSON(KEYS.MULTI_LABEL_PRESETS, presets);
   loadMultiLabelPresets();
   showToast(`Preset "${name.trim()}" saved`, 'success');
 }
@@ -2701,7 +2687,7 @@ function saveMultiLabelPreset() {
  * Load a multi-label preset
  */
 function loadMultiLabelPreset(name) {
-  const presets = safeJsonParse(safeStorageGet(STORAGE_KEYS.MULTI_LABEL_PRESETS), {});
+  const presets = getJSON(KEYS.MULTI_LABEL_PRESETS, {});
   const preset = presets[name];
 
   if (preset) {
@@ -2727,9 +2713,9 @@ function deleteMultiLabelPreset() {
 
   if (!confirm(`Delete preset "${name}"?`)) return;
 
-  const presets = safeJsonParse(safeStorageGet(STORAGE_KEYS.MULTI_LABEL_PRESETS), {});
+  const presets = getJSON(KEYS.MULTI_LABEL_PRESETS, {});
   delete presets[name];
-  safeStorageSet(STORAGE_KEYS.MULTI_LABEL_PRESETS, safeJsonStringify(presets));
+  setJSON(KEYS.MULTI_LABEL_PRESETS, presets);
 
   loadMultiLabelPresets();
   select.value = '';
@@ -4514,14 +4500,14 @@ function addShapeElement(shapeType = 'rectangle') {
 
 let iconPickerCategory = 'All';
 let iconPickerDebounceTimer = null;
-let iconFavorites = JSON.parse(localStorage.getItem('iconFavorites') || '[]');
+let iconFavorites = getJSON(KEYS.ICON_FAVORITES, []);
 
 function isIconFavorite(iconName) {
   return iconFavorites.includes(iconName);
 }
 
 function saveIconFavorites() {
-  localStorage.setItem('iconFavorites', JSON.stringify(iconFavorites));
+  setJSON(KEYS.ICON_FAVORITES, iconFavorites);
 }
 
 function toggleIconFavorite(iconName) {
@@ -4999,14 +4985,14 @@ function showInfoDialog() {
  */
 function hideInfoDialog() {
   $('#info-dialog').classList.add('hidden');
-  safeStorageSet('phomymo_info_seen', 'true');
+  setString(KEYS.INFO_SEEN, 'true');
 }
 
 /**
  * Check if info dialog should show on first visit
  */
 function shouldShowInfoOnLoad() {
-  return !safeStorageGet('phomymo_info_seen');
+  return !getString(KEYS.INFO_SEEN, null);
 }
 
 /**
@@ -7128,9 +7114,9 @@ function init() {
   const printerModelSelect = $('#printer-model');
 
   // Load saved print settings from localStorage
-  const savedPrintSettings = safeStorageGet('phomymo_print_settings');
+  const savedPrintSettings = getJSON(KEYS.PRINT_SETTINGS, null);
   if (savedPrintSettings) {
-    const settings = safeJsonParse(savedPrintSettings, null);
+    const settings = savedPrintSettings;
     if (settings) {
       // Migrate old printerModel values to new format
       if (settings.printerModel === 'narrow') {
@@ -7206,7 +7192,7 @@ function init() {
     state.printSettings.printerModel = printerModelSelect.value;
 
     // Save to localStorage
-    safeStorageSet('phomymo_print_settings', safeJsonStringify(state.printSettings));
+    setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
 
     // Update UI based on printer model (for P12 length buttons and label sizes)
     const deviceName = state.transport?.getDeviceName?.() || '';

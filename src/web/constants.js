@@ -129,6 +129,9 @@ export const BLE = {
 
 // =============================================================================
 // STORAGE KEYS
+// @deprecated Use KEYS from storage-provider.js instead. This export is kept
+//             only for backward compatibility and will be removed in a future
+//             release.
 // =============================================================================
 export const STORAGE_KEYS = {
   DEVICE_MAPPING: 'phomymo_device_models',
