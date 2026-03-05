@@ -8,12 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "generate-icons": "node scripts/generate-icon-pack.js"
+    "generate-icons": "node scripts/generate-icon-pack.js",
+    "generate-emojis": "node scripts/generate-emoji-pack.js"
   },
   "dependencies": {
     "@tabler/icons": "^3.38.0",
     "jsbarcode": "^3.11.6",
     "jspdf": "^2.5.2",
+    "openmoji": "^16.0.0",
     "pdfjs-dist": "^4.0.379",
     "qrcode": "^1.5.4"
   },
