@@ -2408,6 +2408,16 @@ function handleLabelSizeChange() {
   state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
   updatePrintSize();
 
+  // Persist the selected label size
+  setString(KEYS.SELECTED_LABEL_SIZE, select.value);
+  if (select.value === 'custom') {
+    setJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', {
+      width: state.labelSize.width,
+      height: state.labelSize.height,
+      round: state.labelSize.round || false,
+    });
+  }
+
   // Auto zoom-to-fit if label is too large at 100% zoom
   zoomToFitIfNeeded();
 
@@ -2437,6 +2447,9 @@ function handleCustomSizeChange() {
   state.labelSize = { width: w, height: h, round: isRound };
   state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, isRound);
   updatePrintSize();
+
+  // Persist custom dimensions
+  setJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', { width: w, height: h, round: isRound });
 
   // Auto zoom-to-fit if label is too large at 100% zoom
   zoomToFitIfNeeded();
@@ -7130,6 +7143,35 @@ function init() {
       copiesInput.value = state.printSettings.copies;
       feedSelect.value = state.printSettings.feed;
       printerModelSelect.value = state.printSettings.printerModel || 'auto';
+    }
+  }
+
+  // Restore saved label size selection
+  // First, update the dropdown options based on the restored printer model
+  {
+    const restoredModel = state.printSettings.printerModel || 'auto';
+    updateLabelSizeDropdown('', restoredModel);
+
+    const savedLabelSize = getString(KEYS.SELECTED_LABEL_SIZE, null);
+    if (savedLabelSize) {
+      const labelSelect = $('#label-size');
+      // Check if the saved value exists in the current dropdown options
+      const optionExists = Array.from(labelSelect.options).some(opt => opt.value === savedLabelSize);
+      if (optionExists) {
+        labelSelect.value = savedLabelSize;
+        handleLabelSizeChange();
+        if (savedLabelSize === 'custom') {
+          // Restore custom dimensions after handleLabelSizeChange showed the panel
+          const customData = getJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', null);
+          if (customData) {
+            $('#custom-width').value = customData.width;
+            $('#custom-height').value = customData.height;
+            $('#custom-round').checked = customData.round || false;
+            handleCustomSizeChange();
+          }
+        }
+      }
+      // If saved value doesn't exist, updateLabelSizeDropdown already set a sensible default
     }
   }
 

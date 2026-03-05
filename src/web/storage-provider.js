@@ -27,6 +27,7 @@ export const KEYS = {
   ICON_FAVORITES: 'iconFavorites',
   INFO_SEEN: 'phomymo_info_seen',
   PRINT_SETTINGS: 'phomymo_print_settings',
+  SELECTED_LABEL_SIZE: 'phomymo_selected_label_size',
 };
 
 // =============================================================================
