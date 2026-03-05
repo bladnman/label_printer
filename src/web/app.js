@@ -7553,7 +7553,10 @@ function init() {
   // First, update the dropdown options based on the restored printer model
   {
     const restoredModel = state.printSettings.printerModel || 'auto';
-    updateLabelSizeDropdown('', restoredModel);
+    // When model is 'auto', use last connected printer name for auto-detection
+    // so that D-series (and other non-M-series) sizes persist across page reloads
+    const lastPrinterForRestore = (restoredModel === 'auto') ? getString(KEYS.LAST_PRINTER, '') : '';
+    updateLabelSizeDropdown(lastPrinterForRestore, restoredModel);
 
     const savedLabelSize = getString(KEYS.SELECTED_LABEL_SIZE, null);
     if (savedLabelSize) {
