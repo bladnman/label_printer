@@ -141,7 +141,9 @@ export function createIconElement(iconData, options = {}) {
     iconName: iconData.name,
     iconCategory: iconData.category,
     iconPaths: iconData.paths,
+    iconFilledPaths: iconData.filledPaths || null,
     iconTags: iconData.tags,
+    iconStyle: options.iconStyle ?? 'outline',  // 'outline' or 'filled'
   };
 }
 

@@ -5,7 +5,7 @@
 
 import { drawHandles, drawGroupHandles } from './handles.js';
 import { logError, ErrorLevel } from './utils/errors.js';
-import { getIconSvg } from './icon-pack.js';
+import { getIconSvg, hasFilledVariant } from './icon-pack.js';
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
 const PX_PER_MM = 8;
@@ -1370,13 +1370,15 @@ export class CanvasRenderer {
    * Converts SVG to Image via Blob URL, caches for performance
    */
   renderIconElement(element, width, height) {
-    const { iconName, iconPaths } = element;
+    const { iconName, iconPaths, iconFilledPaths } = element;
+    const iconStyle = element.iconStyle || 'outline';
 
     if (!iconPaths || !iconPaths.length) return;
 
-    // Build a cache key from icon paths and color (black for thermal printing)
-    const cacheKey = `icon_${element.id}`;
-    const svgString = getIconSvg({ paths: iconPaths }, 64, 'black', 2);
+    // Build a cache key from icon paths, color, and style (black for thermal printing)
+    const cacheKey = `icon_${element.id}_${iconStyle}`;
+    const iconObj = { paths: iconPaths, filledPaths: iconFilledPaths || null };
+    const svgString = getIconSvg(iconObj, 64, 'black', 2, iconStyle);
     const svgKey = `${cacheKey}_${svgString.length}`;
 
     // Get or create cached image

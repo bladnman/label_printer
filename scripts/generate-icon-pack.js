@@ -2,17 +2,18 @@
 /**
  * Generate icon-pack.js from @tabler/icons package.
  *
- * Reads SVG files from the installed Tabler Icons package, extracts path data,
- * and generates a self-contained ES module with the same API surface.
+ * Reads SVG files from the installed Tabler Icons package, extracts path data
+ * for both outline and filled variants, and generates a self-contained ES module.
  *
  * Usage: node scripts/generate-icon-pack.js
  */
 
-import { readFileSync, readdirSync, writeFileSync } from 'fs';
+import { readFileSync, readdirSync, existsSync, writeFileSync } from 'fs';
 import { join, basename } from 'path';
 
 const ICONS_BASE = 'node_modules/@tabler/icons';
 const CATEGORIES_DIR = join(ICONS_BASE, 'categories', 'outline');
+const FILLED_DIR = join(ICONS_BASE, 'icons', 'filled');
 const OUTPUT_FILE = 'src/web/icon-pack.js';
 
 // Categories to include (excluding Brand/logos, Letters, Numbers, Currencies, Gender, Database)
@@ -24,14 +25,13 @@ const INCLUDED_CATEGORIES = [
   'Text', 'Vehicles', 'Weather',
 ];
 
-// Load tags from icons.json
+// Load tags and styles from icons.json
 const iconsJson = JSON.parse(readFileSync(join(ICONS_BASE, 'icons.json'), 'utf8'));
 
 function extractPaths(svgContent) {
   const paths = [];
-  const matches = svgContent.matchAll(/<path\s+d="([^"]+)"/g);
+  const matches = svgContent.matchAll(/<path\s[^>]*d="([^"]+)"[^>]*/g);
   for (const match of matches) {
-    // Skip the background rect path
     if (match[1] === 'M0 0h24v24H0z') continue;
     paths.push(match[1]);
   }
@@ -44,9 +44,23 @@ function getTagsForIcon(iconName) {
   return entry.tags.map(t => String(t));
 }
 
+function hasFilledVariant(iconName) {
+  const entry = iconsJson[iconName];
+  return entry && entry.styles && entry.styles.filled;
+}
+
+function getFilledPaths(iconName) {
+  const filledFile = join(FILLED_DIR, `${iconName}.svg`);
+  if (!existsSync(filledFile)) return null;
+  const svgContent = readFileSync(filledFile, 'utf8');
+  const paths = extractPaths(svgContent);
+  return paths.length > 0 ? paths : null;
+}
+
 // Process all categories
 const categoryData = {};
 let totalIcons = 0;
+let filledCount = 0;
 const seenNames = new Set();
 
 for (const category of INCLUDED_CATEGORIES) {
@@ -62,7 +76,7 @@ for (const category of INCLUDED_CATEGORIES) {
   const icons = [];
   for (const file of files) {
     const name = basename(file, '.svg');
-    if (seenNames.has(name)) continue; // Skip duplicates across categories
+    if (seenNames.has(name)) continue;
     seenNames.add(name);
 
     const svgContent = readFileSync(join(catDir, file), 'utf8');
@@ -70,7 +84,18 @@ for (const category of INCLUDED_CATEGORIES) {
     if (paths.length === 0) continue;
 
     const tags = getTagsForIcon(name);
-    icons.push({ name, tags, paths });
+    const icon = { name, tags, paths };
+
+    // Check for filled variant
+    if (hasFilledVariant(name)) {
+      const fp = getFilledPaths(name);
+      if (fp) {
+        icon.filledPaths = fp;
+        filledCount++;
+      }
+    }
+
+    icons.push(icon);
   }
 
   if (icons.length > 0) {
@@ -79,15 +104,16 @@ for (const category of INCLUDED_CATEGORIES) {
   }
 }
 
-console.log(`Processed ${totalIcons} icons across ${Object.keys(categoryData).length} categories`);
+console.log(`Processed ${totalIcons} icons (${filledCount} with filled variants) across ${Object.keys(categoryData).length} categories`);
 
 // Generate the output JS module
 let output = `/**
  * Icon Pack for Label Designer
  *
  * Generated from @tabler/icons (MIT License) — https://tabler.io/icons
- * ${totalIcons} stroke-based SVG icons across ${Object.keys(categoryData).length} categories.
- * Icons use viewBox="0 0 24 24" with stroke="currentColor" fill="none".
+ * ${totalIcons} SVG icons across ${Object.keys(categoryData).length} categories.
+ * ${filledCount} icons include filled variants alongside outline.
+ * Icons use viewBox="0 0 24 24".
  *
  * AUTO-GENERATED — do not edit manually.
  * Regenerate with: node scripts/generate-icon-pack.js
@@ -110,6 +136,10 @@ for (const [category, icons] of Object.entries(categoryData)) {
     output += `    name: ${JSON.stringify(icon.name)},\n`;
     output += `    tags: [${tagsStr}],\n`;
     output += `    paths: [\n${pathsStr},\n    ],\n`;
+    if (icon.filledPaths) {
+      const filledStr = icon.filledPaths.map(p => `    ${JSON.stringify(p)}`).join(',\n');
+      output += `    filledPaths: [\n${filledStr},\n    ],\n`;
+    }
     output += `  },\n`;
   }
   output += `];\n\n`;
@@ -135,14 +165,14 @@ output += `    category,\n`;
 output += `  }));\n`;
 output += `}\n\n`;
 
-// Write the public API (same as before)
+// Write the public API
 output += `// =============================================================================
 // PUBLIC API
 // =============================================================================
 
 /**
  * Get a flat array of all icons across all categories.
- * @returns {Array<{name: string, category: string, tags: string[], paths: string[]}>}
+ * @returns {Array<{name: string, category: string, tags: string[], paths: string[], filledPaths?: string[]}>}
  */
 export function getAllIcons() {
   const result = [];
@@ -155,7 +185,7 @@ export function getAllIcons() {
 /**
  * Get all icons in a specific category.
  * @param {string} category - Category name (e.g., "Arrows")
- * @returns {Array<{name: string, category: string, tags: string[], paths: string[]}>}
+ * @returns {Array<{name: string, category: string, tags: string[], paths: string[], filledPaths?: string[]}>}
  */
 export function getIconsByCategory(category) {
   return ICON_LIBRARY[category] || [];
@@ -172,7 +202,7 @@ export function getCategories() {
 /**
  * Search icons by name or tags.
  * @param {string} query - Search query (case-insensitive)
- * @returns {Array<{name: string, category: string, tags: string[], paths: string[]}>}
+ * @returns {Array<{name: string, category: string, tags: string[], paths: string[], filledPaths?: string[]}>}
  */
 export function searchIcons(query) {
   if (!query || typeof query !== 'string') return [];
@@ -188,21 +218,37 @@ export function searchIcons(query) {
 }
 
 /**
+ * Check if an icon has a filled variant.
+ * @param {Object} icon - Icon object
+ * @returns {boolean}
+ */
+export function hasFilledVariant(icon) {
+  return icon && Array.isArray(icon.filledPaths) && icon.filledPaths.length > 0;
+}
+
+/**
  * Generate a complete SVG string from icon data.
  * @param {Object} icon - Icon object with paths array
  * @param {number} [size=24] - Width and height of the SVG
  * @param {string} [color='currentColor'] - Stroke color
  * @param {number} [strokeWidth=2] - Stroke width
+ * @param {string} [style='outline'] - 'outline' or 'filled'
  * @returns {string} Complete SVG markup
  */
-export function getIconSvg(icon, size = 24, color = 'currentColor', strokeWidth = 2) {
+export function getIconSvg(icon, size = 24, color = 'currentColor', strokeWidth = 2, style = 'outline') {
   if (!icon || !icon.paths) return '';
 
-  const pathElements = icon.paths
-    .map(d => \`<path d="\${d}"/>\`)
-    .join('');
+  if (style === 'filled' && icon.filledPaths) {
+    const pathElements = icon.filledPaths
+      .map(d => '<path d="' + d + '"/>')
+      .join('');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="' + color + '" stroke="none">' + pathElements + '</svg>';
+  }
 
-  return \`<svg xmlns="http://www.w3.org/2000/svg" width="\${size}" height="\${size}" viewBox="0 0 24 24" fill="none" stroke="\${color}" stroke-width="\${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">\${pathElements}</svg>\`;
+  const pathElements = icon.paths
+    .map(d => '<path d="' + d + '"/>')
+    .join('');
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round">' + pathElements + '</svg>';
 }
 `;
 
@@ -211,5 +257,6 @@ const fileSizeKB = (Buffer.byteLength(output) / 1024).toFixed(1);
 console.log(`Written to ${OUTPUT_FILE} (${fileSizeKB} KB)`);
 console.log(`\nCategory breakdown:`);
 for (const [cat, icons] of Object.entries(categoryData)) {
-  console.log(`  ${cat}: ${icons.length}`);
+  const withFilled = icons.filter(i => i.filledPaths).length;
+  console.log(`  ${cat}: ${icons.length} (${withFilled} filled)`);
 }

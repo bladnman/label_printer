@@ -47,6 +47,7 @@ import {
   getCategories,
   searchIcons,
   getIconSvg,
+  hasFilledVariant,
 } from './icon-pack.js';
 import {
   HandleType,
@@ -2409,9 +2410,29 @@ function updatePropertiesPanel() {
     case 'icon':
       $('#props-icon').classList.remove('hidden');
       $('#prop-icon-name').textContent = element.iconName || 'Icon';
-      // Render SVG preview paths
+      // Render SVG preview - use filled paths when style is filled and available
+      const iconStyle = element.iconStyle || 'outline';
       const previewSvg = $('#prop-icon-preview');
-      previewSvg.innerHTML = (element.iconPaths || []).map(p => `<path d="${p}"/>`).join('');
+      if (iconStyle === 'filled' && element.iconFilledPaths) {
+        previewSvg.setAttribute('fill', 'currentColor');
+        previewSvg.removeAttribute('stroke');
+        previewSvg.innerHTML = (element.iconFilledPaths || []).map(p => `<path d="${p}"/>`).join('');
+      } else {
+        previewSvg.setAttribute('fill', 'currentColor');
+        previewSvg.innerHTML = (element.iconPaths || []).map(p => `<path d="${p}"/>`).join('');
+      }
+      // Update style toggle buttons
+      $$('.icon-style-btn').forEach(btn => {
+        const isActive = btn.dataset.style === iconStyle;
+        btn.className = isActive
+          ? 'icon-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-gray-900 text-white'
+          : 'icon-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50';
+      });
+      // Disable filled button if icon has no filled variant
+      const filledBtn = $('#prop-icon-style-toggle')?.querySelector('[data-style="filled"]');
+      if (filledBtn && !element.iconFilledPaths) {
+        filledBtn.classList.add('opacity-40', 'cursor-not-allowed');
+      }
       $('#prop-icon-lock-ratio').checked = element.lockAspectRatio !== false;
       break;
   }
@@ -4666,6 +4687,7 @@ function addShapeElement(shapeType = 'rectangle') {
 // =========================================================================
 
 let iconPickerCategory = 'All';
+let iconPickerStyle = 'outline'; // 'outline' or 'filled'
 let iconPickerDebounceTimer = null;
 let iconFavorites = getJSON(KEYS.ICON_FAVORITES, []);
 
@@ -4723,8 +4745,10 @@ function showIconPicker() {
   const searchInput = $('#icon-picker-search');
   if (searchInput) searchInput.value = '';
 
-  // Reset category to All
+  // Reset category to All and style to outline
   iconPickerCategory = 'All';
+  iconPickerStyle = 'outline';
+  updateIconStyleToggle();
 
   // Build category tabs
   buildIconCategoryTabs();
@@ -4746,6 +4770,23 @@ function showIconPicker() {
 function hideIconPicker() {
   const dialog = $('#icon-picker-dialog');
   if (dialog) dialog.classList.add('hidden');
+}
+
+/**
+ * Update the icon style toggle button states in the picker
+ */
+function updateIconStyleToggle() {
+  const outlineBtn = $('#icon-style-outline');
+  const filledBtn = $('#icon-style-filled');
+  if (!outlineBtn || !filledBtn) return;
+
+  if (iconPickerStyle === 'outline') {
+    outlineBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white';
+    filledBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50';
+  } else {
+    outlineBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50';
+    filledBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white';
+  }
 }
 
 /**
@@ -4808,12 +4849,15 @@ function populateIconGrid(icons) {
   }
 
   const gridHtml = icons.map(icon => {
-    const svgPreview = getIconSvg(icon, 32, 'black', 2);
+    const hasFilled = hasFilledVariant(icon);
+    const previewStyle = iconPickerStyle === 'filled' && hasFilled ? 'filled' : 'outline';
+    const svgPreview = getIconSvg(icon, 32, 'black', 2, previewStyle);
     const displayName = icon.name.replace(/-/g, ' ');
     const isFav = isIconFavorite(icon.name);
     const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
     const starTitle = isFav ? 'Remove from favorites' : 'Add to favorites';
-    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
+    const opacityClass = iconPickerStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
+    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
       <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-fav-icon="${icon.name}" title="${starTitle}">
         <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
       </span>
@@ -4837,7 +4881,7 @@ function populateIconGrid(icons) {
       const icon = iconList.find(i => i.name === iconName && i.category === iconCategory)
         || getAllIcons().find(i => i.name === iconName);
       if (icon) {
-        addIconElement(icon);
+        addIconElement(icon, iconPickerStyle);
         hideIconPicker();
       }
     });
@@ -4858,7 +4902,7 @@ function populateIconGrid(icons) {
  * Add an icon element to the canvas
  * @param {Object} icon - Icon object from icon-pack
  */
-function addIconElement(icon) {
+function addIconElement(icon, style = 'outline') {
   saveHistory();
   const dims = state.renderer.getSingleLabelDimensions();
   const size = Math.min(dims.width, dims.height) * 0.4;
@@ -4868,6 +4912,7 @@ function addIconElement(icon) {
     width: size,
     height: size,
     zone: state.activeZone,
+    iconStyle: style,
   });
   state.elements.push(element);
   autoCloneIfEnabled();
@@ -7477,6 +7522,18 @@ function init() {
     iconPickerDebounceTimer = setTimeout(() => filterIconGrid(), 200);
   });
 
+  // Icon picker style toggle (outline/filled)
+  $('#icon-style-outline').addEventListener('click', () => {
+    iconPickerStyle = 'outline';
+    updateIconStyleToggle();
+    filterIconGrid();
+  });
+  $('#icon-style-filled').addEventListener('click', () => {
+    iconPickerStyle = 'filled';
+    updateIconStyleToggle();
+    filterIconGrid();
+  });
+
   // Shape dropdown toggle
   $('#add-shape-btn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -7838,6 +7895,23 @@ function init() {
       saveHistory();
       modifyElement(element.id, { lockAspectRatio: e.target.checked });
     }
+  });
+
+  // Icon style toggle (outline/filled) in properties panel
+  $$('.icon-style-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const element = getSelected();
+      if (element && element.type === 'icon') {
+        const newStyle = btn.dataset.style;
+        // Don't switch to filled if icon has no filled paths
+        if (newStyle === 'filled' && !element.iconFilledPaths) return;
+        if (newStyle !== (element.iconStyle || 'outline')) {
+          saveHistory();
+          modifyElement(element.id, { iconStyle: newStyle });
+          updatePropertiesPanel(state.elements.find(el => el.id === element.id));
+        }
+      }
+    });
   });
 
   // Reset image to native size
