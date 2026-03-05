@@ -123,6 +123,29 @@ export function createShapeElement(shapeType = 'rectangle', options = {}) {
 }
 
 /**
+ * Create an icon element
+ * @param {Object} iconData - Icon object from icon-pack { name, category, tags, paths }
+ * @param {object} options - Position, size, and rendering options
+ */
+export function createIconElement(iconData, options = {}) {
+  return {
+    id: generateId(),
+    type: 'icon',
+    zone: options.zone ?? 0,
+    x: options.x ?? 50,
+    y: options.y ?? 50,
+    width: options.width ?? 80,
+    height: options.height ?? 80,
+    rotation: options.rotation ?? 0,
+    // Icon-specific
+    iconName: iconData.name,
+    iconCategory: iconData.category,
+    iconPaths: iconData.paths,
+    iconTags: iconData.tags,
+  };
+}
+
+/**
  * Update element properties
  */
 export function updateElement(elements, id, changes) {

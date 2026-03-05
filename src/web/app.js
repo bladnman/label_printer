@@ -4,16 +4,20 @@
  * v116
  */
 
-import { CanvasRenderer } from './canvas.js?v=113';
-import { BLETransport } from './ble.js?v=103';
-import { USBTransport } from './usb.js?v=101';
-import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js?v=124';
+import './lib-setup.js';
+import './styles.css';
+
+import { CanvasRenderer } from './canvas.js';
+import { BLETransport } from './ble.js';
+import { USBTransport } from './usb.js';
+import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js';
 import {
   createTextElement,
   createImageElement,
   createBarcodeElement,
   createQRElement,
   createShapeElement,
+  createIconElement,
   updateElement,
   deleteElement,
   duplicateElement,
@@ -36,7 +40,14 @@ import {
   collapseToSingleZone,
   hasElementsInHigherZones,
   removeElementsInHigherZones,
-} from './elements.js?v=100';
+} from './elements.js';
+import {
+  getAllIcons,
+  getIconsByCategory,
+  getCategories,
+  searchIcons,
+  getIconSvg,
+} from './icon-pack.js';
 import {
   HandleType,
   getHandleAtPoint,
@@ -48,13 +59,13 @@ import {
   drawGroupHandles,
   calculateGroupResize,
   calculateGroupRotation,
-} from './handles.js?v=100';
+} from './handles.js';
 import {
   saveDesign,
   loadDesign,
   listDesigns,
   deleteDesign,
-} from './storage.js?v=100';
+} from './storage.js';
 import {
   extractFields,
   hasTemplateFields,
@@ -64,7 +75,7 @@ import {
   createEmptyRecord,
   hasExpressions,
   evaluateExpressions,
-} from './templates.js?v=101';
+} from './templates.js';
 import {
   ZOOM,
   TEXT,
@@ -83,7 +94,7 @@ import {
   D_SERIES_ROUND_LABELS,
   TAPE_LABEL_SIZES,
   PM241_LABEL_SIZES,
-} from './constants.js?v=104';
+} from './constants.js';
 import {
   bindCheckbox,
   bindToggleButton,
@@ -94,7 +105,7 @@ import {
   bindPositionInputs,
   bindAlignButtons,
   createBindingContext,
-} from './utils/bindings.js?v=100';
+} from './utils/bindings.js';
 import {
   configureErrorHandlers,
   safeAsync,
@@ -108,7 +119,7 @@ import {
   ErrorLevel,
   ErrorCodes,
   getErrorMessage,
-} from './utils/errors.js?v=100';
+} from './utils/errors.js';
 import {
   validateFontSize,
   validateImageScale,
@@ -128,7 +139,7 @@ import {
   validateCSVFile,
   validateJSONFile,
   validatePosition,
-} from './utils/validation.js?v=101';
+} from './utils/validation.js';
 
 // DOM helpers
 const $ = (sel) => document.querySelector(sel);
@@ -4487,6 +4498,162 @@ function addShapeElement(shapeType = 'rectangle') {
   setStatus(`${shapeType.charAt(0).toUpperCase() + shapeType.slice(1)} added`);
 }
 
+// =========================================================================
+// Icon Picker
+// =========================================================================
+
+let iconPickerCategory = 'All';
+let iconPickerDebounceTimer = null;
+
+/**
+ * Show the icon picker dialog
+ */
+function showIconPicker() {
+  const dialog = $('#icon-picker-dialog');
+  if (!dialog) return;
+
+  // Reset search
+  const searchInput = $('#icon-picker-search');
+  if (searchInput) searchInput.value = '';
+
+  // Reset category to All
+  iconPickerCategory = 'All';
+
+  // Build category tabs
+  buildIconCategoryTabs();
+
+  // Populate grid with all icons
+  populateIconGrid(getAllIcons());
+
+  dialog.classList.remove('hidden');
+
+  // Focus search input on desktop
+  if (window.innerWidth >= 768 && searchInput) {
+    setTimeout(() => searchInput.focus(), 100);
+  }
+}
+
+/**
+ * Hide the icon picker dialog
+ */
+function hideIconPicker() {
+  const dialog = $('#icon-picker-dialog');
+  if (dialog) dialog.classList.add('hidden');
+}
+
+/**
+ * Build the category filter tabs
+ */
+function buildIconCategoryTabs() {
+  const container = $('#icon-picker-categories');
+  if (!container) return;
+
+  const categories = ['All', ...getCategories()];
+  container.innerHTML = categories.map(cat => {
+    const isActive = cat === iconPickerCategory;
+    const activeClasses = isActive
+      ? 'bg-gray-900 text-white'
+      : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+    return `<button class="icon-category-tab flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${cat}</button>`;
+  }).join('');
+
+  // Add click handlers
+  container.querySelectorAll('.icon-category-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      iconPickerCategory = btn.dataset.category;
+      buildIconCategoryTabs();
+      filterIconGrid();
+    });
+  });
+}
+
+/**
+ * Filter the icon grid based on current search and category
+ */
+function filterIconGrid() {
+  const searchInput = $('#icon-picker-search');
+  const query = searchInput ? searchInput.value.trim() : '';
+
+  let icons;
+  if (query) {
+    icons = searchIcons(query);
+    if (iconPickerCategory !== 'All') {
+      icons = icons.filter(icon => icon.category === iconPickerCategory);
+    }
+  } else if (iconPickerCategory === 'All') {
+    icons = getAllIcons();
+  } else {
+    icons = getIconsByCategory(iconPickerCategory);
+  }
+
+  populateIconGrid(icons);
+}
+
+/**
+ * Populate the icon grid with given icons
+ * @param {Array} icons - Array of icon objects
+ */
+function populateIconGrid(icons) {
+  const container = $('#icon-picker-grid');
+  if (!container) return;
+
+  if (!icons || icons.length === 0) {
+    container.innerHTML = '<div class="text-sm text-gray-400 text-center py-8 col-span-full">No icons found</div>';
+    return;
+  }
+
+  const gridHtml = icons.map(icon => {
+    const svgPreview = getIconSvg(icon, 32, 'black', 2);
+    const displayName = icon.name.replace(/-/g, ' ');
+    return `<button class="icon-grid-item flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
+      <div class="w-10 h-10 flex items-center justify-center">${svgPreview}</div>
+      <span class="text-[10px] text-gray-500 leading-tight text-center truncate w-full">${displayName}</span>
+    </button>`;
+  }).join('');
+
+  container.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>`;
+
+  // Add click handlers for icon selection
+  container.querySelectorAll('.icon-grid-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const iconName = btn.dataset.iconName;
+      const iconCategory = btn.dataset.iconCategory;
+      // Find the full icon object
+      const allIcons = iconPickerCategory === 'All' ? getAllIcons() : getIconsByCategory(iconPickerCategory);
+      const searchInput = $('#icon-picker-search');
+      const query = searchInput ? searchInput.value.trim() : '';
+      let iconList = query ? searchIcons(query) : allIcons;
+      const icon = iconList.find(i => i.name === iconName && i.category === iconCategory)
+        || getAllIcons().find(i => i.name === iconName);
+      if (icon) {
+        addIconElement(icon);
+        hideIconPicker();
+      }
+    });
+  });
+}
+
+/**
+ * Add an icon element to the canvas
+ * @param {Object} icon - Icon object from icon-pack
+ */
+function addIconElement(icon) {
+  saveHistory();
+  const dims = state.renderer.getSingleLabelDimensions();
+  const size = Math.min(dims.width, dims.height) * 0.4;
+  const element = createIconElement(icon, {
+    x: (dims.width - size) / 2,
+    y: (dims.height - size) / 2,
+    width: size,
+    height: size,
+    zone: state.activeZone,
+  });
+  state.elements.push(element);
+  autoCloneIfEnabled();
+  selectElement(element.id);
+  setStatus(`Icon "${icon.name}" added`);
+}
+
 /**
  * Show printer model selection prompt for unrecognized devices
  * @param {string} deviceName - The connected device name
@@ -5368,6 +5535,8 @@ function handleKeyDown(e) {
       hideSaveDialog();
     } else if ($('#load-dialog').classList.contains('hidden') === false) {
       hideLoadDialog();
+    } else if ($('#icon-picker-dialog').classList.contains('hidden') === false) {
+      hideIconPicker();
     } else {
       deselect();
     }
@@ -5919,6 +6088,7 @@ function initMobileUI() {
   $('#mobile-add-line')?.addEventListener('click', () => addShapeElement('line'));
   $('#mobile-add-barcode')?.addEventListener('click', () => addBarcodeElement());
   $('#mobile-add-qr')?.addEventListener('click', () => addQRElement());
+  $('#mobile-add-icon')?.addEventListener('click', () => showIconPicker());
 
   // Edit button - open properties panel
   $('#mobile-edit-btn')?.addEventListener('click', openMobileProps);
@@ -7032,6 +7202,18 @@ function init() {
   });
   $('#add-barcode').addEventListener('click', addBarcodeElement);
   $('#add-qr').addEventListener('click', addQRElement);
+
+  // Icon picker button (desktop)
+  $('#add-icon').addEventListener('click', showIconPicker);
+
+  // Icon picker close button
+  $('#icon-picker-close').addEventListener('click', hideIconPicker);
+
+  // Icon picker search with debounce
+  $('#icon-picker-search').addEventListener('input', () => {
+    clearTimeout(iconPickerDebounceTimer);
+    iconPickerDebounceTimer = setTimeout(() => filterIconGrid(), 200);
+  });
 
   // Shape dropdown toggle
   $('#add-shape-btn').addEventListener('click', (e) => {

@@ -3,8 +3,9 @@
  * Supports multi-element rendering with transforms
  */
 
-import { drawHandles, drawGroupHandles } from './handles.js?v=5';
+import { drawHandles, drawGroupHandles } from './handles.js';
 import { logError, ErrorLevel } from './utils/errors.js';
+import { getIconSvg } from './icon-pack.js';
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
 const PX_PER_MM = 8;
@@ -885,6 +886,9 @@ export class CanvasRenderer {
       case 'shape':
         this.renderShapeElement(element, width, height);
         break;
+      case 'icon':
+        this.renderIconElement(element, width, height);
+        break;
     }
 
     this.ctx.restore();
@@ -1358,6 +1362,56 @@ export class CanvasRenderer {
         break;
       default:
         this.drawRectangle(width, height, 0, fill, stroke, strokeWidth);
+    }
+  }
+
+  /**
+   * Render icon element (centered at origin)
+   * Converts SVG to Image via Blob URL, caches for performance
+   */
+  renderIconElement(element, width, height) {
+    const { iconName, iconPaths } = element;
+
+    if (!iconPaths || !iconPaths.length) return;
+
+    // Build a cache key from icon paths and color (black for thermal printing)
+    const cacheKey = `icon_${element.id}`;
+    const svgString = getIconSvg({ paths: iconPaths }, 64, 'black', 2);
+    const svgKey = `${cacheKey}_${svgString.length}`;
+
+    // Get or create cached image
+    let img = this._getFromImageCache(cacheKey);
+
+    if (!img || img._svgKey !== svgKey) {
+      // Skip if this exact icon is already loading
+      if (this.loadingImages.has(svgKey)) {
+        return;
+      }
+
+      this.loadingImages.add(svgKey);
+      const blob = new Blob([svgString], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+
+      img = new Image();
+      img._svgKey = svgKey;
+      img.onload = () => {
+        this.loadingImages.delete(svgKey);
+        URL.revokeObjectURL(url);
+        if (this.onAsyncLoad) {
+          this.onAsyncLoad();
+        }
+      };
+      img.onerror = () => {
+        this.loadingImages.delete(svgKey);
+        URL.revokeObjectURL(url);
+        logError(`Icon load error for element: ${element.id}`, 'renderIcon', ErrorLevel.WARNING);
+      };
+      img.src = url;
+      this._addToImageCache(cacheKey, img);
+    }
+
+    if (img.complete && img.naturalWidth > 0) {
+      this.ctx.drawImage(img, -width / 2, -height / 2, width, height);
     }
   }
 
