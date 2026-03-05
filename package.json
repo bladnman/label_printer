@@ -1,0 +1,26 @@
+{
+  "name": "label-printer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "generate-icons": "node scripts/generate-icon-pack.js"
+  },
+  "dependencies": {
+    "@tabler/icons": "^3.38.0",
+    "jsbarcode": "^3.11.6",
+    "jspdf": "^2.5.2",
+    "pdfjs-dist": "^4.0.379",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@tauri-apps/cli": "^2.5.0",
+    "tailwindcss": "^4.0.0",
+    "vite": "^6.2.0"
+  }
+}
