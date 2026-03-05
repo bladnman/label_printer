@@ -2275,6 +2275,7 @@ function updatePropertiesPanel() {
   $('#props-barcode').classList.add('hidden');
   $('#props-qr').classList.add('hidden');
   $('#props-shape').classList.add('hidden');
+  $('#props-icon').classList.add('hidden');
 
   // Show and populate type-specific panel
   switch (element.type) {
@@ -2367,6 +2368,15 @@ function updatePropertiesPanel() {
         btn.classList.toggle('ring-2', btn.dataset.stroke === strokeValue);
         btn.classList.toggle('ring-blue-400', btn.dataset.stroke === strokeValue);
       });
+      break;
+
+    case 'icon':
+      $('#props-icon').classList.remove('hidden');
+      $('#prop-icon-name').textContent = element.iconName || 'Icon';
+      // Render SVG preview paths
+      const previewSvg = $('#prop-icon-preview');
+      previewSvg.innerHTML = (element.iconPaths || []).map(p => `<path d="${p}"/>`).join('');
+      $('#prop-icon-lock-ratio').checked = element.lockAspectRatio !== false;
       break;
   }
 
@@ -3127,10 +3137,10 @@ function handleCanvasMouseMove(e) {
       case 'resize':
         // Single element resize
         const resizeEl = state.dragStartElements[0];
-        // For images with lockAspectRatio, preserve aspect by default (Shift to unlock)
+        // For images/icons with lockAspectRatio, preserve aspect by default (Shift to unlock)
         // For other elements, Shift preserves aspect
-        const isLockedImage = resizeEl.type === 'image' && resizeEl.lockAspectRatio !== false;
-        const preserveAspect = isLockedImage ? !e.shiftKey : e.shiftKey;
+        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+        const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
         modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
         break;
@@ -3742,8 +3752,8 @@ function handleCanvasPointerMove(e) {
 
       case 'resize': {
         const resizeEl = state.dragStartElements[0];
-        const isLockedImage = resizeEl.type === 'image' && resizeEl.lockAspectRatio !== false;
-        const preserveAspect = isLockedImage ? !e.shiftKey : e.shiftKey;
+        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+        const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
         modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
         break;
@@ -4188,8 +4198,8 @@ function handleCanvasTouchMove(e) {
 
     case 'resize': {
       const resizeEl = state.dragStartElements[0];
-      const isLockedImage = resizeEl.type === 'image' && resizeEl.lockAspectRatio !== false;
-      const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, isLockedImage);
+      const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon') && resizeEl.lockAspectRatio !== false;
+      const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, isLockedType);
       modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
       break;
     }
@@ -5397,6 +5407,7 @@ function getElementIcon(type) {
     barcode: '<svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h2M4 12h2m10 0h2"/></svg>',
     qr: '<svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h2M4 12h2m10 0h2"/></svg>',
     shape: '<svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5z"/></svg>',
+    icon: '<svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
   };
   return icons[type] || icons.shape;
 }
@@ -5417,6 +5428,8 @@ function getElementLabel(el) {
     case 'shape':
       const shapeNames = { rectangle: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', line: 'Line' };
       return shapeNames[el.shapeType] || 'Shape';
+    case 'icon':
+      return el.iconName ? `Icon: ${el.iconName}` : 'Icon';
     default:
       return 'Element';
   }
@@ -7622,6 +7635,15 @@ function init() {
   $('#prop-image-lock-ratio').addEventListener('change', (e) => {
     const element = getSelected();
     if (element && element.type === 'image') {
+      saveHistory();
+      modifyElement(element.id, { lockAspectRatio: e.target.checked });
+    }
+  });
+
+  // Icon lock aspect ratio checkbox
+  $('#prop-icon-lock-ratio').addEventListener('change', (e) => {
+    const element = getSelected();
+    if (element && element.type === 'icon') {
       saveHistory();
       modifyElement(element.id, { lockAspectRatio: e.target.checked });
     }

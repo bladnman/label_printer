@@ -319,6 +319,7 @@ export const MIN_SIZES = {
   barcode: { width: 80, height: 40 },
   qr: { width: 50, height: 50 },
   shape: { width: 10, height: 10 },
+  icon: { width: 20, height: 20 },
 };
 
 /**

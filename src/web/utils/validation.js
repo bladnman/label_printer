@@ -513,6 +513,16 @@ export function validateElementProps(props, elementType) {
       if ('strokeWidth' in props) validated.strokeWidth = validateStrokeWidth(props.strokeWidth);
       if ('cornerRadius' in props) validated.cornerRadius = validateCornerRadius(props.cornerRadius);
       break;
+
+    case 'icon':
+      // Validate icon-specific fields
+      if ('iconName' in props) {
+        validated.iconName = typeof props.iconName === 'string' ? props.iconName.trim() : '';
+      }
+      if ('iconPaths' in props) {
+        validated.iconPaths = Array.isArray(props.iconPaths) ? props.iconPaths : [];
+      }
+      break;
   }
 
   return validated;
