@@ -4504,6 +4504,50 @@ function addShapeElement(shapeType = 'rectangle') {
 
 let iconPickerCategory = 'All';
 let iconPickerDebounceTimer = null;
+let iconFavorites = JSON.parse(localStorage.getItem('iconFavorites') || '[]');
+
+function isIconFavorite(iconName) {
+  return iconFavorites.includes(iconName);
+}
+
+function saveIconFavorites() {
+  localStorage.setItem('iconFavorites', JSON.stringify(iconFavorites));
+}
+
+function toggleIconFavorite(iconName) {
+  if (isIconFavorite(iconName)) {
+    iconFavorites = iconFavorites.filter(n => n !== iconName);
+  } else {
+    iconFavorites.push(iconName);
+  }
+  saveIconFavorites();
+  buildIconCategoryTabs();
+  populateIconGrid(getFilteredIcons());
+}
+
+function getFilteredIcons() {
+  const searchInput = $('#icon-picker-search');
+  const query = searchInput ? searchInput.value.trim() : '';
+
+  let icons;
+  if (iconPickerCategory === 'Favorites') {
+    icons = getAllIcons().filter(icon => isIconFavorite(icon.name));
+    if (query) {
+      const lowerQuery = query.toLowerCase();
+      icons = icons.filter(icon => icon.name.toLowerCase().includes(lowerQuery));
+    }
+  } else if (query) {
+    icons = searchIcons(query);
+    if (iconPickerCategory !== 'All') {
+      icons = icons.filter(icon => icon.category === iconPickerCategory);
+    }
+  } else if (iconPickerCategory === 'All') {
+    icons = getAllIcons();
+  } else {
+    icons = getIconsByCategory(iconPickerCategory);
+  }
+  return icons;
+}
 
 /**
  * Show the icon picker dialog
@@ -4548,13 +4592,26 @@ function buildIconCategoryTabs() {
   const container = $('#icon-picker-categories');
   if (!container) return;
 
-  const categories = ['All', ...getCategories()];
+  const categories = [];
+  if (iconFavorites.length > 0) {
+    categories.push('Favorites');
+  }
+  categories.push('All', ...getCategories());
+
+  // If current category was Favorites but no favorites remain, reset to All
+  if (iconPickerCategory === 'Favorites' && iconFavorites.length === 0) {
+    iconPickerCategory = 'All';
+  }
+
   container.innerHTML = categories.map(cat => {
     const isActive = cat === iconPickerCategory;
     const activeClasses = isActive
       ? 'bg-gray-900 text-white'
       : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
-    return `<button class="icon-category-tab flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${cat}</button>`;
+    const label = cat === 'Favorites'
+      ? `<svg class="inline w-3 h-3 mr-0.5 -mt-px" fill="currentColor" viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>Favorites`
+      : cat;
+    return `<button class="icon-category-tab flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${label}</button>`;
   }).join('');
 
   // Add click handlers
@@ -4571,22 +4628,7 @@ function buildIconCategoryTabs() {
  * Filter the icon grid based on current search and category
  */
 function filterIconGrid() {
-  const searchInput = $('#icon-picker-search');
-  const query = searchInput ? searchInput.value.trim() : '';
-
-  let icons;
-  if (query) {
-    icons = searchIcons(query);
-    if (iconPickerCategory !== 'All') {
-      icons = icons.filter(icon => icon.category === iconPickerCategory);
-    }
-  } else if (iconPickerCategory === 'All') {
-    icons = getAllIcons();
-  } else {
-    icons = getIconsByCategory(iconPickerCategory);
-  }
-
-  populateIconGrid(icons);
+  populateIconGrid(getFilteredIcons());
 }
 
 /**
@@ -4605,7 +4647,13 @@ function populateIconGrid(icons) {
   const gridHtml = icons.map(icon => {
     const svgPreview = getIconSvg(icon, 32, 'black', 2);
     const displayName = icon.name.replace(/-/g, ' ');
-    return `<button class="icon-grid-item flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
+    const isFav = isIconFavorite(icon.name);
+    const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
+    const starTitle = isFav ? 'Remove from favorites' : 'Add to favorites';
+    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-icon-name="${icon.name}" data-icon-category="${icon.category}" title="${displayName}">
+      <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-fav-icon="${icon.name}" title="${starTitle}">
+        <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+      </span>
       <div class="w-10 h-10 flex items-center justify-center">${svgPreview}</div>
       <span class="text-[10px] text-gray-500 leading-tight text-center truncate w-full">${displayName}</span>
     </button>`;
@@ -4629,6 +4677,16 @@ function populateIconGrid(icons) {
         addIconElement(icon);
         hideIconPicker();
       }
+    });
+  });
+
+  // Add click handlers for favorite toggle
+  container.querySelectorAll('.icon-fav-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const iconName = btn.dataset.favIcon;
+      toggleIconFavorite(iconName);
     });
   });
 }
