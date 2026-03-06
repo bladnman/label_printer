@@ -2222,7 +2222,7 @@ function positionFloatingMenu(trigger, menu) {
 
   const triggerRect = trigger.getBoundingClientRect();
   const menuRect = menu.getBoundingClientRect();
-  const gutter = 8;
+  const gutter = 2;
   const maxLeft = Math.max(gutter, window.innerWidth - menuRect.width - gutter);
   const left = Math.min(Math.max(gutter, triggerRect.left), maxLeft);
 
@@ -6315,7 +6315,7 @@ function updateElementsList() {
     const layerNum = index + 1;
 
     return `
-      <button class="element-list-item w-full px-3 py-1.5 text-left hover:bg-gray-100 flex items-center gap-2 ${isSelected ? 'bg-blue-50 text-blue-700' : ''}"
+      <button class="element-list-item w-full px-3 py-1.5 text-left hover:bg-gray-100 flex items-center gap-2 ${isSelected ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}"
               data-element-id="${el.id}">
         <span class="text-gray-400 text-xs w-4">${layerNum}</span>
         ${icon}
