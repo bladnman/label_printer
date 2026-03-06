@@ -580,7 +580,7 @@
     <div id="props-backdrop"></div>
 
     <!-- Properties Panel -->
-    <aside id="props-panel" class="fixed md:relative inset-y-0 right-0 w-72 sm:w-64 bg-white border-l border-gray-200 p-4 overflow-y-auto flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none">
+    <aside id="props-panel" class="fixed md:relative inset-y-0 right-0 w-80 bg-white border-l border-gray-200 p-4 overflow-y-auto flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none">
       <!-- Mobile Close Button -->
       <button id="props-close" class="md:hidden absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -676,109 +676,104 @@
             <textarea id="prop-text-content" class="w-full px-2 py-1.5 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 h-16 resize-none" placeholder="Enter text..."></textarea>
           </div>
 
-          <!-- Font & Size on same row -->
-          <div class="grid grid-cols-3 gap-1.5">
-            <div class="col-span-2">
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">Font</label>
-              <button type="button" id="font-picker-trigger" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded bg-white text-left truncate focus:outline-none focus:ring-1 focus:ring-blue-400" style="font-family: Inter, sans-serif; background-image: url(&quot;data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e&quot;); background-position: right 0.375rem center; background-repeat: no-repeat; background-size: 1.25em 1.25em; padding-right: 1.75rem; cursor: pointer;">
-                Inter
-              </button>
-              <div id="font-picker-dropdown" class="hidden fixed bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 max-h-[320px] overflow-y-auto w-[220px]">
+          <!-- Two-column layout: fonts left, properties right -->
+          <div class="flex gap-2" style="min-height: 200px;">
+            <!-- Left: Font list -->
+            <div class="flex flex-col" style="width: 45%;">
+              <label class="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Font</label>
+              <div id="font-list-inline" class="flex-1 border border-gray-200 rounded overflow-y-auto text-xs" style="max-height: 280px;">
                 <!-- Populated by JS -->
               </div>
               <button id="add-system-fonts-btn" class="hidden w-full mt-1 px-1.5 py-0.5 text-[10px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded transition-colors">
                 + Add System Fonts
               </button>
             </div>
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">Size</label>
-              <input type="number" id="prop-font-size" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="6" max="200" value="24">
-            </div>
-          </div>
-
-          <!-- Style, Color & Background -->
-          <div class="grid grid-cols-3 gap-1.5">
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">Style</label>
-              <div class="flex border border-gray-200 rounded overflow-hidden">
-                <button id="style-bold" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors font-bold text-xs" title="Bold">B</button>
-                <button id="style-italic" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors italic text-xs border-l border-gray-200" title="Italic">I</button>
-                <button id="style-underline" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors underline text-xs border-l border-gray-200" title="Underline">U</button>
+            <!-- Right: Properties -->
+            <div class="flex-1 space-y-1.5">
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Size</label>
+                <input type="number" id="prop-font-size" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="6" max="200" value="24">
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Style</label>
+                <div class="flex border border-gray-200 rounded overflow-hidden">
+                  <button id="style-bold" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors font-bold text-xs" title="Bold">B</button>
+                  <button id="style-italic" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors italic text-xs border-l border-gray-200" title="Italic">I</button>
+                  <button id="style-underline" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors underline text-xs border-l border-gray-200" title="Underline">U</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">Color</label>
+                  <div class="flex border border-gray-200 rounded overflow-hidden">
+                    <button data-color="black" class="color-btn flex-1 py-1 hover:bg-gray-50" title="Black text">
+                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
+                    </button>
+                    <button data-color="white" class="color-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White text">
+                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">BG</label>
+                  <div class="flex border border-gray-200 rounded overflow-hidden">
+                    <button data-bg="transparent" class="bg-btn flex-1 py-1 hover:bg-gray-50" title="Transparent">
+                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300" style="background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 4px 4px; background-position: 0 0, 0 2px, 2px -2px, -2px 0px;"></span>
+                    </button>
+                    <button data-bg="white" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White">
+                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
+                    </button>
+                    <button data-bg="black" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Black">
+                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">H-Align</label>
+                  <div class="flex border border-gray-200 rounded overflow-hidden">
+                    <button data-align="left" class="align-btn flex-1 py-1 hover:bg-gray-50" title="Left">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"/></svg>
+                    </button>
+                    <button data-align="center" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Center">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"/></svg>
+                    </button>
+                    <button data-align="right" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Right">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">V-Align</label>
+                  <div class="flex border border-gray-200 rounded overflow-hidden">
+                    <button data-valign="top" class="valign-btn flex-1 py-1 hover:bg-gray-50" title="Top">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16M12 8v12"/></svg>
+                    </button>
+                    <button data-valign="middle" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Middle">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>
+                    </button>
+                    <button data-valign="bottom" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Bottom">
+                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12M4 20h16"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 pt-1">
+                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                  <input type="checkbox" id="prop-no-wrap" class="w-3 h-3 rounded border-gray-300">
+                  No wrap
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                  <input type="checkbox" id="prop-clip-overflow" class="w-3 h-3 rounded border-gray-300">
+                  Clip
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                  <input type="checkbox" id="prop-auto-scale" class="w-3 h-3 rounded border-gray-300">
+                  Auto-fit
+                </label>
               </div>
             </div>
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">Color</label>
-              <div class="flex border border-gray-200 rounded overflow-hidden">
-                <button data-color="black" class="color-btn flex-1 py-1 hover:bg-gray-50" title="Black text">
-                  <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
-                </button>
-                <button data-color="white" class="color-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White text">
-                  <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
-                </button>
-              </div>
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">BG</label>
-              <div class="flex border border-gray-200 rounded overflow-hidden">
-                <button data-bg="transparent" class="bg-btn flex-1 py-1 hover:bg-gray-50" title="Transparent">
-                  <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300" style="background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 4px 4px; background-position: 0 0, 0 2px, 2px -2px, -2px 0px;"></span>
-                </button>
-                <button data-bg="white" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White">
-                  <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
-                </button>
-                <button data-bg="black" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Black">
-                  <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- H-Align & V-Align on same row -->
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">H-Align</label>
-              <div class="flex border border-gray-200 rounded overflow-hidden">
-                <button data-align="left" class="align-btn flex-1 py-1 hover:bg-gray-50" title="Left">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"/></svg>
-                </button>
-                <button data-align="center" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Center">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"/></svg>
-                </button>
-                <button data-align="right" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Right">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"/></svg>
-                </button>
-              </div>
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">V-Align</label>
-              <div class="flex border border-gray-200 rounded overflow-hidden">
-                <button data-valign="top" class="valign-btn flex-1 py-1 hover:bg-gray-50" title="Top">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16M12 8v12"/></svg>
-                </button>
-                <button data-valign="middle" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Middle">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>
-                </button>
-                <button data-valign="bottom" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Bottom">
-                  <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12M4 20h16"/></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Text Options - compact row -->
-          <div class="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-            <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-              <input type="checkbox" id="prop-no-wrap" class="w-3 h-3 rounded border-gray-300">
-              No wrap
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-              <input type="checkbox" id="prop-clip-overflow" class="w-3 h-3 rounded border-gray-300">
-              Clip
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-              <input type="checkbox" id="prop-auto-scale" class="w-3 h-3 rounded border-gray-300">
-              Auto-fit
-            </label>
           </div>
         </div>
 

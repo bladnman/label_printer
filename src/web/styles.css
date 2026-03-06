@@ -177,11 +177,11 @@ button.toolbar-btn.toolbar-btn-menu {
   border-radius: 0 7px 7px 0;
 }
 
-/* Font picker dropdown */
-#font-picker-dropdown {
+/* Font list inline */
+#font-list-inline {
   scrollbar-width: thin;
 }
-#font-picker-dropdown button.font-picker-selected {
+#font-list-inline button.font-picker-selected {
   background-color: #f0f7ff;
   color: #2563eb;
 }

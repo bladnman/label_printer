@@ -354,10 +354,10 @@ async function loadLocalFonts() {
  * Build and populate the custom font picker dropdown
  */
 function buildFontPickerDropdown() {
-  const dropdown = $('#font-picker-dropdown');
-  if (!dropdown) return;
+  const container = $('#font-list-inline');
+  if (!container) return;
 
-  dropdown.innerHTML = '';
+  container.innerHTML = '';
 
   const fontGroups = [
     { label: 'Sans-Serif', fonts: [
@@ -397,9 +397,9 @@ function buildFontPickerDropdown() {
 
   for (const group of fontGroups) {
     const header = document.createElement('div');
-    header.className = 'px-2 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wider text-gray-400';
+    header.className = 'px-2 pb-0.5 pt-1.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400';
     header.textContent = group.label;
-    dropdown.appendChild(header);
+    container.appendChild(header);
 
     for (const font of group.fonts) {
       const btn = document.createElement('button');
@@ -407,26 +407,12 @@ function buildFontPickerDropdown() {
       btn.dataset.value = font.value;
       btn.style.fontFamily = font.value;
       btn.textContent = font.name;
-      btn.className = 'w-full px-2 py-1.5 text-left text-sm hover:bg-gray-100 cursor-pointer block truncate';
-      dropdown.appendChild(btn);
+      btn.className = 'font-item w-full px-2 py-1 text-left text-xs hover:bg-gray-100 cursor-pointer block truncate';
+      container.appendChild(btn);
     }
   }
 }
 
-function showFontPicker() {
-  const dropdown = $('#font-picker-dropdown');
-  const trigger = $('#font-picker-trigger');
-  if (!dropdown || !trigger) return;
-  dropdown.classList.remove('hidden');
-  positionFloatingMenu(trigger, dropdown);
-  // Scroll to selected font
-  const selected = dropdown.querySelector('.font-picker-selected');
-  if (selected) selected.scrollIntoView({ block: 'nearest' });
-}
-
-function hideFontPicker() {
-  hideFloatingMenu('#font-picker-dropdown');
-}
 
 /**
  * Update all font dropdowns with local fonts
@@ -2709,16 +2695,12 @@ function updatePropertiesPanel() {
       $('#prop-text-content').value = element.text || '';
       {
         const fontVal = element.fontFamily || 'Inter, sans-serif';
-        const trigger = $('#font-picker-trigger');
-        if (trigger) {
-          trigger.style.fontFamily = fontVal;
-          const item = Array.from($('#font-picker-dropdown')?.querySelectorAll('button[data-value]') || []).find(b => b.dataset.value === fontVal);
-          trigger.textContent = item ? item.textContent : fontVal.split(',')[0].trim();
-          $('#font-picker-dropdown')?.querySelectorAll('button').forEach(b => {
-            b.classList.toggle('font-picker-selected', b.dataset.value === fontVal);
-            b.classList.toggle('bg-gray-50', b.dataset.value === fontVal);
-          });
-        }
+        $('#font-list-inline')?.querySelectorAll('button[data-value]').forEach(b => {
+          b.classList.toggle('font-picker-selected', b.dataset.value === fontVal);
+        });
+        // Scroll selected item into view
+        const selectedFont = $('#font-list-inline')?.querySelector('.font-picker-selected');
+        if (selectedFont) selectedFont.scrollIntoView({ block: 'nearest' });
       }
       $('#prop-font-size').value = element.fontSize || 24;
       $('#prop-no-wrap').checked = element.noWrap || false;
@@ -6672,8 +6654,6 @@ function handleKeyDown(e) {
       hideLoadDialog();
     } else if ($('#icon-picker-dialog').classList.contains('hidden') === false) {
       hideIconPicker();
-    } else if ($('#font-picker-dropdown')?.classList.contains('hidden') === false) {
-      hideFontPicker();
     } else {
       deselect();
     }
@@ -9381,9 +9361,6 @@ function init() {
     if (!e.target.closest('#history-context-menu') && !e.target.closest('.history-tile-overflow')) {
       hideHistoryContextMenu();
     }
-    if (!e.target.closest('#font-picker-trigger') && !e.target.closest('#font-picker-dropdown')) {
-      hideFontPicker();
-    }
   });
 
   // Zoom controls
@@ -9436,38 +9413,20 @@ function init() {
     const id = state.selectedIds[0];
     if (id) modifyElement(id, { text: e.target.value });
   });
-  // Font picker trigger
-  $('#font-picker-trigger')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const dropdown = $('#font-picker-dropdown');
-    if (dropdown && !dropdown.classList.contains('hidden')) {
-      hideFontPicker();
-    } else {
-      showFontPicker();
-    }
-  });
-
-  // Font picker item selection
-  $('#font-picker-dropdown')?.addEventListener('click', (e) => {
+  // Font list inline item selection
+  $('#font-list-inline')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-value]');
     if (!btn) return;
     const value = btn.dataset.value;
-    const trigger = $('#font-picker-trigger');
-    if (trigger) {
-      trigger.textContent = btn.textContent;
-      trigger.style.fontFamily = value;
-    }
     // Update selected state
-    $('#font-picker-dropdown').querySelectorAll('button[data-value]').forEach(b => {
+    $('#font-list-inline').querySelectorAll('button[data-value]').forEach(b => {
       b.classList.toggle('font-picker-selected', b.dataset.value === value);
-      b.classList.toggle('bg-gray-50', b.dataset.value === value);
     });
     const id = state.selectedIds[0];
     if (id) modifyElement(id, { fontFamily: value });
-    hideFontPicker();
   });
 
-  // Build initial font picker dropdown
+  // Build initial font list
   buildFontPickerDropdown();
 
   // Local fonts button
