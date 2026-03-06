@@ -2221,14 +2221,27 @@ function positionFloatingMenu(trigger, menu) {
   if (!trigger || !menu) return;
 
   const triggerRect = trigger.getBoundingClientRect();
-  const menuRect = menu.getBoundingClientRect();
-  const gutter = 2;
-  const maxLeft = Math.max(gutter, window.innerWidth - menuRect.width - gutter);
+
+  // Use fixed positioning to escape overflow:auto containers.
+  // backdrop-filter on the toolbar creates a containing block for fixed children,
+  // so fixed coords are relative to the toolbar, not the viewport.
+  // Detect the offset by temporarily positioning at (0,0).
+  menu.style.position = 'fixed';
+  menu.style.top = '0px';
+  menu.style.left = '0px';
+  menu.style.right = '';
+
+  const originRect = menu.getBoundingClientRect();
+  const offsetX = originRect.left;
+  const offsetY = originRect.top;
+
+  const menuWidth = menu.offsetWidth;
+  const gutter = 4;
+  const maxLeft = Math.max(gutter, window.innerWidth - menuWidth - gutter);
   const left = Math.min(Math.max(gutter, triggerRect.left), maxLeft);
 
-  menu.style.position = 'fixed';
-  menu.style.top = `${Math.round(triggerRect.bottom + gutter)}px`;
-  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(triggerRect.bottom - offsetY)}px`;
+  menu.style.left = `${Math.round(left - offsetX)}px`;
 }
 
 function hideFloatingMenu(menuSelector) {
@@ -2238,6 +2251,7 @@ function hideFloatingMenu(menuSelector) {
   menu.style.position = '';
   menu.style.top = '';
   menu.style.left = '';
+  menu.style.right = '';
 }
 
 function buildDuplicatedElements(elementsToClone, { offsetX = 20, offsetY = 20 } = {}) {
