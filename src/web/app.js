@@ -76,6 +76,10 @@ import {
   deleteDesign,
 } from './storage.js';
 import {
+  generateDocId,
+  persistCurrentLabel,
+} from './label-store.js';
+import {
   extractFields,
   hasTemplateFields,
   substituteFields,
@@ -164,6 +168,7 @@ const state = {
   renderer: null,
   canPrint: true,   // Set to false if browser doesn't support Bluetooth/USB
   currentDesignName: null,  // Name of the currently loaded design
+  currentDocId: null,       // Document ID for persistent label store
   // Drag state
   isDragging: false,
   dragType: null, // 'move', 'resize', 'rotate'
@@ -1979,6 +1984,9 @@ async function handleBatchPrint() {
         : `Printed ${totalRecords} label${totalRecords !== 1 ? 's' : ''}!`;
       showToast(successMsg, 'success');
       setStatus(successMsg);
+
+      // Auto-save label document on successful batch print
+      try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after batch print failed:', e); }
     }
     btn.textContent = originalText;
 
@@ -2054,6 +2062,9 @@ async function handlePrintSinglePreview() {
 
     setStatus('Label printed!');
     btn.textContent = originalText;
+
+    // Auto-save label document on successful single preview print
+    try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after preview print failed:', e); }
 
   } catch (error) {
     logError(error, 'handlePrintSinglePreview');
@@ -5717,6 +5728,9 @@ async function handlePrint() {
     setStatus(copies > 1 ? `Printed ${copies} copies!` : 'Print complete!');
     btn.textContent = 'Print';
 
+    // Auto-save label document on successful print
+    try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
+
   } catch (error) {
     logError(error, 'handlePrint');
     setStatus(error.message || 'Print failed');
@@ -5797,6 +5811,9 @@ function handleSave() {
 
     saveDesign(name, designData);
     hideSaveDialog();
+
+    // Also persist to the document store (non-blocking)
+    try { persistCurrentLabel(state, { reason: 'manual' }); } catch (e) { console.warn('[LabelStore] Document persist on save failed:', e); }
 
     // Update current design name and mobile display
     state.currentDesignName = name;
@@ -6257,6 +6274,9 @@ function handleLoad(name) {
   // Set current design name and update mobile display
   state.currentDesignName = name;
   updateMobileLabelName();
+
+  // Assign a new document ID for the loaded design (or reuse if it has one)
+  state.currentDocId = design.docId || generateDocId();
 
   render();
 
@@ -7709,6 +7729,9 @@ function init() {
   configureErrorHandlers({
     setStatus: setStatus,
   });
+
+  // Assign a document ID for the persistent label store
+  state.currentDocId = generateDocId();
 
   // Initialize local fonts (show button or auto-load if previously enabled)
   initLocalFonts();

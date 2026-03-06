@@ -1,0 +1,261 @@
+/**
+ * Label Document Store
+ *
+ * Persistent label document model. Each label is a document with an identity
+ * that persists across edits and prints. Labels auto-save on print and on
+ * manual save. Auto-naming derives from text content + precise timestamp.
+ *
+ * Document schema:
+ * {
+ *   id: "doc_<uuid>",
+ *   name: "Kitchen Spice Jar - Mar 6, 10:42 AM",
+ *   createdAt: <timestamp>,
+ *   updatedAt: <timestamp>,
+ *   lastPrintedAt: <timestamp|null>,
+ *   printCount: 0,
+ *   isFavorite: false,
+ *   elements: [...],
+ *   labelSize: { width, height, round },
+ *   // optional: isTemplate, templateFields, templateData, multiLabel
+ * }
+ */
+
+import { KEYS, getJSON, setJSON } from './storage-provider.js';
+
+// =============================================================================
+// ID GENERATION
+// =============================================================================
+
+/**
+ * Generate a unique document ID with `doc_` prefix.
+ * Uses the same pattern as element IDs (Date.now base36 + random).
+ * @returns {string}
+ */
+export function generateDocId() {
+  return 'doc_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+}
+
+// =============================================================================
+// AUTO-NAMING
+// =============================================================================
+
+/**
+ * Generate a human-readable label name from text content + timestamp.
+ * Extracts text from text elements (excluding template placeholders),
+ * truncates to a reasonable length, and appends a precise timestamp.
+ * @param {Array} elements - Array of label elements
+ * @returns {string}
+ */
+export function generateLabelName(elements) {
+  // Extract text content from text elements
+  const textParts = (elements || [])
+    .filter(el => el.type === 'text' && el.text)
+    .map(el => el.text.trim())
+    .filter(t => t.length > 0 && !t.startsWith('{{'));  // Skip template placeholders
+
+  // Build the text portion (truncate to 40 chars)
+  let textPortion = textParts.join(' ').substring(0, 40).trim();
+  if (!textPortion) {
+    textPortion = 'Untitled Label';
+  }
+
+  // Format timestamp: "Mar 6, 10:42 AM"
+  const now = new Date();
+  const timestamp = now.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return `${textPortion} - ${timestamp}`;
+}
+
+// =============================================================================
+// STORAGE HELPERS
+// =============================================================================
+
+/**
+ * Get all labels from storage.
+ * @returns {object} Map of docId -> label document
+ */
+export function getAllLabels() {
+  return getJSON(KEYS.LABELS, {});
+}
+
+/**
+ * Write all labels to storage.
+ * @param {object} labels - Map of docId -> label document
+ * @returns {boolean} true on success
+ */
+export function setAllLabels(labels) {
+  try {
+    setJSON(KEYS.LABELS, labels);
+    return true;
+  } catch (e) {
+    console.error('[LabelStore] Failed to save labels:', e);
+    return false;
+  }
+}
+
+// =============================================================================
+// CRUD OPERATIONS
+// =============================================================================
+
+/**
+ * Persist the current editor state as a label document.
+ * Creates or updates the document identified by state.currentDocId.
+ *
+ * @param {object} state - App state (must have currentDocId, elements, labelSize, etc.)
+ * @param {object} options
+ * @param {string} options.reason - 'print' | 'manual' — why the save is happening
+ * @returns {object|null} The saved document, or null on failure
+ */
+export function persistCurrentLabel(state, options = {}) {
+  const { reason = 'manual' } = options;
+  const docId = state.currentDocId;
+  if (!docId) {
+    console.warn('[LabelStore] No currentDocId — cannot persist.');
+    return null;
+  }
+
+  const labels = getAllLabels();
+  const existing = labels[docId] || null;
+  const now = Date.now();
+
+  const doc = {
+    id: docId,
+    name: generateLabelName(state.elements),
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    lastPrintedAt: reason === 'print' ? now : (existing?.lastPrintedAt || null),
+    printCount: reason === 'print' ? ((existing?.printCount || 0) + 1) : (existing?.printCount || 0),
+    isFavorite: existing?.isFavorite || false,
+    elements: state.elements,
+    labelSize: state.labelSize,
+  };
+
+  // Include optional template/multi-label data if present
+  if (state.templateFields && state.templateFields.length > 0) {
+    doc.isTemplate = true;
+    doc.templateFields = state.templateFields;
+  }
+  if (state.templateData && state.templateData.length > 0) {
+    doc.templateData = state.templateData;
+  }
+  if (state.multiLabel && state.multiLabel.enabled) {
+    doc.multiLabel = { ...state.multiLabel };
+  }
+
+  labels[docId] = doc;
+
+  if (!setAllLabels(labels)) {
+    return null;
+  }
+
+  return doc;
+}
+
+/**
+ * Load a label document by its ID.
+ * @param {string} docId
+ * @returns {object|null} The label document, or null if not found
+ */
+export function loadLabel(docId) {
+  const labels = getAllLabels();
+  return labels[docId] || null;
+}
+
+/**
+ * List all labels sorted by updatedAt descending (most recent first).
+ * @returns {Array} Array of label document summaries
+ */
+export function listLabels() {
+  const labels = getAllLabels();
+  return Object.values(labels)
+    .map(doc => ({
+      id: doc.id,
+      name: doc.name,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+      lastPrintedAt: doc.lastPrintedAt,
+      printCount: doc.printCount,
+      isFavorite: doc.isFavorite,
+      elementCount: doc.elements?.length || 0,
+      labelSize: doc.labelSize,
+      isTemplate: doc.isTemplate || false,
+      isMultiLabel: doc.multiLabel?.enabled || false,
+    }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/**
+ * Delete a label document by its ID.
+ * @param {string} docId
+ * @returns {boolean} true if deleted, false if not found
+ */
+export function deleteLabel(docId) {
+  const labels = getAllLabels();
+  if (!(docId in labels)) {
+    return false;
+  }
+  delete labels[docId];
+  return setAllLabels(labels);
+}
+
+/**
+ * Duplicate a label document with a new ID.
+ * @param {string} docId - Source document ID
+ * @param {object} [stateOverrides] - Optional overrides (e.g. elements, labelSize)
+ * @returns {object|null} The new document, or null on failure
+ */
+export function duplicateLabel(docId, stateOverrides = {}) {
+  const labels = getAllLabels();
+  const source = labels[docId];
+  if (!source) {
+    return null;
+  }
+
+  const now = Date.now();
+  const newId = generateDocId();
+
+  const newDoc = {
+    ...JSON.parse(JSON.stringify(source)),  // Deep clone
+    ...stateOverrides,
+    id: newId,
+    name: `${source.name} (copy)`,
+    createdAt: now,
+    updatedAt: now,
+    lastPrintedAt: null,
+    printCount: 0,
+  };
+
+  labels[newId] = newDoc;
+
+  if (!setAllLabels(labels)) {
+    return null;
+  }
+
+  return newDoc;
+}
+
+/**
+ * Toggle the favorite flag on a label document.
+ * @param {string} docId
+ * @param {boolean} isFavorite
+ * @returns {boolean} true on success
+ */
+export function setFavorite(docId, isFavorite) {
+  const labels = getAllLabels();
+  const doc = labels[docId];
+  if (!doc) {
+    return false;
+  }
+
+  doc.isFavorite = !!isFavorite;
+  doc.updatedAt = Date.now();
+  labels[docId] = doc;
+
+  return setAllLabels(labels);
+}
