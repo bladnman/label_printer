@@ -113,7 +113,7 @@ export function setAllLabels(labels) {
  * @returns {object|null} The saved document, or null on failure
  */
 export function persistCurrentLabel(state, options = {}) {
-  const { reason = 'manual' } = options;
+  const { reason = 'manual', thumbnail = '' } = options;
   const docId = state.currentDocId;
   if (!docId) {
     console.warn('[LabelStore] No currentDocId — cannot persist.');
@@ -134,6 +134,7 @@ export function persistCurrentLabel(state, options = {}) {
     isFavorite: existing?.isFavorite || false,
     elements: state.elements,
     labelSize: state.labelSize,
+    thumbnail: thumbnail || existing?.thumbnail || '',
   };
 
   // Include optional template/multi-label data if present

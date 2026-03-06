@@ -1993,7 +1993,7 @@ async function handleBatchPrint() {
       setStatus(successMsg);
 
       // Auto-save label document on successful batch print
-      try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after batch print failed:', e); }
+      try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after batch print failed:', e); }
     }
     btn.textContent = originalText;
 
@@ -2071,7 +2071,7 @@ async function handlePrintSinglePreview() {
     btn.textContent = originalText;
 
     // Auto-save label document on successful single preview print
-    try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after preview print failed:', e); }
+    try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after preview print failed:', e); }
 
   } catch (error) {
     logError(error, 'handlePrintSinglePreview');
@@ -5736,7 +5736,7 @@ async function handlePrint() {
     btn.textContent = 'Print';
 
     // Auto-save label document on successful print
-    try { persistCurrentLabel(state, { reason: 'print' }); } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
+    try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
 
   } catch (error) {
     logError(error, 'handlePrint');
@@ -5820,7 +5820,7 @@ function handleSave() {
     hideSaveDialog();
 
     // Also persist to the document store (non-blocking)
-    try { persistCurrentLabel(state, { reason: 'manual' }); } catch (e) { console.warn('[LabelStore] Document persist on save failed:', e); }
+    try { persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Document persist on save failed:', e); }
 
     // Update current design name and mobile display
     state.currentDesignName = name;
@@ -8055,7 +8055,7 @@ function flashCanvasTransition() {
 function newBlankLabelInEditor() {
   // Auto-save current work
   if (state.elements.length > 0 && state.currentDocId) {
-    persistCurrentLabel(state, { reason: 'manual' });
+    persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
   }
 
   // Reset state (same as startNewLabel but without showEditorView)
@@ -8111,7 +8111,7 @@ function duplicateCurrentLabel() {
   }
 
   // Auto-save current work first
-  persistCurrentLabel(state, { reason: 'manual' });
+  persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
 
   // Create the duplicate
   const newDoc = duplicateLabel(state.currentDocId);
@@ -8132,7 +8132,55 @@ function duplicateCurrentLabel() {
 }
 
 /**
+ * Capture a rasterized thumbnail data URL from the current editor canvas.
+ * Should be called at save time when the canvas is fully rendered.
+ * @param {number} maxWidth - Maximum thumbnail width in CSS pixels
+ * @returns {string} PNG data URL
+ */
+function captureThumbnailDataURL(maxWidth = 180) {
+  const labelW = state.renderer.labelWidth;
+  const labelH = state.renderer.labelHeight;
+  if (!labelW || !labelH) return '';
+
+  const scale = maxWidth / labelW;
+  const thumbW = Math.round(labelW * scale);
+  const thumbH = Math.round(labelH * scale);
+
+  const thumbCanvas = document.createElement('canvas');
+  thumbCanvas.width = thumbW * 2; // 2x for sharpness
+  thumbCanvas.height = thumbH * 2;
+
+  const ctx = thumbCanvas.getContext('2d');
+  ctx.scale(2, 2);
+
+  // White background
+  const isRound = state.labelSize?.round || false;
+  if (isRound) {
+    ctx.beginPath();
+    ctx.arc(thumbW / 2, thumbH / 2, Math.min(thumbW, thumbH) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'white';
+    ctx.fill();
+    ctx.clip();
+  } else {
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, thumbW, thumbH);
+  }
+
+  // Render current elements at thumbnail scale
+  ctx.save();
+  ctx.scale(scale, scale);
+  const elements = evaluateExpressions(state.elements);
+  if (elements.length > 0) {
+    state.renderer.renderAllToContext(ctx, elements, []);
+  }
+  ctx.restore();
+
+  return thumbCanvas.toDataURL('image/png');
+}
+
+/**
  * Generate a thumbnail canvas for a label document.
+ * Used as fallback for legacy labels without a stored thumbnail.
  * @param {object} doc - Full label document (with elements, labelSize)
  * @param {number} maxWidth - Maximum thumbnail width in CSS pixels
  * @returns {HTMLCanvasElement}
@@ -8314,11 +8362,20 @@ function createTileElement(doc, summary) {
   const tile = document.createElement('div');
   tile.className = 'history-tile';
 
-  // Canvas wrap with thumbnail
+  // Thumbnail wrap — use stored rasterized image when available
   const canvasWrap = document.createElement('div');
   canvasWrap.className = 'history-tile-canvas-wrap';
-  const thumbnail = generateThumbnail(doc);
-  canvasWrap.appendChild(thumbnail);
+  if (doc.thumbnail) {
+    const img = document.createElement('img');
+    img.src = doc.thumbnail;
+    img.alt = summary.name || 'Label preview';
+    img.draggable = false;
+    canvasWrap.appendChild(img);
+  } else {
+    // Fallback: re-render for legacy labels without stored thumbnail
+    const canvas = generateThumbnail(doc);
+    canvasWrap.appendChild(canvas);
+  }
   tile.appendChild(canvasWrap);
 
   // Info section
@@ -8561,6 +8618,117 @@ function init() {
   $('#connect-btn').addEventListener('click', handleConnect);
   $('#print-btn').addEventListener('click', handlePrint);
 
+  // ── Copies stepper ──────────────────────────────────────────────
+  {
+    const desktopStepper = $('#copies-stepper');
+    const desktopInput = $('#copies-stepper-input');
+    const desktopDec = $('#copies-dec');
+    const desktopInc = $('#copies-inc');
+    const mobileStepper = $('#mobile-copies-stepper');
+    const mobileInput = $('#mobile-copies-stepper-input');
+    const mobileDec = $('#mobile-copies-dec');
+    const mobileInc = $('#mobile-copies-inc');
+    const dialogCopiesInput = $('#print-copies');
+
+    /** Sync all copies UI from state */
+    function syncCopiesUI() {
+      const v = state.printSettings.copies;
+      desktopInput.value = v;
+      mobileInput.value = v;
+      if (dialogCopiesInput) dialogCopiesInput.value = v;
+      // Visual highlight when copies > 1
+      desktopStepper.classList.toggle('copies-multi', v > 1);
+      mobileStepper.classList.toggle('copies-multi', v > 1);
+    }
+
+    /** Set copies, clamp, persist, sync UI */
+    function setCopies(val) {
+      state.printSettings.copies = validateCopies(val);
+      setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
+      syncCopiesUI();
+    }
+
+    // Initialise from saved state
+    syncCopiesUI();
+
+    // Increment / decrement buttons (both desktop and mobile)
+    function handleDec() { setCopies(state.printSettings.copies - 1); }
+    function handleInc() { setCopies(state.printSettings.copies + 1); }
+    desktopDec.addEventListener('click', handleDec);
+    desktopInc.addEventListener('click', handleInc);
+    mobileDec.addEventListener('click', handleDec);
+    mobileInc.addEventListener('click', handleInc);
+
+    // Direct input (change + blur)
+    function handleInputChange(e) { setCopies(e.target.value); }
+    desktopInput.addEventListener('change', handleInputChange);
+    mobileInput.addEventListener('change', handleInputChange);
+    desktopInput.addEventListener('blur', handleInputChange);
+    mobileInput.addEventListener('blur', handleInputChange);
+
+    // Select all on focus for easy overwrite
+    function handleInputFocus(e) { e.target.select(); }
+    desktopInput.addEventListener('focus', handleInputFocus);
+    mobileInput.addEventListener('focus', handleInputFocus);
+
+    // Keyboard: arrow up/down in the input
+    function handleInputKey(e) {
+      if (e.key === 'ArrowUp') { e.preventDefault(); setCopies(state.printSettings.copies + 1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); setCopies(state.printSettings.copies - 1); }
+      else if (e.key === 'Enter') { e.target.blur(); }
+    }
+    desktopInput.addEventListener('keydown', handleInputKey);
+    mobileInput.addEventListener('keydown', handleInputKey);
+
+    // Drag interaction on the number input (vertical drag to change value)
+    function attachDrag(inputEl) {
+      let dragging = false;
+      let startY = 0;
+      let startVal = 1;
+
+      function onPointerDown(e) {
+        // Only start drag from the input itself, and skip if already focused for text editing
+        if (document.activeElement === inputEl && inputEl.selectionStart !== inputEl.selectionEnd) return;
+        dragging = true;
+        startY = e.clientY;
+        startVal = state.printSettings.copies;
+        inputEl.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      }
+      function onPointerMove(e) {
+        if (!dragging) return;
+        const delta = Math.round((startY - e.clientY) / 8);
+        if (delta !== 0) {
+          setCopies(startVal + delta);
+        }
+      }
+      function onPointerUp(e) {
+        if (!dragging) return;
+        dragging = false;
+        try { inputEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      inputEl.addEventListener('pointerdown', onPointerDown);
+      inputEl.addEventListener('pointermove', onPointerMove);
+      inputEl.addEventListener('pointerup', onPointerUp);
+      inputEl.addEventListener('pointercancel', onPointerUp);
+    }
+    attachDrag(desktopInput);
+    attachDrag(mobileInput);
+
+    // Keep dialog copies input in sync → when dialog saves, it already updates state;
+    // when dialog opens, sync from state. Also listen for changes on the dialog input
+    // so the stepper stays in sync.
+    if (dialogCopiesInput) {
+      dialogCopiesInput.addEventListener('change', () => {
+        setCopies(dialogCopiesInput.value);
+      });
+    }
+
+    // Expose syncCopiesUI globally so the print-settings-save handler can call it
+    window._syncCopiesUI = syncCopiesUI;
+  }
+
   // Printer info popup
   const printerInfoPopup = $('#printer-info-popup');
   const printerInfoBtn = $('#printer-info-btn');
@@ -8739,6 +8907,7 @@ function init() {
     copiesInput.value = 1;
     feedSelect.value = 32;
     printerModelSelect.value = 'auto';
+    if (window._syncCopiesUI) window._syncCopiesUI();
   });
 
   $('#print-settings-save').addEventListener('click', () => {
@@ -8754,6 +8923,9 @@ function init() {
     const deviceName = state.transport?.getDeviceName?.() || '';
     updateLabelSizeDropdown(deviceName, state.printSettings.printerModel);
     updateLengthAdjustButtons();
+
+    // Sync stepper UI with new copies value
+    if (window._syncCopiesUI) window._syncCopiesUI();
 
     printSettingsDialog.classList.add('hidden');
     setStatus('Print settings saved');
@@ -9785,7 +9957,7 @@ function init() {
   $('#back-to-history').addEventListener('click', () => {
     // Auto-save if there are elements
     if (state.elements.length > 0 && state.currentDocId) {
-      persistCurrentLabel(state, { reason: 'manual' });
+      persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
     }
     showHistoryView();
   });
