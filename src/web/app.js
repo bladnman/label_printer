@@ -2200,7 +2200,7 @@ function showShapeDropdown() {
   const dropdown = $('#tools-dropdown');
   const trigger = $('#add-tools-btn');
   if (!dropdown) return;
-  ['#export-dropdown', '#elements-dropdown'].forEach((selector) => {
+  ['#new-label-dropdown', '#export-dropdown', '#elements-dropdown'].forEach((selector) => {
     hideFloatingMenu(selector);
   });
   dropdown.classList.remove('hidden');
@@ -7884,6 +7884,108 @@ function startNewLabel() {
 }
 
 /**
+ * Flash the canvas container to signal a document transition.
+ * Adds a white overlay that fades out over ~350ms.
+ */
+function flashCanvasTransition() {
+  const container = $('#canvas-container');
+  if (!container) return;
+
+  // Remove any existing flash overlay
+  const existing = container.querySelector('.doc-transition-flash');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'doc-transition-flash flash-active';
+  container.appendChild(overlay);
+
+  overlay.addEventListener('animationend', () => overlay.remove(), { once: true });
+}
+
+/**
+ * Create a new blank label while staying in the editor.
+ * Auto-saves the current label first if it has content.
+ */
+function newBlankLabelInEditor() {
+  // Auto-save current work
+  if (state.elements.length > 0 && state.currentDocId) {
+    persistCurrentLabel(state, { reason: 'manual' });
+  }
+
+  // Reset state (same as startNewLabel but without showEditorView)
+  state.elements = [];
+  state.selectedIds = [];
+  state.templateData = [];
+  state.templateFields = [];
+  state.selectedRecords = [];
+  state.currentDesignName = null;
+  state.currentDocId = generateDocId();
+
+  // Reset multi-label
+  state.multiLabel = {
+    enabled: false,
+    labelWidth: 10,
+    labelHeight: 20,
+    labelsAcross: 4,
+    gapMm: 2,
+    cloneMode: true,
+  };
+  state.activeZone = 0;
+  state.renderer.disableMultiLabel();
+  $('#zone-toolbar').classList.add('hidden');
+
+  // Reset to default label size
+  state.labelSize = { width: 40, height: 30 };
+  const select = $('#label-size');
+  select.value = '40x30';
+  $('#custom-size').classList.add('hidden');
+  state.renderer.setDimensions(40, 30, state.zoom, false);
+
+  state.renderer.clearCache();
+  resetHistory();
+  updatePrintSize();
+  updateToolbarState();
+  updatePropertiesPanel();
+  detectTemplateFields();
+  updateMobileLabelName();
+
+  render();
+  flashCanvasTransition();
+  setStatus('New label created');
+}
+
+/**
+ * Duplicate the current label and load the copy in the editor.
+ * Auto-saves the current label first.
+ */
+function duplicateCurrentLabel() {
+  if (!state.currentDocId) {
+    showToast('No label to duplicate', 'error');
+    return;
+  }
+
+  // Auto-save current work first
+  persistCurrentLabel(state, { reason: 'manual' });
+
+  // Create the duplicate
+  const newDoc = duplicateLabel(state.currentDocId);
+  if (!newDoc) {
+    showToast('Failed to duplicate label', 'error');
+    return;
+  }
+
+  // Switch to the new document (content is already identical)
+  state.currentDocId = newDoc.id;
+  state.currentDesignName = newDoc.name;
+  updateMobileLabelName();
+
+  render();
+  flashCanvasTransition();
+  setStatus('Label duplicated');
+  showToast('Label duplicated', 'info');
+}
+
+/**
  * Generate a thumbnail canvas for a label document.
  * @param {object} doc - Full label document (with elements, labelSize)
  * @param {number} maxWidth - Maximum thumbnail width in CSS pixels
@@ -8569,6 +8671,7 @@ function init() {
   $('#add-icon').addEventListener('click', showIconPicker);
 
   const toolbarMenus = [
+    ['#new-label-btn', '#new-label-dropdown'],
     ['#add-tools-btn', '#tools-dropdown'],
     ['#export-btn', '#export-dropdown'],
     ['#elements-btn', '#elements-dropdown'],
@@ -8636,6 +8739,22 @@ function init() {
     updatePickerModeToggle();
     buildIconCategoryTabs();
     filterIconGrid();
+  });
+
+  // New label dropdown toggle
+  $('#new-label-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleToolbarMenu('#new-label-btn', '#new-label-dropdown');
+  });
+
+  // New label menu actions
+  $('#new-blank-label').addEventListener('click', () => {
+    closeToolbarMenus();
+    newBlankLabelInEditor();
+  });
+  $('#duplicate-current-label').addEventListener('click', () => {
+    closeToolbarMenus();
+    duplicateCurrentLabel();
   });
 
   // Tools dropdown toggle

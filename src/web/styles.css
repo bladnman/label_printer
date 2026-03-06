@@ -85,6 +85,25 @@ button.toolbar-btn.toolbar-btn-menu {
   background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(241,245,249,0.82));
   border: 1px solid rgba(203, 213, 225, 0.85);
   box-shadow: 0 30px 70px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255,255,255,0.7);
+  position: relative;
+}
+
+/* Document transition flash overlay */
+#canvas-container .doc-transition-flash {
+  position: absolute;
+  inset: 0;
+  background: white;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0;
+}
+#canvas-container .doc-transition-flash.flash-active {
+  animation: docFlash 350ms ease-out forwards;
+}
+@keyframes docFlash {
+  0%   { opacity: 0.85; }
+  100% { opacity: 0; }
 }
 #preview-canvas,
 #full-preview-canvas {
