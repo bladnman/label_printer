@@ -5747,6 +5747,35 @@ async function handlePrint() {
   }
 }
 
+// ── Print queue (serializes print jobs) ────────────────────────────────
+let printQueue = Promise.resolve();
+let printQueueDepth = 0;
+
+/**
+ * Enqueue a print job so that concurrent requests are serialized.
+ * @param {Function} printFn - The async print function to run (handlePrint or handlePrintSinglePreview)
+ */
+function enqueuePrint(printFn) {
+  printQueueDepth++;
+
+  if (printQueueDepth > 1) {
+    setStatus(`Print queued (${printQueueDepth - 1} waiting)...`);
+  }
+
+  printQueue = printQueue.then(async () => {
+    try {
+      await printFn();
+    } catch (e) {
+      // Errors are already handled inside handlePrint / handlePrintSinglePreview
+    } finally {
+      printQueueDepth--;
+      if (printQueueDepth > 0) {
+        setStatus(`Starting next print job (${printQueueDepth} remaining)...`);
+      }
+    }
+  });
+}
+
 /**
  * Show info dialog
  */
@@ -6939,7 +6968,7 @@ function initMobileUI() {
     closeMobileMenu();
     showInfoDialog();
   });
-  $('#mobile-print-btn')?.addEventListener('click', handlePrint);
+  $('#mobile-print-btn')?.addEventListener('click', () => enqueuePrint(handlePrint));
 
   // Mobile dither preview toggle
   $('#mobile-dither-preview-btn')?.addEventListener('click', () => {
@@ -8616,7 +8645,7 @@ function init() {
 
   // Connect and print
   $('#connect-btn').addEventListener('click', handleConnect);
-  $('#print-btn').addEventListener('click', handlePrint);
+  $('#print-btn').addEventListener('click', () => enqueuePrint(handlePrint));
 
   // ── Copies stepper ──────────────────────────────────────────────
   {
@@ -9918,7 +9947,7 @@ function init() {
       state.selectedRecords = state.selectedRecords.filter(i => i !== idx);
     }
   });
-  $('#full-preview-print').addEventListener('click', handlePrintSinglePreview);
+  $('#full-preview-print').addEventListener('click', () => enqueuePrint(handlePrintSinglePreview));
 
   // Initial render
   render();
