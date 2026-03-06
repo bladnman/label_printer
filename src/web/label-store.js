@@ -90,13 +90,12 @@ export function getAllLabels() {
  * @returns {boolean} true on success
  */
 export function setAllLabels(labels) {
-  try {
-    setJSON(KEYS.LABELS, labels);
-    return true;
-  } catch (e) {
-    console.error('[LabelStore] Failed to save labels:', e);
+  const ok = setJSON(KEYS.LABELS, labels);
+  if (!ok) {
+    console.error('[LabelStore] Failed to save labels (storage full?)');
     return false;
   }
+  return true;
 }
 
 // =============================================================================

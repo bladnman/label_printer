@@ -1993,7 +1993,10 @@ async function handleBatchPrint() {
       setStatus(successMsg);
 
       // Auto-save label document on successful batch print
-      try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after batch print failed:', e); }
+      try {
+        const saved = persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() });
+        if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
+      } catch (e) { console.warn('[LabelStore] Auto-save after batch print failed:', e); }
     }
     btn.textContent = originalText;
 
@@ -2071,7 +2074,10 @@ async function handlePrintSinglePreview() {
     btn.textContent = originalText;
 
     // Auto-save label document on successful single preview print
-    try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after preview print failed:', e); }
+    try {
+      const saved = persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() });
+      if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
+    } catch (e) { console.warn('[LabelStore] Auto-save after preview print failed:', e); }
 
   } catch (error) {
     logError(error, 'handlePrintSinglePreview');
@@ -5736,7 +5742,10 @@ async function handlePrint() {
     btn.textContent = 'Print';
 
     // Auto-save label document on successful print
-    try { persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
+    try {
+      const saved = persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() });
+      if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
+    } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
 
   } catch (error) {
     logError(error, 'handlePrint');
@@ -5849,7 +5858,10 @@ function handleSave() {
     hideSaveDialog();
 
     // Also persist to the document store (non-blocking)
-    try { persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() }); } catch (e) { console.warn('[LabelStore] Document persist on save failed:', e); }
+    try {
+      const saved = persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+      if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
+    } catch (e) { console.warn('[LabelStore] Document persist on save failed:', e); }
 
     // Update current design name and mobile display
     state.currentDesignName = name;
@@ -8084,7 +8096,8 @@ function flashCanvasTransition() {
 function newBlankLabelInEditor() {
   // Auto-save current work
   if (state.elements.length > 0 && state.currentDocId) {
-    persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+    const saved = persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+    if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
   }
 
   // Reset state (same as startNewLabel but without showEditorView)
@@ -8164,7 +8177,7 @@ function duplicateCurrentLabel() {
  * Capture a rasterized thumbnail data URL from the current editor canvas.
  * Should be called at save time when the canvas is fully rendered.
  * @param {number} maxWidth - Maximum thumbnail width in CSS pixels
- * @returns {string} PNG data URL
+ * @returns {string} JPEG data URL
  */
 function captureThumbnailDataURL(maxWidth = 180) {
   const labelW = state.renderer.labelWidth;
@@ -8204,7 +8217,7 @@ function captureThumbnailDataURL(maxWidth = 180) {
   }
   ctx.restore();
 
-  return thumbCanvas.toDataURL('image/png');
+  return thumbCanvas.toDataURL('image/jpeg', 0.6);
 }
 
 /**
@@ -9986,7 +9999,8 @@ function init() {
   $('#back-to-history').addEventListener('click', () => {
     // Auto-save if there are elements
     if (state.elements.length > 0 && state.currentDocId) {
-      persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+      const saved = persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+      if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
     }
     showHistoryView();
   });

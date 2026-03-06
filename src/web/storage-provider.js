@@ -41,7 +41,7 @@ export const KEYS = {
 /**
  * @typedef {Object} StorageProvider
  * @property {(key: string) => string|null} get   - Retrieve a value by key
- * @property {(key: string, value: string) => void} set - Store a value
+ * @property {(key: string, value: string) => boolean} set - Store a value (returns true on success)
  * @property {(key: string) => void} remove        - Remove a value by key
  * @property {() => string[]} keys                 - List all stored keys
  */
@@ -74,16 +74,15 @@ class BrowserStorageProvider {
    * Set a value in localStorage.
    * @param {string} key
    * @param {string} value
+   * @returns {boolean} true on success, false on error (e.g. quota exceeded)
    */
   set(key, value) {
     try {
       localStorage.setItem(key, value);
+      return true;
     } catch (error) {
-      if (error.name === 'QuotaExceededError') {
-        console.warn(`[StorageProvider] Storage quota exceeded when setting "${key}".`);
-      } else {
-        console.warn(`[StorageProvider] set("${key}") failed:`, error);
-      }
+      console.warn(`[StorageProvider] set("${key}") failed:`, error);
+      return false;
     }
   }
 
@@ -146,12 +145,14 @@ export function getJSON(key, fallback = null) {
  * JSON-stringify a value and store it.
  * @param {string} key
  * @param {*} value
+ * @returns {boolean} true on success, false on error
  */
 export function setJSON(key, value) {
   try {
-    storage.set(key, JSON.stringify(value));
+    return storage.set(key, JSON.stringify(value));
   } catch {
     console.warn(`[StorageProvider] setJSON("${key}") stringify failed.`);
+    return false;
   }
 }
 
