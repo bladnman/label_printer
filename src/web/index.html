@@ -72,6 +72,60 @@
 </head>
 <body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
 
+  <!-- ============================================================= -->
+  <!-- HISTORY TILE VIEW (shown on launch if labels exist)           -->
+  <!-- ============================================================= -->
+  <div id="view-history" class="hidden h-screen flex flex-col overflow-hidden">
+    <!-- History Header -->
+    <header class="history-header flex-shrink-0 px-4 sm:px-6 py-4 flex items-center justify-between border-b border-gray-200/60">
+      <div class="flex items-center gap-3">
+        <h1 class="text-lg font-semibold text-gray-900">Phomymo</h1>
+        <span class="text-sm text-gray-400 font-medium">My Labels</span>
+      </div>
+      <button id="history-new-label" class="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Label
+      </button>
+    </header>
+
+    <!-- History Content (scrollable) -->
+    <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+      <!-- Favorites Section -->
+      <div id="history-favorites-section" class="hidden mb-8">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          Favorites
+        </h2>
+        <div id="history-favorites-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+        </div>
+      </div>
+
+      <!-- All Labels Section -->
+      <div id="history-all-section">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">All Labels</h2>
+        <div id="history-all-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="history-empty" class="hidden flex flex-col items-center justify-center py-20">
+        <svg class="w-16 h-16 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+        </svg>
+        <p class="text-gray-400 text-sm mb-4">No labels yet</p>
+        <button id="history-empty-create" class="px-5 py-2.5 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          Create Your First Label
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <!-- EDITOR VIEW (the existing editor UI)                          -->
+  <!-- ============================================================= -->
+  <div id="view-editor" class="h-screen flex flex-col overflow-hidden">
+
   <!-- Mobile Top Bar -->
   <header id="mobile-header" class="mobile-only fixed top-0 left-0 right-0 bg-white border-b border-gray-200 px-3 py-2 z-40">
     <div class="flex items-center w-full">
@@ -215,6 +269,14 @@
   <!-- Toolbar (Desktop only) -->
   <div class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0">
     <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto">
+      <!-- Back to My Labels -->
+      <button id="back-to-history" class="toolbar-btn" title="My Labels">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
+        <span class="hidden sm:inline">My Labels</span>
+      </button>
+
+      <div class="toolbar-divider hidden sm:block"></div>
+
       <!-- Add Elements -->
       <button id="add-text" class="toolbar-btn" title="Add Text">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16"/></svg>
@@ -938,6 +1000,8 @@
       </div>
     </div>
   </footer>
+
+  </div><!-- /#view-editor -->
 
   <!-- Save Dialog -->
   <div id="save-dialog" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50">

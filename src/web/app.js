@@ -78,6 +78,10 @@ import {
 import {
   generateDocId,
   persistCurrentLabel,
+  listLabels,
+  loadLabel,
+  deleteLabel,
+  setFavorite,
 } from './label-store.js';
 import {
   extractFields,
@@ -7717,6 +7721,376 @@ function syncMobileLabelSize() {
   updateDeleteCustomSizeVisibility();
 }
 
+// =============================================================================
+// HISTORY TILE VIEW
+// =============================================================================
+
+/**
+ * Show the history tile view, hiding the editor.
+ */
+function showHistoryView() {
+  $('#view-editor').classList.add('hidden');
+  $('#view-history').classList.remove('hidden');
+  // Hide mobile editor chrome when in history view
+  const mobileToolbar = $('#mobile-toolbar');
+  const mobileHeader = $('#mobile-header');
+  if (mobileToolbar) mobileToolbar.classList.add('hidden');
+  if (mobileHeader) mobileHeader.classList.add('hidden');
+  renderHistoryTiles();
+}
+
+/**
+ * Show the editor view, hiding the history.
+ */
+function showEditorView() {
+  $('#view-history').classList.add('hidden');
+  $('#view-editor').classList.remove('hidden');
+  // Restore mobile editor chrome
+  const mobileToolbar = $('#mobile-toolbar');
+  const mobileHeader = $('#mobile-header');
+  if (mobileToolbar) mobileToolbar.classList.remove('hidden');
+  if (mobileHeader) mobileHeader.classList.remove('hidden');
+  render();
+}
+
+/**
+ * Open a label from the history view into the editor.
+ * Mirrors the logic in handleLoad() for restoring state.
+ * @param {string} docId - Document ID to load
+ */
+function openLabelFromHistory(docId) {
+  const doc = loadLabel(docId);
+  if (!doc) {
+    showToast('Label not found', 'error');
+    return;
+  }
+
+  state.elements = doc.elements || [];
+  state.labelSize = doc.labelSize || { width: 40, height: 30 };
+  state.selectedIds = [];
+
+  // Restore template data if present
+  state.templateData = doc.templateData || [];
+  state.selectedRecords = state.templateData.map((_, i) => i);
+
+  // Restore multi-label config if present
+  if (doc.multiLabel && doc.multiLabel.enabled) {
+    state.multiLabel = { ...doc.multiLabel };
+    state.activeZone = 0;
+
+    const select = $('#label-size');
+    select.value = 'multi-label';
+    $('#custom-size').classList.add('hidden');
+
+    state.renderer.setMultiLabelDimensions(
+      state.multiLabel.labelWidth,
+      state.multiLabel.labelHeight,
+      state.multiLabel.labelsAcross,
+      state.multiLabel.gapMm
+    );
+    state.renderer.setActiveZone(state.activeZone);
+    updateZoneToolbar();
+  } else {
+    state.multiLabel = {
+      enabled: false,
+      labelWidth: 10,
+      labelHeight: 20,
+      labelsAcross: 4,
+      gapMm: 2,
+      cloneMode: true,
+    };
+    state.activeZone = 0;
+    state.renderer.disableMultiLabel();
+    $('#zone-toolbar').classList.add('hidden');
+
+    const sizeKey = state.labelSize.round
+      ? `${state.labelSize.width}mm Round`
+      : `${state.labelSize.width}x${state.labelSize.height}`;
+    const select = $('#label-size');
+    if (LABEL_SIZES[sizeKey]) {
+      select.value = sizeKey;
+      $('#custom-size').classList.add('hidden');
+    } else {
+      select.value = 'custom';
+      $('#custom-size').classList.remove('hidden');
+      $('#custom-width').value = state.labelSize.width;
+      $('#custom-height').value = state.labelSize.height;
+    }
+
+    state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
+  }
+
+  state.renderer.clearCache();
+  resetHistory();
+  updatePrintSize();
+  updateToolbarState();
+  updatePropertiesPanel();
+  detectTemplateFields();
+
+  state.currentDesignName = doc.name || null;
+  updateMobileLabelName();
+  state.currentDocId = docId;
+
+  showEditorView();
+  setStatus(`Opened "${doc.name || 'Untitled'}"`);
+}
+
+/**
+ * Start a new blank label and switch to the editor.
+ */
+function startNewLabel() {
+  state.elements = [];
+  state.selectedIds = [];
+  state.templateData = [];
+  state.templateFields = [];
+  state.selectedRecords = [];
+  state.currentDesignName = null;
+  state.currentDocId = generateDocId();
+
+  // Reset multi-label
+  state.multiLabel = {
+    enabled: false,
+    labelWidth: 10,
+    labelHeight: 20,
+    labelsAcross: 4,
+    gapMm: 2,
+    cloneMode: true,
+  };
+  state.activeZone = 0;
+  state.renderer.disableMultiLabel();
+  $('#zone-toolbar').classList.add('hidden');
+
+  // Reset to default label size
+  state.labelSize = { width: 40, height: 30 };
+  const select = $('#label-size');
+  select.value = '40x30';
+  $('#custom-size').classList.add('hidden');
+  state.renderer.setDimensions(40, 30, state.zoom, false);
+
+  state.renderer.clearCache();
+  resetHistory();
+  updatePrintSize();
+  updateToolbarState();
+  updatePropertiesPanel();
+  detectTemplateFields();
+  updateMobileLabelName();
+
+  showEditorView();
+  setStatus('New label created');
+}
+
+/**
+ * Generate a thumbnail canvas for a label document.
+ * @param {object} doc - Full label document (with elements, labelSize)
+ * @param {number} maxWidth - Maximum thumbnail width in CSS pixels
+ * @returns {HTMLCanvasElement}
+ */
+function generateThumbnail(doc, maxWidth = 180) {
+  const dpr = window.devicePixelRatio || 1;
+  const labelW = doc.labelSize?.width || 40;
+  const labelH = doc.labelSize?.height || 30;
+  const isRound = doc.labelSize?.round || false;
+
+  // Scale to fit maxWidth while maintaining aspect ratio
+  const scale = maxWidth / labelW;
+  const canvasW = Math.round(labelW * scale);
+  const canvasH = Math.round(labelH * scale);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvasW * dpr;
+  canvas.height = canvasH * dpr;
+  canvas.style.width = canvasW + 'px';
+  canvas.style.height = canvasH + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  // Draw white background
+  if (isRound) {
+    ctx.beginPath();
+    ctx.arc(canvasW / 2, canvasH / 2, Math.min(canvasW, canvasH) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'white';
+    ctx.fill();
+    ctx.clip();
+  } else {
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+  }
+
+  // Scale context to map label coordinates to canvas coordinates
+  ctx.save();
+  ctx.scale(scale, scale);
+
+  // Render elements using the existing renderer
+  const elements = doc.elements || [];
+  if (elements.length > 0) {
+    state.renderer.renderAllToContext(ctx, elements, []);
+  }
+
+  ctx.restore();
+  return canvas;
+}
+
+/**
+ * Format a timestamp as relative time.
+ * @param {number} timestamp - Unix timestamp in ms
+ * @returns {string}
+ */
+function formatRelativeTime(timestamp) {
+  if (!timestamp) return '';
+  const now = Date.now();
+  const diff = now - timestamp;
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (seconds < 60) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days < 7) return `${days}d ago`;
+
+  // Older than a week: show date
+  const d = new Date(timestamp);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Create a tile DOM element for a label.
+ * @param {object} doc - Full label document
+ * @param {object} summary - Summary from listLabels()
+ * @returns {HTMLElement}
+ */
+function createTileElement(doc, summary) {
+  const tile = document.createElement('div');
+  tile.className = 'history-tile';
+
+  // Canvas wrap with thumbnail
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'history-tile-canvas-wrap';
+  const thumbnail = generateThumbnail(doc);
+  canvasWrap.appendChild(thumbnail);
+  tile.appendChild(canvasWrap);
+
+  // Info section
+  const info = document.createElement('div');
+  info.className = 'history-tile-info';
+
+  const name = document.createElement('div');
+  name.className = 'history-tile-name';
+  name.textContent = summary.name || 'Untitled';
+  name.title = summary.name || 'Untitled';
+  info.appendChild(name);
+
+  const meta = document.createElement('div');
+  meta.className = 'history-tile-meta';
+  const parts = [];
+  parts.push(formatRelativeTime(summary.updatedAt));
+  if (summary.elementCount > 0) {
+    parts.push(`${summary.elementCount} el`);
+  }
+  const sizeLabel = summary.labelSize
+    ? (summary.labelSize.round
+        ? `${summary.labelSize.width}mm`
+        : `${summary.labelSize.width}x${summary.labelSize.height}`)
+    : '';
+  if (sizeLabel) parts.push(sizeLabel);
+  meta.textContent = parts.join(' \u00b7 ');
+  info.appendChild(meta);
+
+  tile.appendChild(info);
+
+  // Action buttons overlay
+  const actions = document.createElement('div');
+  actions.className = 'history-tile-actions';
+
+  // Favorite button
+  const favBtn = document.createElement('button');
+  favBtn.className = 'history-tile-fav' + (summary.isFavorite ? ' is-fav' : '');
+  favBtn.title = summary.isFavorite ? 'Remove from favorites' : 'Add to favorites';
+  favBtn.innerHTML = '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+  favBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setFavorite(summary.id, !summary.isFavorite);
+    renderHistoryTiles();
+  });
+  actions.appendChild(favBtn);
+
+  // Delete button
+  const delBtn = document.createElement('button');
+  delBtn.className = 'history-tile-delete';
+  delBtn.title = 'Delete label';
+  delBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
+  delBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (confirm(`Delete "${summary.name || 'Untitled'}"?`)) {
+      deleteLabel(summary.id);
+      renderHistoryTiles();
+      showToast('Label deleted', 'info');
+    }
+  });
+  actions.appendChild(delBtn);
+
+  tile.appendChild(actions);
+
+  // Click to open
+  tile.addEventListener('click', () => {
+    openLabelFromHistory(summary.id);
+  });
+
+  return tile;
+}
+
+/**
+ * Render all history tiles into the grid sections.
+ */
+function renderHistoryTiles() {
+  const summaries = listLabels();
+  const favoritesGrid = $('#history-favorites-grid');
+  const allGrid = $('#history-all-grid');
+  const favSection = $('#history-favorites-section');
+  const emptyState = $('#history-empty');
+  const allSection = $('#history-all-section');
+
+  // Clear grids
+  favoritesGrid.innerHTML = '';
+  allGrid.innerHTML = '';
+
+  if (summaries.length === 0) {
+    favSection.classList.add('hidden');
+    allSection.classList.add('hidden');
+    emptyState.classList.remove('hidden');
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+  allSection.classList.remove('hidden');
+
+  const favorites = summaries.filter(s => s.isFavorite);
+  const allLabels = summaries; // All labels shown in "All" section too
+
+  // Favorites
+  if (favorites.length > 0) {
+    favSection.classList.remove('hidden');
+    favorites.forEach(summary => {
+      const doc = loadLabel(summary.id);
+      if (doc) {
+        favoritesGrid.appendChild(createTileElement(doc, summary));
+      }
+    });
+  } else {
+    favSection.classList.add('hidden');
+  }
+
+  // All labels
+  allLabels.forEach(summary => {
+    const doc = loadLabel(summary.id);
+    if (doc) {
+      allGrid.appendChild(createTileElement(doc, summary));
+    }
+  });
+}
+
 /**
  * Initialize the application
  */
@@ -9026,6 +9400,30 @@ function init() {
       state.transport.disconnect();
     }
   });
+
+  // =========================================================================
+  // HISTORY VIEW WIRING
+  // =========================================================================
+
+  // "My Labels" toolbar button -> save current work, go to history
+  $('#back-to-history').addEventListener('click', () => {
+    // Auto-save if there are elements
+    if (state.elements.length > 0 && state.currentDocId) {
+      persistCurrentLabel(state, { reason: 'manual' });
+    }
+    showHistoryView();
+  });
+
+  // "New Label" buttons in history view
+  $('#history-new-label').addEventListener('click', () => startNewLabel());
+  $('#history-empty-create').addEventListener('click', () => startNewLabel());
+
+  // On launch: show history if labels exist, otherwise show editor
+  if (listLabels().length > 0) {
+    showHistoryView();
+  } else {
+    showEditorView();
+  }
 
   console.log('Phomymo Label Designer initialized');
 }
