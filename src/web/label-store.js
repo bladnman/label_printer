@@ -279,3 +279,47 @@ export function setFavorite(docId, isFavorite) {
 
   return setAllLabels(labels);
 }
+
+/**
+ * Import a label document from external data (e.g. an exported JSON file).
+ * Creates a new document with a fresh ID, ignoring any ID in the input.
+ * @param {object} docData - Label data (elements, labelSize, name, etc.)
+ * @returns {object|null} The imported document, or null on failure
+ */
+export function importLabelDoc(docData) {
+  const labels = getAllLabels();
+  const now = Date.now();
+  const newId = generateDocId();
+
+  const doc = {
+    id: newId,
+    name: docData.name || 'Imported Label',
+    createdAt: now,
+    updatedAt: now,
+    lastPrintedAt: null,
+    printCount: 0,
+    isFavorite: false,
+    elements: docData.elements || [],
+    labelSize: docData.labelSize || { width: 40, height: 30 },
+  };
+
+  // Preserve optional template/multi-label data if present
+  if (docData.isTemplate && docData.templateFields) {
+    doc.isTemplate = true;
+    doc.templateFields = docData.templateFields;
+  }
+  if (docData.templateData && docData.templateData.length > 0) {
+    doc.templateData = docData.templateData;
+  }
+  if (docData.multiLabel && docData.multiLabel.enabled) {
+    doc.multiLabel = { ...docData.multiLabel };
+  }
+
+  labels[newId] = doc;
+
+  if (!setAllLabels(labels)) {
+    return null;
+  }
+
+  return doc;
+}

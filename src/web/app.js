@@ -84,6 +84,7 @@ import {
   duplicateLabel,
   renameLabel,
   setFavorite,
+  importLabelDoc,
 } from './label-store.js';
 import {
   extractFields,
@@ -6043,6 +6044,142 @@ function handleExportPNG() {
 }
 
 /**
+ * Export a label document as a portable JSON file.
+ * Can export from history (by docId) or the current editor state.
+ * @param {string|null} docId - Document ID to export, or null for current editor state
+ */
+function exportLabelDoc(docId) {
+  let doc;
+
+  if (docId) {
+    doc = loadLabel(docId);
+    if (!doc) {
+      showToast('Label not found', 'error');
+      return;
+    }
+  } else {
+    // Export current editor state
+    if (state.elements.length === 0) {
+      showToast('Nothing to export', 'error');
+      return;
+    }
+    doc = {
+      name: state.currentDesignName || 'Untitled Label',
+      elements: state.elements,
+      labelSize: state.labelSize,
+    };
+    // Include optional data
+    if (state.templateFields && state.templateFields.length > 0) {
+      doc.isTemplate = true;
+      doc.templateFields = state.templateFields;
+    }
+    if (state.templateData && state.templateData.length > 0) {
+      doc.templateData = state.templateData;
+    }
+    if (state.multiLabel && state.multiLabel.enabled) {
+      doc.multiLabel = { ...state.multiLabel };
+    }
+  }
+
+  // Build the export wrapper
+  const exportData = {
+    format: 'phomymo-label',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    label: {
+      name: doc.name,
+      elements: doc.elements,
+      labelSize: doc.labelSize,
+    },
+  };
+
+  // Include optional fields
+  if (doc.isTemplate) exportData.label.isTemplate = doc.isTemplate;
+  if (doc.templateFields) exportData.label.templateFields = doc.templateFields;
+  if (doc.templateData) exportData.label.templateData = doc.templateData;
+  if (doc.multiLabel) exportData.label.multiLabel = doc.multiLabel;
+
+  // Build filename: label-<truncated-name>-<date>.json
+  const safeName = (doc.name || 'untitled')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .substring(0, 30)
+    .replace(/_+$/, '');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const filename = `label-${safeName}-${dateStr}.json`;
+
+  // Trigger browser download
+  const jsonString = JSON.stringify(exportData, null, 2);
+  const blob = new Blob([jsonString], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  showToast('Label exported', 'success');
+}
+
+/**
+ * Import a label document from a portable JSON file into the label store.
+ * Validates the file, creates a new document with a fresh ID, and refreshes the history view.
+ * @param {File} file - The file to import
+ */
+function handleImportLabelDoc(file) {
+  const validation = validateJSONFile(file);
+  if (!validation.valid) {
+    showToast(validation.error, 'error');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+
+      // Support the wrapped format (phomymo-label) and plain element arrays
+      let labelData;
+      if (data.format === 'phomymo-label' && data.label) {
+        labelData = data.label;
+      } else if (data.elements && Array.isArray(data.elements)) {
+        // Plain design file (legacy export format)
+        labelData = data;
+      } else {
+        throw new Error('Unrecognized file format: missing elements or label data');
+      }
+
+      // Validate minimum required fields
+      if (!labelData.elements || !Array.isArray(labelData.elements)) {
+        throw new Error('Invalid label file: missing elements array');
+      }
+      if (!labelData.labelSize) {
+        throw new Error('Invalid label file: missing labelSize');
+      }
+
+      // Import into the store with a fresh ID
+      const newDoc = importLabelDoc(labelData);
+      if (!newDoc) {
+        throw new Error('Failed to save imported label');
+      }
+
+      // Refresh history view if visible
+      if (!$('#view-history').classList.contains('hidden')) {
+        renderHistoryTiles();
+      }
+
+      showToast(`Imported: ${newDoc.name}`, 'success');
+    } catch (err) {
+      logError(err, 'importLabelDoc');
+      showToast(`Import failed: ${err.message}`, 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/**
  * Import design from file
  */
 function handleImportFile(file) {
@@ -6449,6 +6586,15 @@ function handleKeyDown(e) {
     if (!typingInField) {
       e.preventDefault();
       handlePaste();
+      return;
+    }
+  }
+
+  // Ctrl/Cmd + Shift + E to export label file
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'E') {
+    if (!typingInField) {
+      e.preventDefault();
+      exportLabelDoc(null);
       return;
     }
   }
@@ -8144,6 +8290,10 @@ function handleHistoryContextAction(action) {
       break;
     }
 
+    case 'export':
+      exportLabelDoc(docId);
+      break;
+
     case 'delete':
       if (confirm(`Delete "${doc.name || 'Untitled'}"?`)) {
         deleteLabel(docId);
@@ -8849,6 +8999,7 @@ function init() {
   $('#hctx-rename')?.addEventListener('click', () => handleHistoryContextAction('rename'));
   $('#hctx-favorite')?.addEventListener('click', () => handleHistoryContextAction('favorite'));
   $('#hctx-duplicate')?.addEventListener('click', () => handleHistoryContextAction('duplicate'));
+  $('#hctx-export')?.addEventListener('click', () => handleHistoryContextAction('export'));
   $('#hctx-delete')?.addEventListener('click', () => handleHistoryContextAction('delete'));
 
   // Save/Load
@@ -8897,6 +9048,11 @@ function init() {
   $('#export-png-btn').addEventListener('click', () => {
     closeToolbarMenus();
     handleExportPNG();
+  });
+
+  $('#export-label-btn')?.addEventListener('click', () => {
+    closeToolbarMenus();
+    exportLabelDoc(null); // Export current editor state
   });
 
   // Print progress cancel button
@@ -9637,6 +9793,15 @@ function init() {
   // "New Label" buttons in history view
   $('#history-new-label').addEventListener('click', () => startNewLabel());
   $('#history-empty-create').addEventListener('click', () => startNewLabel());
+
+  // Import label from file (history view)
+  $('#history-import-label')?.addEventListener('click', () => $('#history-import-file-input').click());
+  $('#history-import-file-input')?.addEventListener('change', (e) => {
+    if (e.target.files[0]) {
+      handleImportLabelDoc(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
 
   // On launch: show history if labels exist, otherwise show editor
   if (listLabels().length > 0) {

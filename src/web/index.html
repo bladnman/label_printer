@@ -82,10 +82,17 @@
         <h1 class="text-lg font-semibold text-gray-900">Phomymo</h1>
         <span class="text-sm text-gray-400 font-medium">My Labels</span>
       </div>
-      <button id="history-new-label" class="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        New Label
-      </button>
+      <div class="flex items-center gap-2">
+        <button id="history-import-label" class="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-lg border border-gray-300 transition-colors flex items-center gap-2" title="Import label from file">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Import
+        </button>
+        <input type="file" id="history-import-file-input" class="hidden" accept=".json,application/json">
+        <button id="history-new-label" class="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          New Label
+        </button>
+      </div>
     </header>
 
     <!-- History Content (scrollable) -->
@@ -401,6 +408,8 @@
           <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PDF</button>
           <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PNG</button>
           <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as JSON</button>
+          <div class="my-1 border-t border-gray-100"></div>
+          <button id="export-label-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export Label File</button>
         </div>
       </div>
 
@@ -1569,6 +1578,9 @@
     <button id="hctx-duplicate" class="context-menu-item">
       <span>Duplicate</span>
     </button>
+    <button id="hctx-export" class="context-menu-item">
+      <span>Export</span>
+    </button>
     <div class="my-1 border-t border-gray-100"></div>
     <button id="hctx-delete" class="context-menu-item hctx-delete-item">
       <span>Delete</span>
@@ -1617,6 +1629,8 @@
         <div><kbd id="shortcut-ungroup" class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+G</kbd></div>
         <div class="font-medium text-gray-600">Multi-select</div>
         <div><kbd id="shortcut-multiselect" class="px-2 py-1 bg-gray-100 rounded">Shift+Click</kbd></div>
+        <div class="font-medium text-gray-600">Export Label File</div>
+        <div><kbd id="shortcut-export-label" class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+E</kbd></div>
         <div class="font-medium text-gray-600">Show this help</div>
         <div><kbd class="px-2 py-1 bg-gray-100 rounded">?</kbd></div>
       </div>
