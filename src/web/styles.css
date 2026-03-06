@@ -177,6 +177,15 @@ button.toolbar-btn.toolbar-btn-menu {
   border-radius: 0 7px 7px 0;
 }
 
+/* Font picker dropdown */
+#font-picker-dropdown {
+  scrollbar-width: thin;
+}
+#font-picker-dropdown button.font-picker-selected {
+  background-color: #f0f7ff;
+  color: #2563eb;
+}
+
 .toolbar-divider {
   @apply w-px h-5 sm:h-6 bg-gray-200 mx-1 sm:mx-2 flex-shrink-0;
 }

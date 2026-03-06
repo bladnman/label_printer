@@ -351,31 +351,89 @@ async function loadLocalFonts() {
 }
 
 /**
+ * Build and populate the custom font picker dropdown
+ */
+function buildFontPickerDropdown() {
+  const dropdown = $('#font-picker-dropdown');
+  if (!dropdown) return;
+
+  dropdown.innerHTML = '';
+
+  const fontGroups = [
+    { label: 'Sans-Serif', fonts: [
+      { name: 'Inter', value: 'Inter, sans-serif' },
+      { name: 'Roboto', value: 'Roboto, sans-serif' },
+      { name: 'Open Sans', value: 'Open Sans, sans-serif' },
+      { name: 'Lato', value: 'Lato, sans-serif' },
+      { name: 'Montserrat', value: 'Montserrat, sans-serif' },
+      { name: 'Oswald', value: 'Oswald, sans-serif' },
+      { name: 'Arial', value: 'Arial, sans-serif' },
+      { name: 'Helvetica', value: 'Helvetica, sans-serif' },
+    ]},
+    { label: 'Serif', fonts: [
+      { name: 'Playfair Display', value: 'Playfair Display, serif' },
+      { name: 'Merriweather', value: 'Merriweather, serif' },
+      { name: 'Georgia', value: 'Georgia, serif' },
+      { name: 'Times New Roman', value: 'Times New Roman, serif' },
+    ]},
+    { label: 'Monospace', fonts: [
+      { name: 'Roboto Mono', value: 'Roboto Mono, monospace' },
+      { name: 'Source Code Pro', value: 'Source Code Pro, monospace' },
+      { name: 'Courier New', value: 'Courier New, monospace' },
+    ]},
+    { label: 'Display', fonts: [
+      { name: 'Impact', value: 'Impact, sans-serif' },
+      { name: 'Comic Sans', value: 'Comic Sans MS, cursive' },
+    ]},
+  ];
+
+  // Add system fonts group if available
+  if (state.localFonts.length > 0) {
+    fontGroups.push({
+      label: 'System Fonts',
+      fonts: state.localFonts.map(f => ({ name: f.family, value: f.family })),
+    });
+  }
+
+  for (const group of fontGroups) {
+    const header = document.createElement('div');
+    header.className = 'px-2 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wider text-gray-400';
+    header.textContent = group.label;
+    dropdown.appendChild(header);
+
+    for (const font of group.fonts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.value = font.value;
+      btn.style.fontFamily = font.value;
+      btn.textContent = font.name;
+      btn.className = 'w-full px-2 py-1.5 text-left text-sm hover:bg-gray-100 cursor-pointer block truncate';
+      dropdown.appendChild(btn);
+    }
+  }
+}
+
+function showFontPicker() {
+  const dropdown = $('#font-picker-dropdown');
+  const trigger = $('#font-picker-trigger');
+  if (!dropdown || !trigger) return;
+  dropdown.classList.remove('hidden');
+  positionFloatingMenu(trigger, dropdown);
+  // Scroll to selected font
+  const selected = dropdown.querySelector('.font-picker-selected');
+  if (selected) selected.scrollIntoView({ block: 'nearest' });
+}
+
+function hideFontPicker() {
+  hideFloatingMenu('#font-picker-dropdown');
+}
+
+/**
  * Update all font dropdowns with local fonts
  */
 function updateFontDropdowns() {
-  const dropdown = $('#prop-font-family');
-  if (!dropdown) return;
-
-  // Remove existing "System Fonts" optgroup if present
-  const existing = dropdown.querySelector('optgroup[label="System Fonts"]');
-  if (existing) existing.remove();
-
-  // Add new optgroup with local fonts
-  if (state.localFonts.length > 0) {
-    const optgroup = document.createElement('optgroup');
-    optgroup.label = 'System Fonts';
-
-    for (const font of state.localFonts) {
-      const option = document.createElement('option');
-      option.value = font.family;
-      option.textContent = font.family;
-      option.style.fontFamily = font.family;
-      optgroup.appendChild(option);
-    }
-
-    dropdown.appendChild(optgroup);
-  }
+  // Rebuild the font picker with system fonts included
+  buildFontPickerDropdown();
 
   // Hide "Add System Fonts" button
   const btn = $('#add-system-fonts-btn');
@@ -2649,7 +2707,19 @@ function updatePropertiesPanel() {
     case 'text':
       $('#props-text').classList.remove('hidden');
       $('#prop-text-content').value = element.text || '';
-      $('#prop-font-family').value = element.fontFamily || 'Inter, sans-serif';
+      {
+        const fontVal = element.fontFamily || 'Inter, sans-serif';
+        const trigger = $('#font-picker-trigger');
+        if (trigger) {
+          trigger.style.fontFamily = fontVal;
+          const item = Array.from($('#font-picker-dropdown')?.querySelectorAll('button[data-value]') || []).find(b => b.dataset.value === fontVal);
+          trigger.textContent = item ? item.textContent : fontVal.split(',')[0].trim();
+          $('#font-picker-dropdown')?.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('font-picker-selected', b.dataset.value === fontVal);
+            b.classList.toggle('bg-gray-50', b.dataset.value === fontVal);
+          });
+        }
+      }
       $('#prop-font-size').value = element.fontSize || 24;
       $('#prop-no-wrap').checked = element.noWrap || false;
       $('#prop-clip-overflow').checked = element.clipOverflow || false;
@@ -6602,6 +6672,8 @@ function handleKeyDown(e) {
       hideLoadDialog();
     } else if ($('#icon-picker-dialog').classList.contains('hidden') === false) {
       hideIconPicker();
+    } else if ($('#font-picker-dropdown')?.classList.contains('hidden') === false) {
+      hideFontPicker();
     } else {
       deselect();
     }
@@ -9309,6 +9381,9 @@ function init() {
     if (!e.target.closest('#history-context-menu') && !e.target.closest('.history-tile-overflow')) {
       hideHistoryContextMenu();
     }
+    if (!e.target.closest('#font-picker-trigger') && !e.target.closest('#font-picker-dropdown')) {
+      hideFontPicker();
+    }
   });
 
   // Zoom controls
@@ -9361,11 +9436,39 @@ function init() {
     const id = state.selectedIds[0];
     if (id) modifyElement(id, { text: e.target.value });
   });
-  trackInputForHistory('#prop-font-family');
-  $('#prop-font-family').addEventListener('change', (e) => {
-    const id = state.selectedIds[0];
-    if (id) modifyElement(id, { fontFamily: e.target.value });
+  // Font picker trigger
+  $('#font-picker-trigger')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dropdown = $('#font-picker-dropdown');
+    if (dropdown && !dropdown.classList.contains('hidden')) {
+      hideFontPicker();
+    } else {
+      showFontPicker();
+    }
   });
+
+  // Font picker item selection
+  $('#font-picker-dropdown')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-value]');
+    if (!btn) return;
+    const value = btn.dataset.value;
+    const trigger = $('#font-picker-trigger');
+    if (trigger) {
+      trigger.textContent = btn.textContent;
+      trigger.style.fontFamily = value;
+    }
+    // Update selected state
+    $('#font-picker-dropdown').querySelectorAll('button[data-value]').forEach(b => {
+      b.classList.toggle('font-picker-selected', b.dataset.value === value);
+      b.classList.toggle('bg-gray-50', b.dataset.value === value);
+    });
+    const id = state.selectedIds[0];
+    if (id) modifyElement(id, { fontFamily: value });
+    hideFontPicker();
+  });
+
+  // Build initial font picker dropdown
+  buildFontPickerDropdown();
 
   // Local fonts button
   $('#add-system-fonts-btn')?.addEventListener('click', async () => {
