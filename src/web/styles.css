@@ -385,23 +385,28 @@ button.toolbar-btn.toolbar-btn-menu {
   gap: 6px;
 }
 
-/* Overlay buttons - shown on hover */
-.history-tile-actions {
+/* Favorite indicator - always visible when favorited */
+.history-tile-fav-indicator {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  color: #f59e0b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Three-dot overflow button - shown on hover */
+.history-tile-overflow {
   position: absolute;
   top: 6px;
   right: 6px;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.history-tile:hover .history-tile-actions {
-  opacity: 1;
-}
-
-.history-tile-fav,
-.history-tile-delete {
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -410,31 +415,29 @@ button.toolbar-btn.toolbar-btn-menu {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  background: rgba(255, 255, 255, 0.9);
+  color: #6b7280;
   backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: all 0.15s ease;
 }
 
-.history-tile-fav {
-  background: rgba(255, 255, 255, 0.9);
-  color: #9ca3af;
+.history-tile:hover .history-tile-overflow {
+  opacity: 1;
 }
 
-.history-tile-fav:hover {
+.history-tile-overflow:hover {
   background: white;
-  color: #f59e0b;
+  color: #374151;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
-.history-tile-fav.is-fav {
-  color: #f59e0b;
-  background: rgba(255, 255, 255, 0.95);
+/* History context menu delete item */
+.hctx-delete-item {
+  color: #ef4444 !important;
 }
 
-.history-tile-delete {
-  background: rgba(255, 255, 255, 0.9);
-  color: #9ca3af;
-}
-
-.history-tile-delete:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+.hctx-delete-item:hover {
+  background-color: rgba(239, 68, 68, 0.08) !important;
+  color: #dc2626 !important;
 }

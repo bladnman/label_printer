@@ -81,6 +81,8 @@ import {
   listLabels,
   loadLabel,
   deleteLabel,
+  duplicateLabel,
+  renameLabel,
   setFavorite,
 } from './label-store.js';
 import {
@@ -6394,7 +6396,9 @@ function handleKeyDown(e) {
 
   // Escape to deselect or close modals
   if (e.key === 'Escape') {
-    if ($('#canvas-context-menu')?.classList.contains('hidden') === false) {
+    if ($('#history-context-menu')?.classList.contains('hidden') === false) {
+      hideHistoryContextMenu();
+    } else if ($('#canvas-context-menu')?.classList.contains('hidden') === false) {
       hideCanvasContextMenu();
     } else if ($('#shortcuts-modal').classList.contains('hidden') === false) {
       hideShortcutsModal();
@@ -7955,6 +7959,99 @@ function formatRelativeTime(timestamp) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// =============================================================================
+// HISTORY CONTEXT MENU
+// =============================================================================
+
+/** Currently targeted doc for the history context menu */
+let historyContextDocId = null;
+
+function hideHistoryContextMenu() {
+  const menu = $('#history-context-menu');
+  if (!menu) return;
+  menu.classList.add('hidden');
+  menu.style.left = '';
+  menu.style.top = '';
+  historyContextDocId = null;
+}
+
+function showHistoryContextMenu(docId, docName, isFavorite, clientX, clientY) {
+  const menu = $('#history-context-menu');
+  if (!menu) return;
+
+  historyContextDocId = docId;
+
+  // Update favorite label
+  const favItem = $('#hctx-favorite');
+  if (favItem) {
+    favItem.querySelector('span').textContent = isFavorite ? 'Unfavorite' : 'Favorite';
+  }
+
+  menu.classList.remove('hidden');
+
+  // Position near click, clamped to viewport
+  const rect = menu.getBoundingClientRect();
+  const margin = 8;
+  const left = Math.max(margin, Math.min(clientX, window.innerWidth - rect.width - margin));
+  const top = Math.max(margin, Math.min(clientY, window.innerHeight - rect.height - margin));
+
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function handleHistoryContextAction(action) {
+  const docId = historyContextDocId;
+  if (!docId) return;
+
+  hideHistoryContextMenu();
+
+  const doc = loadLabel(docId);
+  if (!doc) {
+    showToast('Label not found', 'error');
+    return;
+  }
+
+  switch (action) {
+    case 'edit':
+      openLabelFromHistory(docId);
+      break;
+
+    case 'rename': {
+      const newName = prompt('Rename label:', doc.name || 'Untitled');
+      if (newName !== null && newName.trim() !== '') {
+        renameLabel(docId, newName.trim());
+        renderHistoryTiles();
+        showToast('Label renamed', 'info');
+      }
+      break;
+    }
+
+    case 'favorite':
+      setFavorite(docId, !doc.isFavorite);
+      renderHistoryTiles();
+      break;
+
+    case 'duplicate': {
+      const newDoc = duplicateLabel(docId);
+      if (newDoc) {
+        renderHistoryTiles();
+        showToast('Label duplicated', 'info');
+      } else {
+        showToast('Failed to duplicate', 'error');
+      }
+      break;
+    }
+
+    case 'delete':
+      if (confirm(`Delete "${doc.name || 'Untitled'}"?`)) {
+        deleteLabel(docId);
+        renderHistoryTiles();
+        showToast('Label deleted', 'info');
+      }
+      break;
+  }
+}
+
 /**
  * Create a tile DOM element for a label.
  * @param {object} doc - Full label document
@@ -8000,38 +8097,32 @@ function createTileElement(doc, summary) {
 
   tile.appendChild(info);
 
-  // Action buttons overlay
-  const actions = document.createElement('div');
-  actions.className = 'history-tile-actions';
+  // Favorite indicator (always visible when favorited, no click handler)
+  if (summary.isFavorite) {
+    const favIndicator = document.createElement('div');
+    favIndicator.className = 'history-tile-fav-indicator';
+    favIndicator.innerHTML = '<svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+    tile.appendChild(favIndicator);
+  }
 
-  // Favorite button
-  const favBtn = document.createElement('button');
-  favBtn.className = 'history-tile-fav' + (summary.isFavorite ? ' is-fav' : '');
-  favBtn.title = summary.isFavorite ? 'Remove from favorites' : 'Add to favorites';
-  favBtn.innerHTML = '<svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
-  favBtn.addEventListener('click', (e) => {
+  // Three-dot overflow button
+  const overflowBtn = document.createElement('button');
+  overflowBtn.className = 'history-tile-overflow';
+  overflowBtn.title = 'More actions';
+  overflowBtn.innerHTML = '<svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  overflowBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    setFavorite(summary.id, !summary.isFavorite);
-    renderHistoryTiles();
+    const rect = overflowBtn.getBoundingClientRect();
+    showHistoryContextMenu(summary.id, summary.name, summary.isFavorite, rect.right, rect.bottom);
   });
-  actions.appendChild(favBtn);
+  tile.appendChild(overflowBtn);
 
-  // Delete button
-  const delBtn = document.createElement('button');
-  delBtn.className = 'history-tile-delete';
-  delBtn.title = 'Delete label';
-  delBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
-  delBtn.addEventListener('click', (e) => {
+  // Right-click context menu
+  tile.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    if (confirm(`Delete "${summary.name || 'Untitled'}"?`)) {
-      deleteLabel(summary.id);
-      renderHistoryTiles();
-      showToast('Label deleted', 'info');
-    }
+    showHistoryContextMenu(summary.id, summary.name, summary.isFavorite, e.clientX, e.clientY);
   });
-  actions.appendChild(delBtn);
-
-  tile.appendChild(actions);
 
   // Click to open
   tile.addEventListener('click', () => {
@@ -8634,6 +8725,13 @@ function init() {
     handleUngroup();
   });
 
+  // History context menu actions
+  $('#hctx-edit')?.addEventListener('click', () => handleHistoryContextAction('edit'));
+  $('#hctx-rename')?.addEventListener('click', () => handleHistoryContextAction('rename'));
+  $('#hctx-favorite')?.addEventListener('click', () => handleHistoryContextAction('favorite'));
+  $('#hctx-duplicate')?.addEventListener('click', () => handleHistoryContextAction('duplicate'));
+  $('#hctx-delete')?.addEventListener('click', () => handleHistoryContextAction('delete'));
+
   // Save/Load
   $('#save-btn').addEventListener('click', () => {
     closeToolbarMenus();
@@ -8704,6 +8802,9 @@ function init() {
     }
     if (!e.target.closest('#canvas-context-menu')) {
       hideCanvasContextMenu();
+    }
+    if (!e.target.closest('#history-context-menu') && !e.target.closest('.history-tile-overflow')) {
+      hideHistoryContextMenu();
     }
   });
 

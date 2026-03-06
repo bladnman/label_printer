@@ -241,6 +241,26 @@ export function duplicateLabel(docId, stateOverrides = {}) {
 }
 
 /**
+ * Rename a label document.
+ * @param {string} docId
+ * @param {string} newName
+ * @returns {boolean} true on success
+ */
+export function renameLabel(docId, newName) {
+  const labels = getAllLabels();
+  const doc = labels[docId];
+  if (!doc) {
+    return false;
+  }
+
+  doc.name = newName;
+  doc.updatedAt = Date.now();
+  labels[docId] = doc;
+
+  return setAllLabels(labels);
+}
+
+/**
  * Toggle the favorite flag on a label document.
  * @param {string} docId
  * @param {boolean} isFavorite
