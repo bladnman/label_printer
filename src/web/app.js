@@ -12,6 +12,7 @@ import { BLETransport } from './ble.js';
 import { USBTransport } from './usb.js';
 import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js';
 import {
+  generateId,
   createTextElement,
   createImageElement,
   createBarcodeElement,
@@ -21,9 +22,8 @@ import {
   createEmojiElement,
   updateElement,
   deleteElement,
-  duplicateElement,
-  bringToFront,
-  sendToBack,
+  moveUp,
+  moveDown,
   getElementAtPoint,
   constrainSize,
   groupElements,
@@ -173,6 +173,8 @@ const state = {
   dragStartElements: null,  // Array of elements being dragged
   dragStartBounds: null,    // Group bounds at drag start
   dragStartAngle: 0,        // For group rotation
+  dragDuplicatePending: false,
+  dragDuplicateStarted: false,
   // Zoom state
   zoom: 1,
   // Dither preview mode (shows how images will look when printed)
@@ -2079,6 +2081,274 @@ function getSelected() {
   return null;
 }
 
+function getSelectionActionState() {
+  const selectedElements = getSelectedElements();
+  const hasSelection = selectedElements.length > 0;
+  const hasMultipleSelected = selectedElements.length > 1;
+  const hasGroupedElements = selectedElements.some(element => element.groupId);
+  const groupIds = new Set(selectedElements.map(element => element.groupId).filter(Boolean));
+
+  return {
+    selectedElements,
+    hasSelection,
+    hasMultipleSelected,
+    hasGroupedElements,
+    canGroup: hasMultipleSelected && !hasGroupedElements,
+    canUngroup: groupIds.size === 1 && hasGroupedElements,
+  };
+}
+
+function isMacPlatform() {
+  const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+  return /(Mac|iPhone|iPad|iPod)/i.test(platform);
+}
+
+function isTypingField(target = document.activeElement) {
+  if (!target) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+function getShortcutLabel(shortcut) {
+  const mod = isMacPlatform() ? '⌘' : 'Ctrl+';
+  const shift = isMacPlatform() ? '⇧' : 'Shift+';
+  const altDrag = isMacPlatform() ? 'Option+Drag' : 'Alt+Drag';
+
+  switch (shortcut) {
+    case 'mod+z': return `${mod}Z`;
+    case 'mod+shift+z': return `${mod}${shift}Z`;
+    case 'mod+d': return `${mod}D`;
+    case 'mod+c': return `${mod}C`;
+    case 'mod+v': return `${mod}V`;
+    case 'mod+g': return `${mod}G`;
+    case 'mod+shift+g': return `${mod}${shift}G`;
+    case 'mod+]': return `${mod}]`;
+    case 'mod+[': return `${mod}[`;
+    case 'delete': return 'Delete / Backspace';
+    case 'alt+drag': return altDrag;
+    case 'arrow': return 'Arrow keys';
+    case 'shift+arrow': return 'Shift+Arrow';
+    case 'shift+click': return 'Shift+Click';
+    default: return shortcut.toUpperCase();
+  }
+}
+
+function updateShortcutPresentation() {
+  const buttonTitles = {
+    'add-text': `Text (${getShortcutLabel('t')})`,
+    'add-icon': `Icon (${getShortcutLabel('i')})`,
+    'add-tools-btn': `Tools (Shapes: ${getShortcutLabel('s')})`,
+    'export-btn': 'Project menu',
+    'bring-front': `Bring Forward (${getShortcutLabel('mod+]')})`,
+    'send-back': `Send Backward (${getShortcutLabel('mod+[')})`,
+    'group-btn': `Group (${getShortcutLabel('mod+g')})`,
+    'ungroup-btn': `Ungroup (${getShortcutLabel('mod+shift+g')})`,
+  };
+
+  Object.entries(buttonTitles).forEach(([id, title]) => {
+    const button = document.getElementById(id);
+    if (button) {
+      button.title = title;
+    }
+  });
+
+  const modalLabels = {
+    'shortcut-text': getShortcutLabel('t'),
+    'shortcut-icon': getShortcutLabel('i'),
+    'shortcut-shape': getShortcutLabel('s'),
+    'shortcut-undo': getShortcutLabel('mod+z'),
+    'shortcut-redo': getShortcutLabel('mod+shift+z'),
+    'shortcut-duplicate-drag': getShortcutLabel('alt+drag'),
+    'shortcut-duplicate-key': getShortcutLabel('mod+d'),
+    'shortcut-copy': getShortcutLabel('mod+c'),
+    'shortcut-paste': getShortcutLabel('mod+v'),
+    'shortcut-delete': getShortcutLabel('delete'),
+    'shortcut-forward': getShortcutLabel('mod+]'),
+    'shortcut-backward': getShortcutLabel('mod+['),
+    'shortcut-nudge': getShortcutLabel('arrow'),
+    'shortcut-nudge-fast': getShortcutLabel('shift+arrow'),
+    'shortcut-group': getShortcutLabel('mod+g'),
+    'shortcut-ungroup': getShortcutLabel('mod+shift+g'),
+    'shortcut-multiselect': getShortcutLabel('shift+click'),
+  };
+
+  Object.entries(modalLabels).forEach(([id, label]) => {
+    const shortcut = document.getElementById(id);
+    if (shortcut) {
+      shortcut.textContent = label;
+    }
+  });
+}
+
+function showShapeDropdown() {
+  const dropdown = $('#tools-dropdown');
+  const trigger = $('#add-tools-btn');
+  if (!dropdown) return;
+  ['#export-dropdown', '#elements-dropdown'].forEach((selector) => {
+    hideFloatingMenu(selector);
+  });
+  dropdown.classList.remove('hidden');
+  if (trigger) {
+    positionFloatingMenu(trigger, dropdown);
+  }
+  dropdown.querySelector('[data-shape="rectangle"]')?.focus();
+}
+
+function positionFloatingMenu(trigger, menu) {
+  if (!trigger || !menu) return;
+
+  const triggerRect = trigger.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const gutter = 8;
+  const maxLeft = Math.max(gutter, window.innerWidth - menuRect.width - gutter);
+  const left = Math.min(Math.max(gutter, triggerRect.left), maxLeft);
+
+  menu.style.position = 'fixed';
+  menu.style.top = `${Math.round(triggerRect.bottom + gutter)}px`;
+  menu.style.left = `${Math.round(left)}px`;
+}
+
+function hideFloatingMenu(menuSelector) {
+  const menu = $(menuSelector);
+  if (!menu) return;
+  menu.classList.add('hidden');
+  menu.style.position = '';
+  menu.style.top = '';
+  menu.style.left = '';
+}
+
+function buildDuplicatedElements(elementsToClone, { offsetX = 20, offsetY = 20 } = {}) {
+  const groupMap = new Map();
+
+  return elementsToClone.map((element) => {
+    let groupId = element.groupId || null;
+    if (groupId) {
+      if (!groupMap.has(groupId)) {
+        groupMap.set(groupId, `group_${generateId()}`);
+      }
+      groupId = groupMap.get(groupId);
+    }
+
+    return {
+      ...element,
+      id: generateId(),
+      x: element.x + offsetX,
+      y: element.y + offsetY,
+      groupId,
+    };
+  });
+}
+
+function duplicateElementsToSelection(elementsToClone, options = {}) {
+  if (!elementsToClone.length) return [];
+
+  if (options.saveSnapshot !== false) {
+    saveHistory();
+  }
+
+  const duplicates = buildDuplicatedElements(elementsToClone, options);
+  state.elements = [...state.elements, ...duplicates];
+  autoCloneIfEnabled();
+  state.selectedIds = duplicates.map(element => element.id);
+  updateToolbarState();
+  updatePropertiesPanel();
+  render();
+  return duplicates;
+}
+
+function deleteSelection() {
+  const selectedElements = getSelectedElements();
+  if (!selectedElements.length) return 0;
+
+  saveHistory();
+  const count = selectedElements.length;
+  state.selectedIds.forEach((id) => {
+    state.renderer.clearCache(id);
+    state.elements = deleteElement(state.elements, id);
+  });
+  autoCloneIfEnabled();
+  deselect();
+  setStatus(count > 1 ? `${count} elements deleted` : 'Element deleted');
+  return count;
+}
+
+function moveSelectionForward() {
+  if (!state.selectedIds.length) return;
+
+  saveHistory();
+  const selectedSet = new Set(state.selectedIds);
+  const selectedInOrder = state.elements.filter(element => selectedSet.has(element.id));
+  [...selectedInOrder].reverse().forEach((element) => {
+    state.elements = moveUp(state.elements, element.id);
+  });
+  updatePropertiesPanel();
+  render();
+  setStatus(selectedInOrder.length > 1 ? `${selectedInOrder.length} elements brought forward` : 'Element brought forward');
+}
+
+function moveSelectionBackward() {
+  if (!state.selectedIds.length) return;
+
+  saveHistory();
+  const selectedSet = new Set(state.selectedIds);
+  const selectedInOrder = state.elements.filter(element => selectedSet.has(element.id));
+  selectedInOrder.forEach((element) => {
+    state.elements = moveDown(state.elements, element.id);
+  });
+  updatePropertiesPanel();
+  render();
+  setStatus(selectedInOrder.length > 1 ? `${selectedInOrder.length} elements sent backward` : 'Element sent backward');
+}
+
+function hideCanvasContextMenu() {
+  const menu = $('#canvas-context-menu');
+  if (!menu) return;
+  menu.classList.add('hidden');
+  menu.style.left = '';
+  menu.style.top = '';
+}
+
+function updateCanvasContextMenu() {
+  const {
+    canGroup,
+    canUngroup,
+  } = getSelectionActionState();
+
+  const shortcutLabels = {
+    'context-duplicate-shortcut': getShortcutLabel('alt+drag'),
+    'context-delete-shortcut': getShortcutLabel('delete'),
+    'context-forward-shortcut': getShortcutLabel('mod+]'),
+    'context-backward-shortcut': getShortcutLabel('mod+['),
+    'context-group-shortcut': getShortcutLabel('mod+g'),
+    'context-ungroup-shortcut': getShortcutLabel('mod+shift+g'),
+  };
+
+  Object.entries(shortcutLabels).forEach(([id, label]) => {
+    const element = document.getElementById(id);
+    if (element) {
+      element.textContent = label;
+    }
+  });
+
+  $('#context-group')?.classList.toggle('hidden', !canGroup);
+  $('#context-ungroup')?.classList.toggle('hidden', !canUngroup);
+}
+
+function showCanvasContextMenu(clientX, clientY) {
+  const menu = $('#canvas-context-menu');
+  if (!menu) return;
+
+  updateCanvasContextMenu();
+  menu.classList.remove('hidden');
+
+  const rect = menu.getBoundingClientRect();
+  const margin = 8;
+  const left = Math.max(margin, Math.min(clientX, window.innerWidth - rect.width - margin));
+  const top = Math.max(margin, Math.min(clientY, window.innerHeight - rect.height - margin));
+
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
 /**
  * Select an element (replaces current selection)
  * If element is part of a group, select entire group
@@ -2251,31 +2521,44 @@ function stopInlineEdit(save = true) {
  * Update toolbar button states
  */
 function updateToolbarState() {
-  const hasSelection = state.selectedIds.length > 0;
-  const hasMultipleSelected = state.selectedIds.length > 1;
-  const selectedElements = getSelectedElements();
+  const {
+    hasSelection,
+    canGroup,
+    canUngroup,
+  } = getSelectionActionState();
 
-  // Check if selection contains any grouped elements
-  const hasGroupedElements = selectedElements.some(e => e.groupId);
-  // Check if all selected elements are in the same group
-  const groupIds = new Set(selectedElements.map(e => e.groupId).filter(Boolean));
-  const canUngroup = groupIds.size === 1 && hasGroupedElements;
+  $('#duplicate-btn')?.toggleAttribute('disabled', !hasSelection);
+  $('#delete-btn')?.toggleAttribute('disabled', !hasSelection);
 
-  $('#duplicate-btn').disabled = !hasSelection;
-  $('#delete-btn').disabled = !hasSelection;
-  $('#bring-front').disabled = !hasSelection;
-  $('#send-back').disabled = !hasSelection;
+  const selectionDivider = $('#selection-toolbar-divider');
+  if (selectionDivider) {
+    selectionDivider.classList.toggle('hidden', !hasSelection);
+  }
+
+  ['#bring-front', '#send-back'].forEach((selector) => {
+    const button = $(selector);
+    if (!button) return;
+    button.classList.toggle('hidden', !hasSelection);
+    button.disabled = !hasSelection;
+  });
 
   // Group button: enabled when 2+ ungrouped elements selected
   const groupBtn = $('#group-btn');
   if (groupBtn) {
-    groupBtn.disabled = !hasMultipleSelected || hasGroupedElements;
+    groupBtn.classList.toggle('hidden', !canGroup);
+    groupBtn.disabled = !canGroup;
   }
 
   // Ungroup button: enabled when a group is selected
   const ungroupBtn = $('#ungroup-btn');
   if (ungroupBtn) {
+    ungroupBtn.classList.toggle('hidden', !canUngroup);
     ungroupBtn.disabled = !canUngroup;
+  }
+
+  const groupDivider = $('#group-toolbar-divider');
+  if (groupDivider) {
+    groupDivider.classList.toggle('hidden', !hasSelection || (!canGroup && !canUngroup));
   }
 }
 
@@ -2448,11 +2731,19 @@ function updatePropertiesPanel() {
     case 'emoji':
       $('#props-emoji').classList.remove('hidden');
       $('#prop-emoji-name').textContent = element.emojiName || 'Emoji';
-      // Render SVG preview
+      // Render SVG preview with current style
       const emojiPreview = $('#prop-emoji-preview');
       if (emojiPreview && element.emojiSvgContent) {
-        emojiPreview.innerHTML = '<svg class="w-8 h-8" viewBox="0 0 72 72">' + element.emojiSvgContent + '</svg>';
+        emojiPreview.innerHTML = getEmojiSvg({ svgContent: element.emojiSvgContent }, 32, 'black', element.emojiStyle || 'outline');
       }
+      // Update style toggle
+      const emojiStyle = element.emojiStyle || 'outline';
+      $$('.emoji-style-btn').forEach(btn => {
+        const isActive = btn.dataset.style === emojiStyle;
+        btn.className = isActive
+          ? 'emoji-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-gray-900 text-white'
+          : 'emoji-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50';
+      });
       $('#prop-emoji-lock-ratio').checked = element.lockAspectRatio !== false;
       break;
   }
@@ -3483,6 +3774,8 @@ function handleCanvasMouseUp() {
   state.dragStartElements = null;
   state.dragStartBounds = null;
   state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
   // Clear alignment guides when drag ends
   if (state.alignmentGuides.length > 0) {
     state.alignmentGuides = [];
@@ -3576,6 +3869,24 @@ function handleLongPress(element, pos) {
       propsPanel.classList.remove('hidden');
     }
   }
+}
+
+function handleCanvasContextMenu(e) {
+  const pos = getCanvasPos(e);
+  const clickedElement = getElementAtCanvasPoint(pos.x, pos.y);
+
+  if (!clickedElement) {
+    hideCanvasContextMenu();
+    return;
+  }
+
+  e.preventDefault();
+
+  if (!state.selectedIds.includes(clickedElement.id)) {
+    selectElement(clickedElement.id);
+  }
+
+  showCanvasContextMenu(e.clientX, e.clientY);
 }
 
 /**
@@ -3713,6 +4024,12 @@ function handleCanvasPointerDown(e) {
     return;
   }
 
+  hideCanvasContextMenu();
+
+  if (e.button === 2 && e.pointerType !== 'touch') {
+    return;
+  }
+
   // Prevent default to stop iOS Safari from scrolling/zooming
   e.preventDefault();
 
@@ -3782,6 +4099,8 @@ function handleCanvasPointerDown(e) {
         cancelLongPress();
         saveHistory();
         state.isDragging = true;
+        state.dragDuplicatePending = false;
+        state.dragDuplicateStarted = false;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
         state.dragStartElements = selectedElements.map(el => ({ ...el }));
@@ -3810,6 +4129,8 @@ function handleCanvasPointerDown(e) {
         cancelLongPress();
         saveHistory();
         state.isDragging = true;
+        state.dragDuplicatePending = false;
+        state.dragDuplicateStarted = false;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
         state.dragStartElements = [{ ...selected }];
@@ -3846,6 +4167,8 @@ function handleCanvasPointerDown(e) {
     state.dragStartY = pos.y;
     state.dragStartElements = currentSelected.map(el => ({ ...el }));
     state.dragStartBounds = getMultiElementBounds(currentSelected);
+    state.dragDuplicatePending = e.altKey && e.pointerType !== 'touch';
+    state.dragDuplicateStarted = false;
     return;
   }
 
@@ -3909,6 +4232,24 @@ function handleCanvasPointerMove(e) {
 
     const dx = pos.x - state.dragStartX;
     const dy = pos.y - state.dragStartY;
+
+    if (
+      state.dragDuplicatePending &&
+      !state.dragDuplicateStarted &&
+      (state.dragType === 'move' || state.dragType === 'group-move') &&
+      Math.hypot(dx, dy) > 3
+    ) {
+      const duplicatedElements = duplicateElementsToSelection(state.dragStartElements, {
+        offsetX: 0,
+        offsetY: 0,
+        saveSnapshot: false,
+      });
+      state.dragStartElements = duplicatedElements.map(element => ({ ...element }));
+      state.dragStartBounds = getMultiElementBounds(duplicatedElements);
+      state.dragDuplicatePending = false;
+      state.dragDuplicateStarted = true;
+      setStatus(duplicatedElements.length > 1 ? `${duplicatedElements.length} elements duplicated` : 'Element duplicated');
+    }
 
     switch (state.dragType) {
       case 'move': {
@@ -4119,6 +4460,8 @@ function handleCanvasPointerUp(e) {
   state.dragStartElements = null;
   state.dragStartBounds = null;
   state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
 
   if (state.alignmentGuides.length > 0) {
     state.alignmentGuides = [];
@@ -4149,6 +4492,8 @@ function handleCanvasPointerCancel(e) {
   state.dragStartElements = null;
   state.dragStartBounds = null;
   state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
 
   if (state.alignmentGuides.length > 0) {
     state.alignmentGuides = [];
@@ -4541,6 +4886,8 @@ function handleCanvasTouchEnd(e) {
   state.dragStartElements = null;
   state.dragStartBounds = null;
   state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
 
   if (state.alignmentGuides.length > 0) {
     state.alignmentGuides = [];
@@ -4575,6 +4922,8 @@ function handleCanvasTouchCancel(e) {
   state.dragStartElements = null;
   state.dragStartBounds = null;
   state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
 
   if (state.alignmentGuides.length > 0) {
     state.alignmentGuides = [];
@@ -4894,8 +5243,8 @@ function updatePickerModeToggle() {
   } else {
     iconsBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg text-gray-600 hover:bg-gray-100';
     emojisBtn.className = 'flex-1 py-1.5 text-sm font-medium rounded-lg bg-gray-900 text-white';
-    // Hide style toggle for emojis (no outline/filled variants)
-    if (styleToggle) styleToggle.classList.add('hidden');
+    // Show style toggle for emojis too (outline = normal, filled = solid fills)
+    if (styleToggle) styleToggle.classList.remove('hidden');
   }
 
   // Update search placeholder
@@ -4975,7 +5324,7 @@ function populateIconGrid(icons) {
     let opacityClass = '';
 
     if (isEmoji) {
-      svgPreview = getEmojiSvg(item, 32, 'black');
+      svgPreview = getEmojiSvg(item, 32, 'black', iconPickerStyle);
     } else {
       const hasFilled = hasFilledVariant(item);
       const previewStyle = iconPickerStyle === 'filled' && hasFilled ? 'filled' : 'outline';
@@ -5014,7 +5363,7 @@ function populateIconGrid(icons) {
         const emoji = emojiList.find(e => e.name === itemName && e.category === itemCategory)
           || getAllEmojis().find(e => e.name === itemName);
         if (emoji) {
-          addEmojiElement(emoji);
+          addEmojiElement(emoji, iconPickerStyle);
           hideIconPicker();
         }
       } else {
@@ -5075,7 +5424,7 @@ function addIconElement(icon, style = 'outline') {
  * Add an emoji element to the canvas
  * @param {Object} emoji - Emoji object from emoji-pack
  */
-function addEmojiElement(emoji) {
+function addEmojiElement(emoji, style = 'outline') {
   saveHistory();
   const dims = state.renderer.getSingleLabelDimensions();
   const size = Math.min(dims.width, dims.height) * 0.4;
@@ -5085,6 +5434,7 @@ function addEmojiElement(emoji) {
     width: size,
     height: size,
     zone: state.activeZone,
+    emojiStyle: style,
   });
   state.elements.push(element);
   autoCloneIfEnabled();
@@ -5931,9 +6281,11 @@ function handleKeyDown(e) {
     return;
   }
 
+  const typingInField = isTypingField();
+
   // Undo: Ctrl/Cmd + Z
   if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (!typingInField) {
       e.preventDefault();
       undo();
       return;
@@ -5942,7 +6294,7 @@ function handleKeyDown(e) {
 
   // Redo: Ctrl/Cmd + Shift + Z or Ctrl/Cmd + Y
   if ((e.ctrlKey || e.metaKey) && (e.key === 'Z' || e.key === 'y')) {
-    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (!typingInField) {
       e.preventDefault();
       redo();
       return;
@@ -5951,27 +6303,39 @@ function handleKeyDown(e) {
 
   const selectedElements = getSelectedElements();
   const hasSelection = selectedElements.length > 0;
+  const noModifiers = !e.ctrlKey && !e.metaKey && !e.altKey;
+
+  if (!typingInField && noModifiers) {
+    const key = e.key.toLowerCase();
+    if (key === 't') {
+      e.preventDefault();
+      addTextElement();
+      return;
+    }
+    if (key === 'i') {
+      e.preventDefault();
+      showIconPicker();
+      return;
+    }
+    if (key === 's') {
+      e.preventDefault();
+      showShapeDropdown();
+      return;
+    }
+  }
 
   // Delete key - delete all selected elements
   if (e.key === 'Delete' || e.key === 'Backspace') {
-    if (hasSelection && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (hasSelection && !typingInField) {
       e.preventDefault();
-      saveHistory();
-      const count = selectedElements.length;
-      // Delete all selected elements and clear their cache
-      state.selectedIds.forEach(id => {
-        state.renderer.clearCache(id);
-        state.elements = deleteElement(state.elements, id);
-      });
-      autoCloneIfEnabled();
-      deselect();
-      setStatus(count > 1 ? `${count} elements deleted` : 'Element deleted');
+      deleteSelection();
+      return;
     }
   }
 
   // Arrow keys for nudging - move all selected elements
   if (hasSelection && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (!typingInField) {
       e.preventDefault();
       const step = e.shiftKey ? 10 : 1;
       let dx = 0, dy = 0;
@@ -5984,12 +6348,31 @@ function handleKeyDown(e) {
       state.elements = moveElements(state.elements, state.selectedIds, dx, dy);
       autoCloneIfEnabled();
       render();
+      return;
+    }
+  }
+
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && hasSelection && e.code === 'BracketRight') {
+    if (!typingInField) {
+      e.preventDefault();
+      moveSelectionForward();
+      return;
+    }
+  }
+
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && hasSelection && e.code === 'BracketLeft') {
+    if (!typingInField) {
+      e.preventDefault();
+      moveSelectionBackward();
+      return;
     }
   }
 
   // Escape to deselect or close modals
   if (e.key === 'Escape') {
-    if ($('#shortcuts-modal').classList.contains('hidden') === false) {
+    if ($('#canvas-context-menu')?.classList.contains('hidden') === false) {
+      hideCanvasContextMenu();
+    } else if ($('#shortcuts-modal').classList.contains('hidden') === false) {
       hideShortcutsModal();
     } else if ($('#info-dialog').classList.contains('hidden') === false) {
       hideInfoDialog();
@@ -6005,52 +6388,45 @@ function handleKeyDown(e) {
   }
 
   // Ctrl/Cmd + D to duplicate
-  if ((e.ctrlKey || e.metaKey) && e.key === 'd' && hasSelection) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'd' && hasSelection && !typingInField) {
     e.preventDefault();
-    saveHistory();
-    // Duplicate all selected elements
-    const newIds = [];
-    selectedElements.forEach(el => {
-      state.elements = duplicateElement(state.elements, el.id);
-      newIds.push(state.elements[state.elements.length - 1].id);
-    });
-    autoCloneIfEnabled();
-    state.selectedIds = newIds;
-    updateToolbarState();
-    render();
+    duplicateElementsToSelection(selectedElements);
     setStatus(selectedElements.length > 1 ? `${selectedElements.length} elements duplicated` : 'Element duplicated');
+    return;
   }
 
   // Ctrl/Cmd + G to group
-  if ((e.ctrlKey || e.metaKey) && e.key === 'g' && !e.shiftKey && selectedElements.length > 1) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'g' && !e.shiftKey && selectedElements.length > 1 && !typingInField) {
     e.preventDefault();
     handleGroup();
   }
 
   // Ctrl/Cmd + Shift + G to ungroup
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'G') {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'G' && !typingInField) {
     e.preventDefault();
     handleUngroup();
   }
 
   // Ctrl/Cmd + C to copy
   if ((e.ctrlKey || e.metaKey) && e.key === 'c' && hasSelection) {
-    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (!typingInField) {
       e.preventDefault();
       copyElements();
+      return;
     }
   }
 
   // Ctrl/Cmd + V to paste — try clipboard image first, fall back to element paste
   if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-    if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    if (!typingInField) {
       e.preventDefault();
       handlePaste();
+      return;
     }
   }
 
   // ? to show keyboard shortcuts
-  if (e.key === '?' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+  if (e.key === '?' && !typingInField) {
     showShortcutsModal();
   }
 }
@@ -6558,47 +6934,23 @@ function initMobileUI() {
 
   // Selection actions
   $('#mobile-duplicate-btn')?.addEventListener('click', () => {
-    const selected = getSelected();
-    if (selected) {
-      saveHistory();
-      state.elements = duplicateElement(state.elements, selected.id);
-      autoCloneIfEnabled();
-      selectElement(state.elements[state.elements.length - 1].id);
-      setStatus('Element duplicated');
+    const selectedElements = getSelectedElements();
+    if (selectedElements.length > 0) {
+      duplicateElementsToSelection(selectedElements);
+      setStatus(selectedElements.length > 1 ? `${selectedElements.length} elements duplicated` : 'Element duplicated');
     }
   });
 
   $('#mobile-delete-btn')?.addEventListener('click', () => {
-    if (state.selectedIds.length > 0) {
-      saveHistory();
-      state.selectedIds.forEach(id => {
-        state.renderer.clearCache(id);
-        state.elements = deleteElement(state.elements, id);
-      });
-      autoCloneIfEnabled();
-      deselect();
-      setStatus('Element deleted');
-    }
+    deleteSelection();
   });
 
   $('#mobile-raise-btn')?.addEventListener('click', () => {
-    const selected = getSelected();
-    if (selected) {
-      saveHistory();
-      state.elements = bringToFront(state.elements, selected.id);
-      render();
-      setStatus('Element raised');
-    }
+    moveSelectionForward();
   });
 
   $('#mobile-lower-btn')?.addEventListener('click', () => {
-    const selected = getSelected();
-    if (selected) {
-      saveHistory();
-      state.elements = sendToBack(state.elements, selected.id);
-      render();
-      setStatus('Element lowered');
-    }
+    moveSelectionBackward();
   });
 
   // Viewport change listener
@@ -7714,18 +8066,50 @@ function init() {
 
   // Add element buttons
   $('#add-text').addEventListener('click', addTextElement);
-  $('#add-image').addEventListener('click', () => $('#image-file-input').click());
+  $('#add-image').addEventListener('click', () => {
+    closeToolbarMenus();
+    $('#image-file-input').click();
+  });
   $('#image-file-input').addEventListener('change', (e) => {
     if (e.target.files[0]) {
       addImageElement(e.target.files[0]);  // Validation inside function
       e.target.value = '';
     }
   });
-  $('#add-barcode').addEventListener('click', addBarcodeElement);
-  $('#add-qr').addEventListener('click', addQRElement);
 
   // Icon picker button (desktop)
   $('#add-icon').addEventListener('click', showIconPicker);
+
+  const toolbarMenus = [
+    ['#add-tools-btn', '#tools-dropdown'],
+    ['#export-btn', '#export-dropdown'],
+    ['#elements-btn', '#elements-dropdown'],
+  ];
+
+  const closeToolbarMenus = (exceptMenu = null) => {
+    toolbarMenus.forEach(([, menuSelector]) => {
+      if (menuSelector !== exceptMenu) {
+        hideFloatingMenu(menuSelector);
+      }
+    });
+  };
+
+  const toggleToolbarMenu = (triggerSelector, menuSelector, beforeOpen = null) => {
+    const trigger = $(triggerSelector);
+    const menu = $(menuSelector);
+    if (!trigger || !menu) return;
+    const willOpen = menu.classList.contains('hidden');
+    closeToolbarMenus(willOpen ? menuSelector : null);
+    if (willOpen && beforeOpen) {
+      beforeOpen();
+    }
+    menu.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      positionFloatingMenu(trigger, menu);
+    } else {
+      hideFloatingMenu(menuSelector);
+    }
+  };
 
   // Icon picker close button
   $('#icon-picker-close').addEventListener('click', hideIconPicker);
@@ -7766,91 +8150,108 @@ function init() {
     filterIconGrid();
   });
 
-  // Shape dropdown toggle
-  $('#add-shape-btn').addEventListener('click', (e) => {
+  // Tools dropdown toggle
+  $('#add-tools-btn').addEventListener('click', (e) => {
     e.stopPropagation();
-    $('#shape-dropdown').classList.toggle('hidden');
+    toggleToolbarMenu('#add-tools-btn', '#tools-dropdown');
   });
 
-  // Shape options
+  // Tools menu actions
   $$('.shape-option').forEach(btn => {
     btn.addEventListener('click', () => {
       const shapeType = btn.dataset.shape;
       addShapeElement(shapeType);
-      $('#shape-dropdown').classList.add('hidden');
+      closeToolbarMenus();
     });
   });
 
-  // Close shape dropdown when clicking outside
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('#add-shape-btn') && !e.target.closest('#shape-dropdown')) {
-      $('#shape-dropdown').classList.add('hidden');
-    }
+  $('#add-barcode').addEventListener('click', () => {
+    addBarcodeElement();
+    closeToolbarMenus();
+  });
+  $('#add-qr').addEventListener('click', () => {
+    addQRElement();
+    closeToolbarMenus();
   });
 
   // Element actions
-  $('#duplicate-btn').addEventListener('click', () => {
-    const selected = getSelected();
-    if (selected) {
-      saveHistory();
-      state.elements = duplicateElement(state.elements, selected.id);
-      autoCloneIfEnabled();
-      selectElement(state.elements[state.elements.length - 1].id);
-      setStatus('Element duplicated');
+  $('#duplicate-btn')?.addEventListener('click', () => {
+    const selectedElements = getSelectedElements();
+    if (selectedElements.length > 0) {
+      duplicateElementsToSelection(selectedElements);
+      setStatus(selectedElements.length > 1 ? `${selectedElements.length} elements duplicated` : 'Element duplicated');
     }
   });
 
-  $('#delete-btn').addEventListener('click', () => {
-    const selected = getSelected();
-    if (selected) {
-      saveHistory();
-      state.renderer.clearCache(selected.id);
-      state.elements = deleteElement(state.elements, selected.id);
-      autoCloneIfEnabled();
-      deselect();
-      setStatus('Element deleted');
-    }
+  $('#delete-btn')?.addEventListener('click', () => {
+    deleteSelection();
   });
 
   // Undo/Redo buttons
-  $('#undo-btn').addEventListener('click', undo);
-  $('#redo-btn').addEventListener('click', redo);
+  $('#undo-btn')?.addEventListener('click', undo);
+  $('#redo-btn')?.addEventListener('click', redo);
 
   $('#bring-front').addEventListener('click', () => {
-    if (state.selectedIds.length > 0) {
-      saveHistory();
-      // Bring all selected elements to front (in order)
-      state.selectedIds.forEach(id => {
-        state.elements = bringToFront(state.elements, id);
-      });
-      render();
-    }
+    moveSelectionForward();
   });
 
   $('#send-back').addEventListener('click', () => {
-    if (state.selectedIds.length > 0) {
-      saveHistory();
-      // Send all selected elements to back (in reverse order)
-      [...state.selectedIds].reverse().forEach(id => {
-        state.elements = sendToBack(state.elements, id);
-      });
-      render();
-    }
+    moveSelectionBackward();
   });
 
   // Group/Ungroup
   $('#group-btn').addEventListener('click', handleGroup);
   $('#ungroup-btn').addEventListener('click', handleUngroup);
 
+  $('#context-duplicate')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    const selectedElements = getSelectedElements();
+    if (selectedElements.length > 0) {
+      duplicateElementsToSelection(selectedElements);
+      setStatus(selectedElements.length > 1 ? `${selectedElements.length} elements duplicated` : 'Element duplicated');
+    }
+  });
+
+  $('#context-delete')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    deleteSelection();
+  });
+
+  $('#context-forward')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    moveSelectionForward();
+  });
+
+  $('#context-backward')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    moveSelectionBackward();
+  });
+
+  $('#context-group')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    handleGroup();
+  });
+
+  $('#context-ungroup')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    handleUngroup();
+  });
+
   // Save/Load
-  $('#save-btn').addEventListener('click', showSaveDialog);
+  $('#save-btn').addEventListener('click', () => {
+    closeToolbarMenus();
+    showSaveDialog();
+  });
   $('#save-cancel').addEventListener('click', hideSaveDialog);
   $('#save-confirm').addEventListener('click', handleSave);
   $('#save-name').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') handleSave();
   });
 
-  $('#load-btn').addEventListener('click', showLoadDialog);
+  $('#load-btn').addEventListener('click', () => {
+    closeToolbarMenus();
+    showLoadDialog();
+  });
   $('#load-cancel').addEventListener('click', hideLoadDialog);
 
   // Import from file
@@ -7865,23 +8266,22 @@ function init() {
   // Export dropdown toggle
   $('#export-btn').addEventListener('click', (e) => {
     e.stopPropagation();
-    $('#elements-dropdown').classList.add('hidden'); // Close other dropdown
-    $('#export-dropdown').classList.toggle('hidden');
+    toggleToolbarMenu('#export-btn', '#export-dropdown');
   });
 
   // Export options
   $('#export-json-btn').addEventListener('click', () => {
-    $('#export-dropdown').classList.add('hidden');
+    closeToolbarMenus();
     handleExport(); // existing JSON export
   });
 
   $('#export-pdf-btn').addEventListener('click', () => {
-    $('#export-dropdown').classList.add('hidden');
+    closeToolbarMenus();
     handleExportPDF();
   });
 
   $('#export-png-btn').addEventListener('click', () => {
-    $('#export-dropdown').classList.add('hidden');
+    closeToolbarMenus();
     handleExportPNG();
   });
 
@@ -7894,18 +8294,19 @@ function init() {
   // Elements dropdown
   $('#elements-btn').addEventListener('click', (e) => {
     e.stopPropagation();
-    $('#export-dropdown').classList.add('hidden'); // Close other dropdown
-    updateElementsList();
-    $('#elements-dropdown').classList.toggle('hidden');
+    toggleToolbarMenu('#elements-btn', '#elements-dropdown', updateElementsList);
   });
 
   // Close dropdowns when clicking outside
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#elements-btn') && !e.target.closest('#elements-dropdown')) {
-      $('#elements-dropdown').classList.add('hidden');
+    const clickedInsideToolbarMenu = toolbarMenus.some(([triggerSelector, menuSelector]) => (
+      e.target.closest(triggerSelector) || e.target.closest(menuSelector)
+    ));
+    if (!clickedInsideToolbarMenu) {
+      closeToolbarMenus();
     }
-    if (!e.target.closest('#export-btn') && !e.target.closest('#export-dropdown')) {
-      $('#export-dropdown').classList.add('hidden');
+    if (!e.target.closest('#canvas-context-menu')) {
+      hideCanvasContextMenu();
     }
   });
 
@@ -8155,6 +8556,21 @@ function init() {
     });
   });
 
+  // Emoji style toggle (outline/filled) in properties panel
+  $$('.emoji-style-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const element = getSelected();
+      if (element && element.type === 'emoji') {
+        const newStyle = btn.dataset.style;
+        if (newStyle !== (element.emojiStyle || 'outline')) {
+          saveHistory();
+          modifyElement(element.id, { emojiStyle: newStyle });
+          updatePropertiesPanel(state.elements.find(el => el.id === element.id));
+        }
+      }
+    });
+  });
+
   // Reset image to native size
   $('#prop-image-reset').addEventListener('click', () => {
     const element = getSelected();
@@ -8353,6 +8769,7 @@ function init() {
   canvas.addEventListener('pointerup', handleCanvasPointerUp);
   canvas.addEventListener('pointercancel', handleCanvasPointerCancel);
   canvas.addEventListener('pointerleave', handleCanvasPointerUp);
+  canvas.addEventListener('contextmenu', handleCanvasContextMenu);
 
   // Touch events as fallback for iOS Safari (which has quirky Pointer Events)
   canvas.addEventListener('touchstart', handleCanvasTouchStart, { passive: false });
@@ -8408,6 +8825,7 @@ function init() {
 
   // Keyboard shortcuts
   document.addEventListener('keydown', handleKeyDown);
+  updateShortcutPresentation();
 
   // Template toolbar button - toggle template panel
   $('#template-toolbar-btn').addEventListener('click', toggleTemplatePanel);

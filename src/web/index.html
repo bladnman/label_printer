@@ -214,35 +214,38 @@
 
   <!-- Toolbar (Desktop only) -->
   <div class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0">
-    <div class="flex items-center gap-1 sm:gap-2 flex-wrap">
+    <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto">
       <!-- Add Elements -->
       <button id="add-text" class="toolbar-btn" title="Add Text">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16"/></svg>
         <span class="hidden sm:inline">Text</span>
       </button>
-      <button id="add-image" class="toolbar-btn" title="Add Image">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-        <span class="hidden sm:inline">Image</span>
-      </button>
-      <button id="add-barcode" class="toolbar-btn" title="Add Barcode">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h2M4 12h2m10 0h2M4 8h2m10 0h2m2-4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2z"/></svg>
-        <span class="hidden sm:inline">Barcode</span>
-      </button>
-      <button id="add-qr" class="toolbar-btn" title="Add QR Code">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h2M4 12h2m10 0h2M4 8h2m10 0h2m2-4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2z"/></svg>
-        <span class="hidden sm:inline">QR</span>
-      </button>
       <button id="add-icon" class="toolbar-btn" title="Add Icon">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <span class="hidden sm:inline">Icon</span>
       </button>
-      <!-- Shape dropdown -->
       <div class="relative flex items-center">
-        <button id="add-shape-btn" class="toolbar-btn toolbar-btn-menu" title="Add Shape">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5z"/></svg>
-          <span class="hidden sm:inline">Shape</span>
+        <button id="add-tools-btn" class="toolbar-btn toolbar-btn-menu" title="Tools">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10v10H7z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg>
+          <span class="hidden sm:inline">Tools</span>
+          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
         </button>
-        <div id="shape-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[120px]">
+        <div id="tools-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[190px]">
+          <div class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Add</div>
+          <button id="add-image" class="w-full px-3 py-1.5 text-left text-sm hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            Import Image
+          </button>
+          <button id="add-barcode" class="w-full px-3 py-1.5 text-left text-sm hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h2m0 0v10m4-10v10m4-10v10m4-10v10m2-10h-2"/></svg>
+            Barcode
+          </button>
+          <button id="add-qr" class="w-full px-3 py-1.5 text-left text-sm hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h6v6H4zm0 10h6v6H4zm10-10h6v6h-6zm2 12h.01M17 17h.01M18 14h2v2m-2 4h2"/></svg>
+            QR Code
+          </button>
+          <div class="my-1 border-t border-gray-100"></div>
+          <div class="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Shapes</div>
           <button data-shape="rectangle" class="shape-option w-full px-3 py-1.5 text-left text-sm hover:bg-gray-100 flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1" stroke-width="2"/></svg>
             Rectangle
@@ -262,41 +265,17 @@
         </div>
       </div>
 
-      <div class="toolbar-divider"></div>
-
-      <!-- Element Actions -->
-      <button id="duplicate-btn" class="toolbar-btn" disabled title="Duplicate">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-        <span class="hidden sm:inline">Duplicate</span>
-      </button>
-      <button id="delete-btn" class="toolbar-btn" disabled title="Delete">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        <span class="hidden sm:inline">Delete</span>
-      </button>
-
-      <div class="toolbar-divider hidden sm:block"></div>
-
-      <!-- Undo/Redo -->
-      <button id="undo-btn" class="toolbar-btn" disabled title="Undo (Ctrl+Z)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-        <span class="hidden sm:inline">Undo</span>
-      </button>
-      <button id="redo-btn" class="toolbar-btn" disabled title="Redo (Ctrl+Shift+Z)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
-        <span class="hidden sm:inline">Redo</span>
-      </button>
-
-      <div class="toolbar-divider hidden sm:block"></div>
+      <div id="selection-toolbar-divider" class="toolbar-divider hidden"></div>
 
       <!-- Z-Order / Layers -->
-      <button id="bring-front" class="toolbar-btn" disabled title="Raise">
+      <button id="bring-front" class="toolbar-btn hidden" disabled title="Raise">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <rect x="4" y="8" width="10" height="10" rx="1" stroke-width="2"/>
           <rect x="10" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
         </svg>
         <span class="hidden sm:inline">Raise</span>
       </button>
-      <button id="send-back" class="toolbar-btn" disabled title="Lower">
+      <button id="send-back" class="toolbar-btn hidden" disabled title="Lower">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <rect x="10" y="10" width="10" height="10" rx="1" stroke-width="2"/>
           <rect x="4" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
@@ -304,38 +283,43 @@
         <span class="hidden sm:inline">Lower</span>
       </button>
 
-      <div class="toolbar-divider hidden sm:block"></div>
+      <div id="group-toolbar-divider" class="toolbar-divider hidden"></div>
 
       <!-- Grouping -->
-      <button id="group-btn" class="toolbar-btn" disabled title="Group (Ctrl+G)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
+      <button id="group-btn" class="toolbar-btn hidden" disabled title="Group (Ctrl+G)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+          <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+          <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6M12 10v4"/>
+        </svg>
         <span class="hidden sm:inline">Group</span>
       </button>
-      <button id="ungroup-btn" class="toolbar-btn" disabled title="Ungroup (Ctrl+Shift+G)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm0 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zm0 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
+      <button id="ungroup-btn" class="toolbar-btn hidden" disabled title="Ungroup (Ctrl+Shift+G)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+          <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+          <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 9l-2 2m6-2l2 2m-5 3l-2 2m4-2l2 2"/>
+        </svg>
         <span class="hidden sm:inline">Ungroup</span>
       </button>
 
       <div class="toolbar-divider hidden sm:block"></div>
 
-      <!-- Save/Load/Export -->
-      <button id="save-btn" class="toolbar-btn" title="Save">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-        <span class="hidden sm:inline">Save</span>
-      </button>
-      <button id="load-btn" class="toolbar-btn" title="Load">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-        <span class="hidden sm:inline">Load</span>
-      </button>
       <div class="relative">
-        <button id="export-btn" class="toolbar-btn toolbar-btn-menu" title="Export">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          <span class="hidden sm:inline">Export</span>
+        <button id="export-btn" class="toolbar-btn toolbar-btn-menu" title="Project">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/></svg>
+          <span class="hidden sm:inline">Project</span>
+          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="export-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[140px]">
-          <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as JSON</button>
+          <button id="save-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Save Label</button>
+          <button id="load-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Open Saved Label</button>
+          <div class="my-1 border-t border-gray-100"></div>
           <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PDF</button>
           <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PNG</button>
+          <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as JSON</button>
         </div>
       </div>
 
@@ -346,6 +330,7 @@
         <button id="elements-btn" class="toolbar-btn toolbar-btn-menu" title="Elements List">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
           <span class="hidden sm:inline">Elements</span>
+          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="elements-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[180px] max-h-[300px] overflow-y-auto">
           <div id="elements-list" class="text-sm">
@@ -917,6 +902,10 @@
               <div id="prop-emoji-preview" class="w-8 h-8"></div>
               <span id="prop-emoji-name" class="text-xs text-gray-600 truncate"></span>
             </div>
+            <div id="prop-emoji-style-toggle" class="flex rounded-lg border border-gray-200 overflow-hidden mt-1">
+              <button class="emoji-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-gray-900 text-white" data-style="outline">Outline</button>
+              <button class="emoji-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50" data-style="filled">Filled</button>
+            </div>
           </div>
           <div class="flex items-center justify-between">
             <label class="flex items-center gap-1.5 cursor-pointer text-[11px] text-gray-600">
@@ -1456,6 +1445,33 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
 
+  <div id="canvas-context-menu" class="hidden fixed z-[90] min-w-[220px] rounded-xl border border-gray-200 bg-white/95 backdrop-blur shadow-2xl p-1.5">
+    <button id="context-duplicate" class="context-menu-item">
+      <span>Duplicate</span>
+      <span id="context-duplicate-shortcut" class="context-menu-shortcut">Alt+Drag</span>
+    </button>
+    <button id="context-delete" class="context-menu-item">
+      <span>Delete</span>
+      <span id="context-delete-shortcut" class="context-menu-shortcut">Delete / Backspace</span>
+    </button>
+    <button id="context-forward" class="context-menu-item">
+      <span>Bring Forward</span>
+      <span id="context-forward-shortcut" class="context-menu-shortcut">Ctrl+]</span>
+    </button>
+    <button id="context-backward" class="context-menu-item">
+      <span>Send Backward</span>
+      <span id="context-backward-shortcut" class="context-menu-shortcut">Ctrl+[</span>
+    </button>
+    <button id="context-group" class="context-menu-item hidden">
+      <span>Group</span>
+      <span id="context-group-shortcut" class="context-menu-shortcut">Ctrl+G</span>
+    </button>
+    <button id="context-ungroup" class="context-menu-item hidden">
+      <span>Ungroup</span>
+      <span id="context-ungroup-shortcut" class="context-menu-shortcut">Ctrl+Shift+G</span>
+    </button>
+  </div>
+
   <!-- Keyboard Shortcuts Modal -->
   <div id="shortcuts-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
     <div class="bg-white rounded-xl shadow-xl p-6 max-w-md w-full mx-4">
@@ -1464,28 +1480,40 @@
         <button id="shortcuts-close" class="text-gray-400 hover:text-gray-600">&times;</button>
       </div>
       <div class="grid grid-cols-2 gap-2 text-sm">
+        <div class="font-medium text-gray-600">Add Text</div>
+        <div><kbd id="shortcut-text" class="px-2 py-1 bg-gray-100 rounded">T</kbd></div>
+        <div class="font-medium text-gray-600">Open Icon Picker</div>
+        <div><kbd id="shortcut-icon" class="px-2 py-1 bg-gray-100 rounded">I</kbd></div>
+        <div class="font-medium text-gray-600">Open Shape Menu</div>
+        <div><kbd id="shortcut-shape" class="px-2 py-1 bg-gray-100 rounded">S</kbd></div>
         <div class="font-medium text-gray-600">Undo</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+Z</kbd></div>
+        <div><kbd id="shortcut-undo" class="px-2 py-1 bg-gray-100 rounded">Ctrl+Z</kbd></div>
         <div class="font-medium text-gray-600">Redo</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+Z</kbd></div>
+        <div><kbd id="shortcut-redo" class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+Z</kbd></div>
+        <div class="font-medium text-gray-600">Duplicate Drag</div>
+        <div><kbd id="shortcut-duplicate-drag" class="px-2 py-1 bg-gray-100 rounded">Alt+Drag</kbd></div>
         <div class="font-medium text-gray-600">Duplicate</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+D</kbd></div>
+        <div><kbd id="shortcut-duplicate-key" class="px-2 py-1 bg-gray-100 rounded">Ctrl+D</kbd></div>
         <div class="font-medium text-gray-600">Copy</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+C</kbd></div>
+        <div><kbd id="shortcut-copy" class="px-2 py-1 bg-gray-100 rounded">Ctrl+C</kbd></div>
         <div class="font-medium text-gray-600">Paste</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+V</kbd></div>
+        <div><kbd id="shortcut-paste" class="px-2 py-1 bg-gray-100 rounded">Ctrl+V</kbd></div>
         <div class="font-medium text-gray-600">Delete</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Delete</kbd> / <kbd class="px-2 py-1 bg-gray-100 rounded">Backspace</kbd></div>
+        <div><kbd id="shortcut-delete" class="px-2 py-1 bg-gray-100 rounded">Delete / Backspace</kbd></div>
+        <div class="font-medium text-gray-600">Bring Forward</div>
+        <div><kbd id="shortcut-forward" class="px-2 py-1 bg-gray-100 rounded">Ctrl+]</kbd></div>
+        <div class="font-medium text-gray-600">Send Backward</div>
+        <div><kbd id="shortcut-backward" class="px-2 py-1 bg-gray-100 rounded">Ctrl+[</kbd></div>
         <div class="font-medium text-gray-600">Nudge 1px</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Arrow keys</kbd></div>
+        <div><kbd id="shortcut-nudge" class="px-2 py-1 bg-gray-100 rounded">Arrow keys</kbd></div>
         <div class="font-medium text-gray-600">Nudge 10px</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Shift+Arrow</kbd></div>
+        <div><kbd id="shortcut-nudge-fast" class="px-2 py-1 bg-gray-100 rounded">Shift+Arrow</kbd></div>
         <div class="font-medium text-gray-600">Group</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+G</kbd></div>
+        <div><kbd id="shortcut-group" class="px-2 py-1 bg-gray-100 rounded">Ctrl+G</kbd></div>
         <div class="font-medium text-gray-600">Ungroup</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+G</kbd></div>
+        <div><kbd id="shortcut-ungroup" class="px-2 py-1 bg-gray-100 rounded">Ctrl+Shift+G</kbd></div>
         <div class="font-medium text-gray-600">Multi-select</div>
-        <div><kbd class="px-2 py-1 bg-gray-100 rounded">Shift+Click</kbd></div>
+        <div><kbd id="shortcut-multiselect" class="px-2 py-1 bg-gray-100 rounded">Shift+Click</kbd></div>
         <div class="font-medium text-gray-600">Show this help</div>
         <div><kbd class="px-2 py-1 bg-gray-100 rounded">?</kbd></div>
       </div>

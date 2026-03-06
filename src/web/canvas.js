@@ -1430,9 +1430,17 @@ export class CanvasRenderer {
 
     if (!emojiSvgContent) return;
 
-    // Build a cache key from emoji content
-    const cacheKey = `emoji_${element.id}`;
-    const svgString = '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' + emojiSvgContent + '</svg>';
+    const emojiStyle = element.emojiStyle || 'outline';
+    const color = '#000000';
+    const strokeWidth = emojiStyle === 'filled' ? 3.5 : 3;
+    const fillRule = emojiStyle === 'filled'
+      ? 'svg *[fill="none"] { fill: ' + color + ' !important; } svg *:not([fill]) { fill: ' + color + '; }'
+      : '';
+    const styleBlock = '<style>svg * { stroke-width: ' + strokeWidth + ' !important; stroke: ' + color + ' !important; } ' + fillRule + '</style>';
+
+    // Build a cache key from emoji content + style
+    const cacheKey = `emoji_${element.id}_${emojiStyle}`;
+    const svgString = '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' + styleBlock + emojiSvgContent + '</svg>';
     const svgKey = `${cacheKey}_${svgString.length}`;
 
     // Get or create cached image

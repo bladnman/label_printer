@@ -34471,8 +34471,16 @@ export function searchEmojis(query) {
  * @param {string} [color='#000000'] - Stroke/fill color (applied via CSS)
  * @returns {string} Complete SVG markup
  */
-export function getEmojiSvg(emoji, size = 72, color = '#000000') {
+export function getEmojiSvg(emoji, size = 72, color = '#000000', style = 'outline') {
   if (!emoji || !emoji.svgContent) return '';
 
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 72 72">' + emoji.svgContent + '</svg>';
+  // Default stroke-width is 2 on 72x72 — too thin. Bump to 3 for better visibility.
+  // Filled mode also fills closed shapes with solid color.
+  const strokeWidth = style === 'filled' ? 3.5 : 3;
+  const fillRule = style === 'filled'
+    ? 'svg *[fill="none"] { fill: ' + color + ' !important; } svg *:not([fill]) { fill: ' + color + '; }'
+    : '';
+  const styleBlock = '<style>svg * { stroke-width: ' + strokeWidth + ' !important; stroke: ' + color + ' !important; } ' + fillRule + '</style>';
+
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 72 72">' + styleBlock + emoji.svgContent + '</svg>';
 }

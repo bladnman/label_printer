@@ -168,6 +168,7 @@ export function createEmojiElement(emojiData, options = {}) {
     emojiCategory: emojiData.category,
     emojiSvgContent: emojiData.svgContent,
     emojiTags: emojiData.tags,
+    emojiStyle: options.emojiStyle ?? 'outline',
   };
 }
 

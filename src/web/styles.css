@@ -1,8 +1,38 @@
 @import "tailwindcss";
 
 /* Hide body until styles are ready to prevent FOUC */
-body { opacity: 0; font-family: 'Inter', system-ui, sans-serif; }
+body {
+  opacity: 0;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(249, 115, 22, 0.16), transparent 30%),
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 28%),
+    linear-gradient(180deg, #f8fafc 0%, #eef2ff 52%, #f8fafc 100%);
+}
 body.ready { opacity: 1; transition: opacity 0.1s ease-in; }
+header.desktop-only,
+header.mobile-only,
+.desktop-only.bg-white.border-b,
+footer,
+#zoom-controls,
+#props-panel,
+#template-panel,
+#mobile-menu-panel,
+.mobile-toolbar {
+  backdrop-filter: blur(18px);
+}
+header.desktop-only,
+header.mobile-only,
+.desktop-only.bg-white.border-b,
+footer {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-color: rgba(203, 213, 225, 0.75) !important;
+}
+main {
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.9), rgba(241, 245, 249, 0.65)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(226, 232, 240, 0.45));
+}
 .canvas-bg {
   background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
                     linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
@@ -12,12 +42,20 @@ body.ready { opacity: 1; transition: opacity 0.1s ease-in; }
   background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
 }
 .toolbar-btn {
-  @apply px-2 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-200 bg-white flex items-center gap-1 sm:gap-1.5 whitespace-nowrap;
+  @apply px-2 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-200 bg-white flex items-center gap-1 sm:gap-1.5 whitespace-nowrap flex-shrink-0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.88));
+  border-color: rgba(203, 213, 225, 0.8);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255,255,255,0.8);
   transition: all 0.15s ease;
 }
+.hidden {
+  display: none !important;
+}
 .toolbar-btn:hover {
-  background-color: #f3f4f6;
-  border-color: #d1d5db;
+  background: linear-gradient(180deg, rgba(255,255,255,1), rgba(241,245,249,0.94));
+  border-color: rgba(148, 163, 184, 0.7);
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+  transform: translateY(-1px);
 }
 .toolbar-btn:active {
   background-color: #e5e7eb;
@@ -36,6 +74,38 @@ button.toolbar-btn.toolbar-btn-menu {
 }
 .toolbar-divider {
   @apply w-px h-5 sm:h-6 bg-gray-200 mx-1 sm:mx-2 flex-shrink-0;
+}
+.context-menu-item {
+  @apply w-full px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 flex items-center justify-between gap-4 text-left;
+}
+.context-menu-shortcut {
+  @apply text-[11px] font-medium text-gray-400 whitespace-nowrap;
+}
+#canvas-container {
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(241,245,249,0.82));
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255,255,255,0.7);
+}
+#preview-canvas,
+#full-preview-canvas {
+  box-shadow: inset 0 0 0 1px rgba(203, 213, 225, 0.6);
+}
+#zoom-controls {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(203, 213, 225, 0.8) !important;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16) !important;
+}
+#props-panel,
+#template-panel,
+#mobile-menu-panel {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(203, 213, 225, 0.8) !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.14);
+}
+.mobile-toolbar {
+  background: rgba(255, 255, 255, 0.9);
+  border-top-color: rgba(203, 213, 225, 0.75);
+  box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.12);
 }
 /* Hide toolbar button text on small screens */
 @media (max-width: 640px) {
