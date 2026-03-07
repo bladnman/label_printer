@@ -535,7 +535,7 @@ function buildFontPickerDropdown() {
       btn.dataset.value = font.value;
       btn.style.fontFamily = font.value;
       btn.textContent = font.name;
-      btn.className = 'font-item w-full px-2 py-1 text-left text-xs hover:bg-gray-100 cursor-pointer block truncate';
+      btn.className = 'font-item w-full px-2 py-1.5 text-left text-lg hover:bg-gray-100 cursor-pointer block truncate';
       container.appendChild(btn);
     }
   }
