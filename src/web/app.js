@@ -2695,7 +2695,7 @@ function startInlineEdit(elementId) {
     fontStyle: element.fontStyle || 'normal',
     textAlign: element.align || 'left',
     color: element.color === 'white' ? '#fff' : '#000',
-    lineHeight: '1.2',
+    lineHeight: String(element.lineHeight ?? 1.2),
   });
 
   // Set content and show
@@ -2831,6 +2831,7 @@ function updatePropertiesPanel() {
         if (selectedFont) selectedFont.scrollIntoView({ block: 'nearest' });
       }
       $('#prop-font-size').value = element.fontSize || 24;
+      $('#prop-line-height').value = element.lineHeight ?? 1.2;
       $('#prop-no-wrap').checked = element.noWrap || false;
       $('#prop-clip-overflow').checked = element.clipOverflow || false;
       $('#prop-auto-scale').checked = element.autoScale || false;
@@ -7518,6 +7519,10 @@ function populateMobileProps() {
             <div class="prop-label">Size</div>
             <input type="number" id="mobile-prop-fontSize" class="prop-input" value="${selected.fontSize || 24}" min="8" max="200">
           </div>
+          <div class="w-20">
+            <div class="prop-label">Line H.</div>
+            <input type="number" id="mobile-prop-lineHeight" class="prop-input" value="${selected.lineHeight ?? 1.2}" min="0.8" max="3.0" step="0.1">
+          </div>
         </div>
       </div>
       <div class="prop-group">
@@ -7836,6 +7841,7 @@ function wireUpMobilePropHandlers(element) {
     textInput.addEventListener('blur', saveOnBlur('text'));
   }
   $('#mobile-prop-fontSize')?.addEventListener('change', (e) => updateProp('fontSize', parseInt(e.target.value)));
+  $('#mobile-prop-lineHeight')?.addEventListener('change', (e) => updateProp('lineHeight', parseFloat(e.target.value) || 1.2));
   $('#mobile-prop-fontFamily')?.addEventListener('change', (e) => {
     const newFamily = e.target.value;
     updateProp('fontFamily', newFamily);
@@ -9604,6 +9610,11 @@ function init() {
   $('#prop-font-size').addEventListener('input', (e) => {
     const id = state.selectedIds[0];
     if (id) modifyElement(id, { fontSize: validateFontSize(e.target.value) });
+  });
+  trackInputForHistory('#prop-line-height');
+  $('#prop-line-height').addEventListener('input', (e) => {
+    const id = state.selectedIds[0];
+    if (id) modifyElement(id, { lineHeight: parseFloat(e.target.value) || 1.2 });
   });
   $$('.align-btn').forEach(btn => {
     btn.addEventListener('click', () => {

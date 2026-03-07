@@ -912,7 +912,7 @@ export class CanvasRenderer {
    * Render text element (centered at origin)
    */
   renderTextElement(element, width, height) {
-    const { text, fontSize, color, align, verticalAlign, fontFamily, fontWeight, fontStyle, textDecoration, background, noWrap, clipOverflow, autoScale } = element;
+    const { text, fontSize, color, align, verticalAlign, fontFamily, fontWeight, fontStyle, textDecoration, background, noWrap, clipOverflow, autoScale, lineHeight: lineHeightMultiplier } = element;
 
     // Draw background if not transparent
     if (background && background !== 'transparent') {
@@ -937,7 +937,7 @@ export class CanvasRenderer {
     // Calculate effective font size (auto-scale if enabled)
     let effectiveFontSize = fontSize;
     if (autoScale) {
-      effectiveFontSize = this.calculateAutoScaleFontSize(text, width, height, fontFamily, fontWeight, fontStyle, noWrap);
+      effectiveFontSize = this.calculateAutoScaleFontSize(text, width, height, fontFamily, fontWeight, fontStyle, noWrap, lineHeightMultiplier);
     }
 
     // Build font string with weight and style
@@ -969,7 +969,7 @@ export class CanvasRenderer {
       lines = this.wrapText(text, width - 8, effectiveFontSize, fontFamily, fontWeight, fontStyle);
     }
 
-    const lineHeight = effectiveFontSize * 1.2;
+    const lineHeight = effectiveFontSize * (lineHeightMultiplier || 1.2);
     const totalHeight = lines.length * lineHeight;
 
     // Calculate vertical start position based on alignment
@@ -1046,7 +1046,7 @@ export class CanvasRenderer {
   /**
    * Calculate optimal font size to fit text within box
    */
-  calculateAutoScaleFontSize(text, width, height, fontFamily, fontWeight, fontStyle, noWrap) {
+  calculateAutoScaleFontSize(text, width, height, fontFamily, fontWeight, fontStyle, noWrap, lineHeightMultiplier) {
     const padding = 8; // 4px on each side
     const availableWidth = width - padding;
     const availableHeight = height - padding;
@@ -1060,6 +1060,7 @@ export class CanvasRenderer {
     let minSize = 6;
     let maxSize = 200;
     let bestSize = minSize;
+    const lhMul = lineHeightMultiplier || 1.2;
 
     while (minSize <= maxSize) {
       const testSize = Math.floor((minSize + maxSize) / 2);
@@ -1071,7 +1072,7 @@ export class CanvasRenderer {
       if (noWrap) {
         // For no-wrap, check if all lines fit
         const lines = text.split('\n');
-        const lineHeight = testSize * 1.2;
+        const lineHeight = testSize * lhMul;
         const totalHeight = lines.length * lineHeight;
 
         // Check width of longest line
@@ -1085,10 +1086,18 @@ export class CanvasRenderer {
       } else {
         // For wrapped text, check if text fits with wrapping
         const lines = this.wrapText(text, availableWidth, testSize, fontFamily, fontWeight, fontStyle);
-        const lineHeight = testSize * 1.2;
+        const lineHeight = testSize * lhMul;
         const totalHeight = lines.length * lineHeight;
 
-        fits = totalHeight <= availableHeight;
+        // Check that no individual line exceeds available width
+        // (handles long words that can't be broken by wrapText)
+        let maxLineWidth = 0;
+        for (const line of lines) {
+          const metrics = this.ctx.measureText(line);
+          maxLineWidth = Math.max(maxLineWidth, metrics.width);
+        }
+
+        fits = totalHeight <= availableHeight && maxLineWidth <= availableWidth;
       }
 
       if (fits) {

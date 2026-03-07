@@ -37,6 +37,7 @@ export function createTextElement(text = 'Text', options = {}) {
     noWrap: options.noWrap ?? false,               // true = single line, no wrap
     clipOverflow: options.clipOverflow ?? false,   // true = clip text at box boundary
     autoScale: options.autoScale ?? false,         // true = auto-fit text to box size
+    lineHeight: options.lineHeight ?? 1.2,         // line height multiplier (e.g. 1.2 = 120%)
   };
 }
 
