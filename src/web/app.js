@@ -10317,6 +10317,9 @@ function init() {
     showEditorView();
   }
 
+  // Reveal body now that CSS is loaded and app is initialized
+  document.body.classList.add('ready');
+
   console.log('Label Printer initialized');
 }
 
