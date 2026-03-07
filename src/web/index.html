@@ -165,112 +165,8 @@
     </div>
   </header>
 
-  <!-- Desktop Top Bar -->
-  <header class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
-        <div class="flex items-center gap-1 sm:gap-2">
-          <h1 class="text-base sm:text-lg font-semibold text-gray-900">Label Printer</h1>
-          <button id="info-btn" class="text-gray-400 hover:text-gray-600 transition-colors" title="About this project">
-            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          </button>
-        </div>
-
-        <!-- Label Size -->
-        <div class="flex items-center gap-1 sm:gap-2">
-          <select id="label-size" class="text-xs sm:text-sm px-1.5 sm:px-2 py-1 sm:py-1.5 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-gray-400">
-            <option value="12x40">12x40mm</option>
-            <option value="15x30">15x30mm</option>
-            <option value="20x30">20x30mm</option>
-            <option value="25x50">25x50mm</option>
-            <option value="30x20">30x20mm</option>
-            <option value="30x40">30x40mm</option>
-            <option value="40x30" selected>40x30mm</option>
-            <option value="40x60">40x60mm</option>
-            <option value="50x25">50x25mm</option>
-            <option value="50x30">50x30mm</option>
-            <option value="50x80">50x80mm</option>
-            <option value="60x40">60x40mm</option>
-            <option disabled>── Round Labels ──</option>
-            <option value="20mm Round">20mm Round</option>
-            <option value="30mm Round">30mm Round</option>
-            <option value="40mm Round">40mm Round</option>
-            <option value="50mm Round">50mm Round</option>
-            <option value="custom">Custom...</option>
-            <option value="multi-label">Multi-Label Roll...</option>
-          </select>
-          <!-- P12/A30 length adjust buttons (hidden by default, shown for tape printers) -->
-          <div id="label-length-adjust" class="hidden flex items-center gap-1 ml-1">
-            <button id="length-minus" class="w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded text-sm font-bold" title="Decrease length by 5mm">−</button>
-            <button id="length-plus" class="w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded text-sm font-bold" title="Increase length by 5mm">+</button>
-          </div>
-          <!-- Tape width selector (hidden by default, shown for tape printers like P12/A30) -->
-          <div id="tape-width-selector" class="hidden flex items-center gap-1 ml-2">
-            <span class="text-xs text-gray-500">Tape:</span>
-            <select id="tape-width" class="text-xs px-1.5 py-1 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-gray-400">
-              <option value="12">12mm</option>
-              <option value="14">14mm</option>
-              <option value="15">15mm</option>
-            </select>
-          </div>
-          <!-- Custom size inputs (hidden by default) -->
-          <div id="custom-size" class="hidden flex items-center gap-1">
-            <input type="number" id="custom-width" class="w-12 sm:w-14 px-1.5 sm:px-2 py-1 sm:py-1.5 text-xs sm:text-sm border border-gray-300 rounded-lg" placeholder="W" min="10" max="100">
-            <span id="custom-size-x" class="text-gray-400 text-xs">x</span>
-            <input type="number" id="custom-height" class="w-12 sm:w-14 px-1.5 sm:px-2 py-1 sm:py-1.5 text-xs sm:text-sm border border-gray-300 rounded-lg" placeholder="H" min="10" max="200">
-            <span class="text-xs text-gray-400">mm</span>
-            <label class="flex items-center gap-1 ml-1 cursor-pointer">
-              <input type="checkbox" id="custom-round" class="w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-              <span class="text-xs text-gray-500">Round</span>
-            </label>
-            <button id="save-custom-size" class="ml-1 px-2 py-1 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Save this custom size for quick re-use">Save</button>
-          </div>
-          <!-- Delete saved custom size (hidden by default, shown when a saved custom size is selected) -->
-          <button id="delete-custom-size" class="hidden ml-1 px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Delete this saved size">Delete</button>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5 sm:gap-3">
-        <!-- Connection -->
-        <div class="flex items-center gap-1 sm:gap-2 text-sm">
-          <select id="conn-type" class="hidden sm:block px-2 py-1.5 border border-gray-300 rounded-lg bg-white focus:outline-none text-xs sm:text-sm">
-            <option value="ble">Bluetooth</option>
-            <option value="usb">USB</option>
-          </select>
-          <button id="connect-btn" class="px-2 sm:px-3 py-1 sm:py-1.5 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 text-xs sm:text-sm font-medium transition-colors">
-            Connect
-          </button>
-          <!-- Status dot when not connected -->
-          <div id="status-dot-standalone" class="w-2 h-2 rounded-full bg-gray-400"></div>
-        </div>
-
-        <!-- Printer Info & Print Controls -->
-        <div class="flex items-center gap-0.5 sm:gap-1">
-          <!-- Printer Info Button (shows when connected, beside print button) -->
-          <button id="printer-info-btn" class="hidden px-2 py-1.5 sm:py-2 border border-gray-200 rounded-l-lg bg-gray-50 hover:bg-gray-100 text-xs transition-colors flex items-center gap-1.5" title="Printer Info">
-            <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400"></div>
-            <span id="printer-info-summary" class="hidden sm:inline text-gray-600">--</span>
-            <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-          </button>
-          <button id="dither-preview-btn" class="p-1.5 sm:p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-l-lg transition-colors" title="Toggle Print Preview (shows exact print output)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-          </button>
-          <button id="print-settings-btn" class="p-1.5 sm:p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors" title="Print Settings">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          </button>
-          <!-- Copies Stepper -->
-          <div id="copies-stepper" class="copies-stepper" title="Number of copies to print">
-            <button id="copies-dec" class="copies-stepper-btn" aria-label="Decrease copies">&#8722;</button>
-            <input id="copies-stepper-input" type="number" min="1" max="99" value="1" class="copies-stepper-input" aria-label="Copies">
-            <button id="copies-inc" class="copies-stepper-btn" aria-label="Increase copies">+</button>
-          </div>
-          <button id="print-btn" class="px-3 sm:px-5 py-1.5 sm:py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs sm:text-sm font-medium rounded-r-lg transition-colors">
-            Print
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
+  <!-- Info button (hidden, referenced by JS) -->
+  <button id="info-btn" class="hidden" title="About this project"></button>
 
   <!-- Toolbar (Desktop only) -->
   <div class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0 relative z-50">
@@ -439,6 +335,41 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
         <span id="template-toolbar-label" class="hidden sm:inline">Manage Data</span>
       </button>
+
+      <!-- Spacer to push connect/print to right -->
+      <div class="flex-1"></div>
+
+      <!-- Connection -->
+      <div class="flex items-center gap-1 sm:gap-2 text-sm flex-shrink-0">
+        <select id="conn-type" class="hidden sm:block px-2 py-1 border border-gray-300 rounded-lg bg-white focus:outline-none text-xs">
+          <option value="ble">Bluetooth</option>
+          <option value="usb">USB</option>
+        </select>
+        <button id="connect-btn" class="px-2 sm:px-3 py-1 sm:py-1.5 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 text-xs sm:text-sm font-medium transition-colors">
+          Connect
+        </button>
+        <div id="status-dot-standalone" class="w-2 h-2 rounded-full bg-gray-400"></div>
+      </div>
+
+      <!-- Print Controls -->
+      <div class="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
+        <button id="printer-info-btn" class="hidden px-2 py-1.5 border border-gray-200 rounded-l-lg bg-gray-50 hover:bg-gray-100 text-xs transition-colors flex items-center gap-1.5" title="Printer Info">
+          <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400"></div>
+          <span id="printer-info-summary" class="hidden sm:inline text-gray-600">--</span>
+          <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <button id="dither-preview-btn" class="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-l-lg transition-colors" title="Print Preview">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+        </button>
+        <div id="copies-stepper" class="copies-stepper" title="Number of copies to print">
+          <button id="copies-dec" class="copies-stepper-btn" aria-label="Decrease copies">&#8722;</button>
+          <input id="copies-stepper-input" type="number" min="1" max="99" value="1" class="copies-stepper-input" aria-label="Copies">
+          <button id="copies-inc" class="copies-stepper-btn">+</button>
+        </div>
+        <button id="print-btn" class="px-3 sm:px-5 py-1.5 bg-gray-900 hover:bg-gray-800 text-white text-xs sm:text-sm font-medium rounded-r-lg transition-colors">
+          Print
+        </button>
+      </div>
     </div>
   </div>
 
@@ -576,7 +507,11 @@
       <button id="props-close" class="md:hidden absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
-      <h2 class="text-sm font-semibold text-gray-900 mb-4">Properties</h2>
+      <!-- Tab Bar -->
+      <div class="flex border-b border-gray-200 mb-3 flex-shrink-0">
+        <button id="tab-properties" class="props-tab flex-1 py-2 text-sm font-medium text-gray-900 border-b-2 border-gray-900" data-tab="properties">Properties</button>
+        <button id="tab-device" class="props-tab flex-1 py-2 text-sm font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent" data-tab="device">Device</button>
+      </div>
 
       <!-- No Selection State -->
       <div id="props-empty" class="text-sm text-gray-400 text-center py-8">
@@ -953,6 +888,138 @@
         </div>
 
       </div>
+
+      <!-- Device Settings (Tab 2) -->
+      <div id="device-content" class="hidden flex-1 flex flex-col min-h-0 overflow-y-auto">
+        <div class="space-y-4">
+          <!-- Label Size -->
+          <div>
+            <label class="text-[10px] text-gray-400 uppercase tracking-wide">Label Size</label>
+            <select id="label-size" class="w-full mt-1 px-2 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-400">
+              <option value="12x40">12x40mm</option>
+              <option value="15x30">15x30mm</option>
+              <option value="20x30">20x30mm</option>
+              <option value="25x50">25x50mm</option>
+              <option value="30x20">30x20mm</option>
+              <option value="30x40">30x40mm</option>
+              <option value="40x30" selected>40x30mm</option>
+              <option value="40x60">40x60mm</option>
+              <option value="50x25">50x25mm</option>
+              <option value="50x30">50x30mm</option>
+              <option value="50x80">50x80mm</option>
+              <option value="60x40">60x40mm</option>
+              <option disabled>── Round Labels ──</option>
+              <option value="20mm Round">20mm Round</option>
+              <option value="30mm Round">30mm Round</option>
+              <option value="40mm Round">40mm Round</option>
+              <option value="50mm Round">50mm Round</option>
+              <option value="custom">Custom...</option>
+              <option value="multi-label">Multi-Label Roll...</option>
+            </select>
+            <!-- P12/A30 length adjust buttons -->
+            <div id="label-length-adjust" class="hidden flex items-center gap-1 mt-1">
+              <button id="length-minus" class="w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded text-sm font-bold" title="Decrease length by 5mm">−</button>
+              <button id="length-plus" class="w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded text-sm font-bold" title="Increase length by 5mm">+</button>
+            </div>
+            <!-- Tape width selector -->
+            <div id="tape-width-selector" class="hidden flex items-center gap-1 mt-1">
+              <span class="text-xs text-gray-500">Tape:</span>
+              <select id="tape-width" class="text-xs px-1.5 py-1 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-gray-400">
+                <option value="12">12mm</option>
+                <option value="14">14mm</option>
+                <option value="15">15mm</option>
+              </select>
+            </div>
+            <!-- Custom size inputs -->
+            <div id="custom-size" class="hidden flex items-center gap-1 mt-1 flex-wrap">
+              <input type="number" id="custom-width" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="W" min="10" max="100">
+              <span id="custom-size-x" class="text-gray-400 text-xs">x</span>
+              <input type="number" id="custom-height" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="H" min="10" max="200">
+              <span class="text-xs text-gray-400">mm</span>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" id="custom-round" class="w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                <span class="text-xs text-gray-500">Round</span>
+              </label>
+              <button id="save-custom-size" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Save custom size">Save</button>
+            </div>
+            <button id="delete-custom-size" class="hidden mt-1 px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Delete this saved size">Delete</button>
+          </div>
+
+          <!-- Printer Model -->
+          <div>
+            <label class="text-[10px] text-gray-400 uppercase tracking-wide">Printer Model</label>
+            <select id="printer-model" class="w-full mt-1 px-2 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-400">
+              <option value="auto">Auto-detect</option>
+              <optgroup label="Tape Printers">
+                <option value="p12">P12 / P12 Pro (12mm tape)</option>
+                <option value="a30">A30 (12-15mm tape)</option>
+              </optgroup>
+              <optgroup label="M02 Series">
+                <option value="m02">M02 / M02S / M02X (48mm)</option>
+                <option value="m02-pro">M02 Pro (53mm, 300 DPI)</option>
+              </optgroup>
+              <optgroup label="M03 Series">
+                <option value="m03">M03 (53mm)</option>
+              </optgroup>
+              <optgroup label="T02 Series">
+                <option value="t02">T02 (48mm)</option>
+              </optgroup>
+              <optgroup label="M04 Series">
+                <option value="m04s-53">M04S - 53mm paper</option>
+                <option value="m04s-80">M04S - 80mm paper</option>
+                <option value="m04s-110">M04S - 110mm paper</option>
+              </optgroup>
+              <optgroup label="M110 Series">
+                <option value="m110">M110 / M120 (48mm)</option>
+                <option value="m110s">M110S (48mm)</option>
+              </optgroup>
+              <optgroup label="M200 Series">
+                <option value="m200">M200 (75mm)</option>
+                <option value="m250">M250 (75mm)</option>
+                <option value="m220">M220 (75mm)</option>
+                <option value="m221">M221 (75mm)</option>
+                <option value="m260">M260 (72mm)</option>
+              </optgroup>
+              <optgroup label="PM-241 Series">
+                <option value="pm241">PM-241-BT (4 inch / 102mm)</option>
+              </optgroup>
+              <optgroup label="D-Series">
+                <option value="d-series">D30 / D35 / D50 / Q30 / Q30S</option>
+              </optgroup>
+            </select>
+            <p class="text-[10px] text-gray-400 mt-1">Override if auto-detect doesn't work</p>
+          </div>
+
+          <!-- Print Density -->
+          <div>
+            <label class="text-[10px] text-gray-400 uppercase tracking-wide">Print Density</label>
+            <div class="flex items-center gap-2 mt-1">
+              <input type="range" id="print-density" min="1" max="8" value="6" class="flex-1">
+              <span id="print-density-value" class="text-sm font-medium w-6 text-center">6</span>
+            </div>
+            <div class="flex justify-between text-[10px] text-gray-400 mt-0.5">
+              <span>Light</span>
+              <span>Dark</span>
+            </div>
+          </div>
+
+          <!-- Feed After Print -->
+          <div>
+            <label class="text-[10px] text-gray-400 uppercase tracking-wide">Feed After Print</label>
+            <select id="print-feed" class="w-full mt-1 px-2 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-400">
+              <option value="16">Small (2mm)</option>
+              <option value="32" selected>Medium (4mm)</option>
+              <option value="48">Large (6mm)</option>
+              <option value="80">Extra Large (10mm)</option>
+            </select>
+          </div>
+
+          <!-- Density Test -->
+          <button id="print-density-test" class="w-full px-3 py-2 border border-blue-300 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 text-sm">
+            Print Density Test
+          </button>
+        </div>
+      </div>
     </aside>
   </main>
 
@@ -1064,7 +1131,7 @@
     </div>
   </div>
 
-  <!-- Print Settings Dialog -->
+  <!-- Print Settings Dialog (mobile fallback) -->
   <div id="print-settings-dialog" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-[60] p-4">
     <div class="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm sm:max-w-96 max-h-[85vh] overflow-y-auto shadow-xl">
       <div class="flex items-center justify-between mb-4">
@@ -1078,7 +1145,7 @@
         <!-- Printer Model -->
         <div>
           <div class="prop-label">Printer Model</div>
-          <select id="printer-model" class="prop-input">
+          <select id="dialog-printer-model" class="prop-input">
             <option value="auto">Auto-detect</option>
             <optgroup label="Tape Printers">
               <option value="p12">P12 / P12 Pro (12mm tape)</option>
@@ -1124,8 +1191,8 @@
         <div>
           <div class="prop-label">Print Density (Darkness)</div>
           <div class="flex items-center gap-3">
-            <input type="range" id="print-density" min="1" max="8" value="6" class="flex-1">
-            <span id="print-density-value" class="text-sm font-medium w-6 text-center">6</span>
+            <input type="range" id="dialog-print-density" min="1" max="8" value="6" class="flex-1">
+            <span id="dialog-print-density-value" class="text-sm font-medium w-6 text-center">6</span>
           </div>
           <div class="flex justify-between text-xs text-gray-400 mt-1">
             <span>Light</span>
@@ -1142,7 +1209,7 @@
         <!-- Feed After Print -->
         <div>
           <div class="prop-label">Feed After Print</div>
-          <select id="print-feed" class="prop-input">
+          <select id="dialog-print-feed" class="prop-input">
             <option value="16">Small (2mm)</option>
             <option value="32" selected>Medium (4mm)</option>
             <option value="48">Large (6mm)</option>
@@ -1152,8 +1219,8 @@
       </div>
 
       <div class="mt-6 space-y-2">
-        <button id="print-density-test" class="w-full px-4 py-2 border border-blue-300 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 text-sm">
-          🧪 Print Density Test
+        <button id="dialog-print-density-test" class="w-full px-4 py-2 border border-blue-300 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 text-sm">
+          Print Density Test
         </button>
         <div class="flex gap-2">
           <button id="print-settings-reset" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">Reset</button>

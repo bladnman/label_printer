@@ -226,6 +226,7 @@ const state = {
     cloneMode: true,      // true = all zones identical, false = design individually
   },
   activeZone: 0,          // Currently selected zone for editing (0-based)
+  activePropsTab: 'properties', // Active tab in properties panel ('properties' or 'device')
   // Pointer/touch state
   pointer: {
     pointers: new Map(),        // Track active pointers by pointerId
@@ -2819,9 +2820,57 @@ function updateToolbarState() {
 }
 
 /**
+ * Switch between Properties and Device tabs in the right panel
+ */
+function switchPropsTab(tabName) {
+  const propsTab = $('#tab-properties');
+  const deviceTab = $('#tab-device');
+  const propsContent = $('#props-content');
+  const propsEmpty = $('#props-empty');
+  const deviceContent = $('#device-content');
+
+  if (tabName === 'device') {
+    // Activate device tab
+    propsTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent';
+    deviceTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-900 border-b-2 border-gray-900';
+    propsContent.classList.add('hidden');
+    propsEmpty.classList.add('hidden');
+    deviceContent.classList.remove('hidden');
+    // Sync device tab controls with current state
+    syncDeviceTab();
+  } else {
+    // Activate properties tab
+    propsTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-900 border-b-2 border-gray-900';
+    deviceTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent';
+    deviceContent.classList.add('hidden');
+    // Show properties content or empty state
+    updatePropertiesPanel();
+  }
+  state.activePropsTab = tabName;
+}
+
+/**
+ * Sync device tab controls with current state
+ */
+function syncDeviceTab() {
+  const densitySlider = $('#print-density');
+  const densityValue = $('#print-density-value');
+  const feedSelect = $('#print-feed');
+  const printerModelSelect = $('#printer-model');
+
+  if (densitySlider) densitySlider.value = state.printSettings.density;
+  if (densityValue) densityValue.textContent = state.printSettings.density;
+  if (feedSelect) feedSelect.value = state.printSettings.feed;
+  if (printerModelSelect) printerModelSelect.value = state.printSettings.printerModel;
+}
+
+/**
  * Update properties panel for selected element
  */
 function updatePropertiesPanel() {
+  // Don't update properties view if device tab is active
+  if (state.activePropsTab === 'device') return;
+
   const element = getSelected();
   const selectedCount = state.selectedIds.length;
 
@@ -7348,6 +7397,17 @@ function initMobileUI() {
   $('#mobile-redo-btn')?.addEventListener('click', () => redo());
   $('#mobile-print-settings-btn')?.addEventListener('click', () => {
     closeMobileMenu();
+    // Sync dialog controls with current state before opening
+    const dlgDensity = $('#dialog-print-density');
+    const dlgDensityVal = $('#dialog-print-density-value');
+    const dlgFeed = $('#dialog-print-feed');
+    const dlgModel = $('#dialog-printer-model');
+    const dlgCopies = $('#print-copies');
+    if (dlgDensity) dlgDensity.value = state.printSettings.density;
+    if (dlgDensityVal) dlgDensityVal.textContent = state.printSettings.density;
+    if (dlgFeed) dlgFeed.value = state.printSettings.feed;
+    if (dlgModel) dlgModel.value = state.printSettings.printerModel || 'auto';
+    if (dlgCopies) dlgCopies.value = state.printSettings.copies;
     $('#print-settings-dialog')?.classList.remove('hidden');
     $('#print-settings-dialog')?.classList.add('flex');
   });
@@ -9034,8 +9094,13 @@ function init() {
     updateLengthAdjustButtons();
   });
 
+  // Properties panel tab switching
+  $$('.props-tab').forEach(tab => {
+    tab.addEventListener('click', () => switchPropsTab(tab.dataset.tab));
+  });
+
   // Info dialog
-  $('#info-btn').addEventListener('click', showInfoDialog);
+  $('#info-btn')?.addEventListener('click', showInfoDialog);
   $('#info-close').addEventListener('click', hideInfoDialog);
   $('#info-dialog').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) hideInfoDialog();
@@ -9243,13 +9308,18 @@ function init() {
     }
   });
 
-  // Print settings dialog
+  // Print settings dialog (mobile fallback — desktop uses Device tab)
   const printSettingsDialog = $('#print-settings-dialog');
   const densitySlider = $('#print-density');
   const densityValue = $('#print-density-value');
   const copiesInput = $('#print-copies');
   const feedSelect = $('#print-feed');
   const printerModelSelect = $('#printer-model');
+  // Dialog-specific elements (prefixed IDs for mobile dialog)
+  const dialogDensitySlider = $('#dialog-print-density');
+  const dialogDensityValue = $('#dialog-print-density-value');
+  const dialogFeedSelect = $('#dialog-print-feed');
+  const dialogPrinterModelSelect = $('#dialog-printer-model');
 
   // Load saved print settings from localStorage
   const savedPrintSettings = getJSON(KEYS.PRINT_SETTINGS, null);
@@ -9263,11 +9333,17 @@ function init() {
         settings.printerModel = 'wide-72';
       }
       state.printSettings = { ...state.printSettings, ...settings };
+      // Sync device tab controls
       densitySlider.value = state.printSettings.density;
       densityValue.textContent = state.printSettings.density;
-      copiesInput.value = state.printSettings.copies;
       feedSelect.value = state.printSettings.feed;
       printerModelSelect.value = state.printSettings.printerModel || 'auto';
+      // Sync dialog controls
+      if (dialogDensitySlider) dialogDensitySlider.value = state.printSettings.density;
+      if (dialogDensityValue) dialogDensityValue.textContent = state.printSettings.density;
+      if (copiesInput) copiesInput.value = state.printSettings.copies;
+      if (dialogFeedSelect) dialogFeedSelect.value = state.printSettings.feed;
+      if (dialogPrinterModelSelect) dialogPrinterModelSelect.value = state.printSettings.printerModel || 'auto';
     }
   }
 
@@ -9344,13 +9420,13 @@ function init() {
     render();
   });
 
-  $('#print-settings-btn').addEventListener('click', () => {
+  $('#print-settings-btn')?.addEventListener('click', () => {
     // Update dialog with current values
-    densitySlider.value = state.printSettings.density;
-    densityValue.textContent = state.printSettings.density;
-    copiesInput.value = state.printSettings.copies;
-    feedSelect.value = state.printSettings.feed;
-    printerModelSelect.value = state.printSettings.printerModel || 'auto';
+    if (dialogDensitySlider) dialogDensitySlider.value = state.printSettings.density;
+    if (dialogDensityValue) dialogDensityValue.textContent = state.printSettings.density;
+    if (copiesInput) copiesInput.value = state.printSettings.copies;
+    if (dialogFeedSelect) dialogFeedSelect.value = state.printSettings.feed;
+    if (dialogPrinterModelSelect) dialogPrinterModelSelect.value = state.printSettings.printerModel || 'auto';
     printSettingsDialog.classList.remove('hidden');
   });
 
@@ -9358,28 +9434,72 @@ function init() {
     printSettingsDialog.classList.add('hidden');
   });
 
+  // Device tab: live-save density changes
   densitySlider.addEventListener('input', (e) => {
-    densityValue.textContent = e.target.value;
+    const val = parseInt(e.target.value);
+    densityValue.textContent = val;
+    state.printSettings.density = val;
+    setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
+    // Sync dialog if it exists
+    if (dialogDensitySlider) dialogDensitySlider.value = val;
+    if (dialogDensityValue) dialogDensityValue.textContent = val;
+  });
+
+  // Device tab: live-save feed changes
+  feedSelect.addEventListener('change', (e) => {
+    state.printSettings.feed = parseInt(e.target.value);
+    setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
+    if (dialogFeedSelect) dialogFeedSelect.value = e.target.value;
+  });
+
+  // Device tab: live-save printer model changes
+  printerModelSelect.addEventListener('change', (e) => {
+    state.printSettings.printerModel = e.target.value;
+    setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
+    if (dialogPrinterModelSelect) dialogPrinterModelSelect.value = e.target.value;
+    // Update UI based on printer model
+    const deviceName = state.transport?.getDeviceName?.() || '';
+    updateLabelSizeDropdown(deviceName, state.printSettings.printerModel);
+    updateLengthAdjustButtons();
+  });
+
+  // Dialog density slider (mobile fallback)
+  dialogDensitySlider?.addEventListener('input', (e) => {
+    if (dialogDensityValue) dialogDensityValue.textContent = e.target.value;
   });
 
   $('#print-settings-reset').addEventListener('click', () => {
     state.printSettings = { density: 6, copies: 1, feed: 32, printerModel: 'auto' };
+    // Sync device tab controls
     densitySlider.value = 6;
     densityValue.textContent = '6';
-    copiesInput.value = 1;
     feedSelect.value = 32;
     printerModelSelect.value = 'auto';
+    // Sync dialog controls
+    if (dialogDensitySlider) dialogDensitySlider.value = 6;
+    if (dialogDensityValue) dialogDensityValue.textContent = '6';
+    if (copiesInput) copiesInput.value = 1;
+    if (dialogFeedSelect) dialogFeedSelect.value = 32;
+    if (dialogPrinterModelSelect) dialogPrinterModelSelect.value = 'auto';
+    setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
     if (window._syncCopiesUI) window._syncCopiesUI();
   });
 
   $('#print-settings-save').addEventListener('click', () => {
-    state.printSettings.density = parseInt(densitySlider.value);
-    state.printSettings.copies = Math.max(PRINT.MIN_COPIES, Math.min(PRINT.MAX_COPIES, parseInt(copiesInput.value) || PRINT.DEFAULT_COPIES));
-    state.printSettings.feed = parseInt(feedSelect.value);
-    state.printSettings.printerModel = printerModelSelect.value;
+    // Read from dialog elements (mobile fallback)
+    state.printSettings.density = parseInt(dialogDensitySlider?.value || densitySlider.value);
+    state.printSettings.copies = Math.max(PRINT.MIN_COPIES, Math.min(PRINT.MAX_COPIES, parseInt(copiesInput?.value) || PRINT.DEFAULT_COPIES));
+    state.printSettings.feed = parseInt(dialogFeedSelect?.value || feedSelect.value);
+    state.printSettings.printerModel = dialogPrinterModelSelect?.value || printerModelSelect.value;
 
     // Save to localStorage
     setJSON(KEYS.PRINT_SETTINGS, state.printSettings);
+
+    // Sync device tab controls with saved values
+    densitySlider.value = state.printSettings.density;
+    densityValue.textContent = state.printSettings.density;
+    feedSelect.value = state.printSettings.feed;
+    printerModelSelect.value = state.printSettings.printerModel;
 
     // Update UI based on printer model (for P12 length buttons and label sizes)
     const deviceName = state.transport?.getDeviceName?.() || '';
@@ -9400,34 +9520,27 @@ function init() {
     }
   });
 
-  // Density test button
-  $('#print-density-test').addEventListener('click', async () => {
-    const btn = $('#print-density-test');
+  // Density test button handler (shared logic)
+  async function handleDensityTest(btn) {
     const originalText = btn.innerHTML;
-
     try {
-      // Ensure connected
       if (!state.transport || !state.transport.isConnected()) {
         printSettingsDialog.classList.add('hidden');
         setStatus('Connecting...');
         await handleConnect();
-
         if (!state.transport || !state.transport.isConnected()) {
           throw new Error('Please connect to printer first');
         }
       }
-
       btn.disabled = true;
-      btn.innerHTML = '🧪 Printing test...';
+      btn.innerHTML = 'Printing test...';
       printSettingsDialog.classList.add('hidden');
       setStatus('Printing density test (8 strips)...');
-
       await printDensityTest(
         state.transport,
         state.connectionType === 'ble',
         (progress) => setStatus(`Printing density test... ${progress}%`)
       );
-
       setStatus('Density test complete! Compare the 8 strips (1=lightest, 8=darkest)');
     } catch (error) {
       logError(error, 'densityTest');
@@ -9436,6 +9549,16 @@ function init() {
       btn.disabled = false;
       btn.innerHTML = originalText;
     }
+  }
+
+  // Device tab density test
+  $('#print-density-test').addEventListener('click', async () => {
+    await handleDensityTest($('#print-density-test'));
+  });
+
+  // Dialog density test (mobile fallback)
+  $('#dialog-print-density-test')?.addEventListener('click', async () => {
+    await handleDensityTest($('#dialog-print-density-test'));
   });
 
   // Add element buttons
