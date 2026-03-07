@@ -377,46 +377,54 @@ function normalizeFontWeight(fontWeight) {
 
 /**
  * Detect which font weights a given font family actually supports.
- * Uses an off-screen canvas to measure text at each weight value.
- * Weights that render at the same width as another weight are likely unsupported.
+ * Uses document.fonts.check() as primary method (checks if a specific weight
+ * is loaded), with canvas measurement as fallback for system fonts.
  * Returns an array of supported weight values (e.g. [400, 700]).
  */
 function detectAvailableFontWeights(fontFamily) {
+  // Extract the primary font name (before any fallback like ", sans-serif")
+  const primaryFont = fontFamily.split(',')[0].trim().replace(/['"]/g, '');
+
+  // Primary method: use CSS Font Loading API
+  if (document.fonts && document.fonts.check) {
+    const supported = [];
+    for (const { value } of FONT_WEIGHT_MAP) {
+      if (document.fonts.check(`${value} 16px "${primaryFont}"`)) {
+        supported.push(value);
+      }
+    }
+    if (supported.length > 0) return supported;
+  }
+
+  // Fallback: canvas measurement for system fonts or when Font Loading API unavailable
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const testString = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789';
-  const fontSize = 72; // Large size for better measurement accuracy
+  const fontSize = 72;
 
-  // Measure width at each weight
   const measurements = FONT_WEIGHT_MAP.map(({ value }) => {
     ctx.font = `${value} ${fontSize}px ${fontFamily}`;
     return { value, width: ctx.measureText(testString).width };
   });
 
-  // Group weights by their measured width (same width = same rendering)
   const widthGroups = new Map();
   for (const m of measurements) {
-    const key = Math.round(m.width * 100); // Round to avoid floating point issues
+    const key = Math.round(m.width * 100);
     if (!widthGroups.has(key)) {
       widthGroups.set(key, []);
     }
     widthGroups.get(key).push(m.value);
   }
 
-  // If only one unique width, the font likely only has one weight — show Regular (400)
   if (widthGroups.size === 1) {
     return [400];
   }
 
-  // Pick the representative weight from each group (the lowest in the group)
   const supported = [];
   for (const [, weights] of widthGroups) {
-    // Keep the lowest weight from each width group as the "representative"
-    // But also keep any standard weights (400, 700) if they're in the group
     if (weights.length === 1) {
       supported.push(weights[0]);
     } else {
-      // Pick representative: prefer 400 or 700 if present, else lowest
       if (weights.includes(400)) supported.push(400);
       else if (weights.includes(700)) supported.push(700);
       else supported.push(weights[0]);
