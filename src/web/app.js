@@ -2967,31 +2967,22 @@ function updatePropertiesPanel() {
 
     case 'icon':
       $('#props-icon').classList.remove('hidden');
-      $('#prop-icon-name').textContent = element.iconName || 'Icon';
-      // Render SVG preview - use filled paths when style is filled and available
-      const iconStyle = element.iconStyle || 'outline';
-      const previewSvg = $('#prop-icon-preview');
-      if (iconStyle === 'filled' && element.iconFilledPaths) {
-        previewSvg.setAttribute('fill', 'currentColor');
-        previewSvg.removeAttribute('stroke');
-        previewSvg.innerHTML = (element.iconFilledPaths || []).map(p => `<path d="${p}"/>`).join('');
-      } else {
-        previewSvg.setAttribute('fill', 'currentColor');
-        previewSvg.innerHTML = (element.iconPaths || []).map(p => `<path d="${p}"/>`).join('');
-      }
       // Update style toggle buttons
+      const iconStyle = element.iconStyle || 'outline';
       $$('.icon-style-btn').forEach(btn => {
         const isActive = btn.dataset.style === iconStyle;
         btn.className = isActive
-          ? 'icon-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-gray-900 text-white'
-          : 'icon-style-btn flex-1 px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50';
+          ? 'icon-style-btn px-2 py-1 text-[11px] font-medium bg-gray-900 text-white'
+          : 'icon-style-btn px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50';
       });
       // Disable filled button if icon has no filled variant
       const filledBtn = $('#prop-icon-style-toggle')?.querySelector('[data-style="filled"]');
       if (filledBtn && !element.iconFilledPaths) {
         filledBtn.classList.add('opacity-40', 'cursor-not-allowed');
       }
-      $('#prop-icon-lock-ratio').checked = element.lockAspectRatio !== false;
+      // Populate inline icon picker
+      buildInlineIconCategoryTabs();
+      populateInlineIconGrid(getInlineFilteredIcons());
       break;
 
     case 'emoji':
@@ -5334,6 +5325,7 @@ function addShapeElement(shapeType = 'rectangle') {
 // =========================================================================
 
 let iconPickerCategory = 'All';
+let inlineIconCategory = 'All';
 let iconPickerStyle = 'outline'; // 'outline' or 'filled'
 let iconPickerDebounceTimer = null;
 let iconFavorites = getJSON(KEYS.ICON_FAVORITES, []);
@@ -5663,6 +5655,161 @@ function populateIconGrid(icons) {
       }
     });
   });
+}
+
+// =========================================================================
+// Inline Icon Picker (Properties Panel)
+// =========================================================================
+
+let inlineIconDebounceTimer = null;
+
+/**
+ * Build category tabs for inline icon picker in properties panel
+ */
+function buildInlineIconCategoryTabs() {
+  const container = $('#inline-icon-categories');
+  if (!container) return;
+
+  const categories = [];
+  if (iconFavorites.length > 0) categories.push('Favorites');
+  categories.push('All', ...getCategories());
+
+  if (inlineIconCategory === 'Favorites' && iconFavorites.length === 0) {
+    inlineIconCategory = 'All';
+  }
+
+  container.innerHTML = categories.map(cat => {
+    const isActive = cat === inlineIconCategory;
+    const activeClasses = isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+    const label = cat === 'Favorites'
+      ? `<svg class="inline w-3 h-3 mr-0.5 -mt-px" fill="currentColor" viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>Fav`
+      : cat;
+    return `<button class="inline-icon-cat-tab flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${label}</button>`;
+  }).join('');
+
+  container.querySelectorAll('.inline-icon-cat-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      inlineIconCategory = btn.dataset.category;
+      buildInlineIconCategoryTabs();
+      filterInlineIconGrid();
+    });
+  });
+}
+
+/**
+ * Get filtered icons for inline picker
+ */
+function getInlineFilteredIcons() {
+  const searchInput = $('#inline-icon-search');
+  const query = searchInput ? searchInput.value.trim() : '';
+
+  let icons;
+  if (inlineIconCategory === 'Favorites') {
+    icons = getAllIcons().filter(icon => isIconFavorite(icon.name));
+    if (query) {
+      const lowerQuery = query.toLowerCase();
+      icons = icons.filter(icon => icon.name.toLowerCase().includes(lowerQuery));
+    }
+  } else if (query) {
+    icons = searchIcons(query);
+    if (inlineIconCategory !== 'All') {
+      icons = icons.filter(icon => icon.category === inlineIconCategory);
+    }
+  } else if (inlineIconCategory === 'All') {
+    icons = getAllIcons();
+  } else {
+    icons = getIconsByCategory(inlineIconCategory);
+  }
+  return icons;
+}
+
+/**
+ * Filter the inline icon grid
+ */
+function filterInlineIconGrid() {
+  populateInlineIconGrid(getInlineFilteredIcons());
+}
+
+/**
+ * Populate the inline icon picker grid in properties panel
+ */
+function populateInlineIconGrid(icons) {
+  const container = $('#inline-icon-grid');
+  if (!container) return;
+
+  // Get current selected element to determine current style
+  const element = getSelected();
+  const currentStyle = element?.iconStyle || 'outline';
+
+  if (!icons || icons.length === 0) {
+    container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">No icons found</div>';
+    return;
+  }
+
+  const gridHtml = icons.map(item => {
+    const hasFilled = hasFilledVariant(item);
+    const previewStyle = currentStyle === 'filled' && hasFilled ? 'filled' : 'outline';
+    const svgPreview = getIconSvg(item, 28, 'black', 2, previewStyle);
+    const opacityClass = currentStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
+    const displayName = item.name.replace(/-/g, ' ');
+    const isSelected = element && element.iconName === item.name && element.iconCategory === item.category;
+    const selectedClass = isSelected ? ' ring-2 ring-blue-400 bg-blue-50' : '';
+    return `<button class="inline-icon-item flex flex-col items-center gap-0.5 p-1.5 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}${selectedClass}" data-icon-name="${item.name}" data-icon-category="${item.category}" title="${displayName}">
+      <div class="w-7 h-7 flex items-center justify-center">${svgPreview}</div>
+      <span class="text-[9px] text-gray-500 leading-tight text-center truncate w-full">${displayName}</span>
+    </button>`;
+  }).join('');
+
+  container.innerHTML = `<div class="grid grid-cols-5 gap-1">${gridHtml}</div>`;
+
+  // Add click handlers for icon swap
+  container.querySelectorAll('.inline-icon-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const itemName = btn.dataset.iconName;
+      const itemCategory = btn.dataset.iconCategory;
+      const allIcons = inlineIconCategory === 'All' ? getAllIcons() : getIconsByCategory(inlineIconCategory);
+      const searchInput = $('#inline-icon-search');
+      const query = searchInput ? searchInput.value.trim() : '';
+      let iconList = query ? searchIcons(query) : allIcons;
+      const icon = iconList.find(i => i.name === itemName && i.category === itemCategory)
+        || getAllIcons().find(i => i.name === itemName);
+      if (icon) {
+        swapIcon(icon, currentStyle);
+      }
+    });
+  });
+}
+
+/**
+ * Swap the selected icon element's icon data while preserving position/size/rotation
+ */
+function swapIcon(icon, style = 'outline') {
+  const element = getSelected();
+  if (!element || element.type !== 'icon') return;
+
+  // Don't swap if it's the same icon
+  if (element.iconName === icon.name && element.iconCategory === icon.category && element.iconStyle === style) return;
+
+  saveHistory();
+
+  // Update only icon-specific properties
+  state.elements = state.elements.map(el => {
+    if (el.id !== element.id) return el;
+    return {
+      ...el,
+      iconName: icon.name,
+      iconCategory: icon.category,
+      iconPaths: icon.paths,
+      iconFilledPaths: icon.filledPaths || null,
+      iconTags: icon.tags,
+      iconStyle: style,
+    };
+  });
+
+  autoCloneIfEnabled();
+  render();
+  updatePropertiesPanel();
+  setStatus(`Icon swapped to "${icon.name}"`);
 }
 
 /**
@@ -9348,6 +9495,12 @@ function init() {
     iconPickerDebounceTimer = setTimeout(() => filterIconGrid(), 200);
   });
 
+  // Inline icon picker search in properties panel
+  $('#inline-icon-search')?.addEventListener('input', () => {
+    clearTimeout(inlineIconDebounceTimer);
+    inlineIconDebounceTimer = setTimeout(() => filterInlineIconGrid(), 200);
+  });
+
   // Icon picker style toggle (outline/filled)
   $('#icon-style-outline').addEventListener('click', () => {
     iconPickerStyle = 'outline';
@@ -9852,6 +10005,8 @@ function init() {
           modifyElement(element.id, { iconStyle: newStyle });
           updatePropertiesPanel(state.elements.find(el => el.id === element.id));
         }
+        // Refresh inline icon grid to show correct style previews
+        if ($('#inline-icon-grid')) filterInlineIconGrid();
       }
     });
   });
