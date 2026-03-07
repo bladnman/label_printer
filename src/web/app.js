@@ -10106,7 +10106,7 @@ function init() {
   });
 
   // Icon lock aspect ratio checkbox
-  $('#prop-icon-lock-ratio').addEventListener('change', (e) => {
+  $('#prop-icon-lock-ratio')?.addEventListener('change', (e) => {
     const element = getSelected();
     if (element && element.type === 'icon') {
       saveHistory();
@@ -10459,13 +10459,13 @@ function init() {
   // Insert field buttons
   ['text', 'barcode', 'qr'].forEach(type => {
     // Toggle dropdown on button click
-    $(`#insert-field-${type}`).addEventListener('click', (e) => {
+    $(`#insert-field-${type}`)?.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleFieldDropdown(type);
     });
 
     // Handle new field input (Enter key)
-    $(`#new-field-${type}`).addEventListener('keydown', (e) => {
+    $(`#new-field-${type}`)?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         createAndInsertField(type, e.target.value);
@@ -10473,7 +10473,7 @@ function init() {
     });
 
     // Handle clicking on existing field options (delegated)
-    $(`#field-list-${type}`).addEventListener('click', (e) => {
+    $(`#field-list-${type}`)?.addEventListener('click', (e) => {
       const fieldOption = e.target.closest('.field-option');
       if (fieldOption) {
         const fieldName = fieldOption.dataset.field;
