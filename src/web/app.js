@@ -2843,6 +2843,8 @@ function switchPropsTab(tabName) {
     propsTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-900 border-b-2 border-gray-900';
     deviceTab.className = 'props-tab flex-1 py-2 text-sm font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent';
     deviceContent.classList.add('hidden');
+    // Update tab state before re-rendering so the guard in updatePropertiesPanel() passes
+    state.activePropsTab = tabName;
     // Show properties content or empty state
     updatePropertiesPanel();
   }
