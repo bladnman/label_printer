@@ -336,6 +336,7 @@ export const SHAPE_TYPES = [
   { value: 'ellipse', label: 'Ellipse' },
   { value: 'triangle', label: 'Triangle' },
   { value: 'line', label: 'Line' },
+  { value: 'arrow', label: 'Arrow' },
 ];
 
 // =============================================================================

@@ -5302,14 +5302,15 @@ function addQRElement() {
 function addShapeElement(shapeType = 'rectangle') {
   saveHistory();
   const dims = state.renderer.getSingleLabelDimensions();
-  const width = shapeType === 'line' ? 100 : 80;
-  const height = shapeType === 'line' ? 4 : 60;
+  const isLinear = shapeType === 'line' || shapeType === 'arrow';
+  const width = isLinear ? 100 : 80;
+  const height = isLinear ? 4 : 60;
   const element = createShapeElement(shapeType, {
     x: dims.width / 2 - width / 2,
     y: dims.height / 2 - height / 2,
     width: width,
     height: height,
-    strokeWidth: shapeType === 'line' ? 3 : 2,
+    strokeWidth: isLinear ? 3 : 2,
     zone: state.activeZone,
   });
   state.elements.push(element);
@@ -7356,6 +7357,7 @@ function initMobileUI() {
   $('#mobile-add-rect')?.addEventListener('click', () => addShapeElement('rectangle'));
   $('#mobile-add-ellipse')?.addEventListener('click', () => addShapeElement('ellipse'));
   $('#mobile-add-line')?.addEventListener('click', () => addShapeElement('line'));
+  $('#mobile-add-arrow')?.addEventListener('click', () => addShapeElement('arrow'));
   $('#mobile-add-barcode')?.addEventListener('click', () => addBarcodeElement());
   $('#mobile-add-qr')?.addEventListener('click', () => addQRElement());
   $('#mobile-add-icon')?.addEventListener('click', () => showIconPicker());

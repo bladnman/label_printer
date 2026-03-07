@@ -1383,6 +1383,9 @@ export class CanvasRenderer {
       case 'line':
         this.drawLine(width, height, stroke || fill, strokeWidth);
         break;
+      case 'arrow':
+        this.drawArrow(width, height, stroke || fill, strokeWidth);
+        break;
       default:
         this.drawRectangle(width, height, 0, fill, stroke, strokeWidth);
     }
@@ -1712,6 +1715,33 @@ export class CanvasRenderer {
     this.ctx.lineWidth = strokeWidth || 2;
     this.ctx.lineCap = 'round';
     this.ctx.stroke();
+  }
+
+  drawArrow(width, height, color, strokeWidth) {
+    const sw = strokeWidth || 2;
+    const headLen = Math.max(8, width * 0.15);
+    const tipX = width / 2;
+    const tailX = -width / 2;
+
+    this.ctx.strokeStyle = color || 'black';
+    this.ctx.fillStyle = color || 'black';
+    this.ctx.lineWidth = sw;
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+
+    // Shaft
+    this.ctx.beginPath();
+    this.ctx.moveTo(tailX, 0);
+    this.ctx.lineTo(tipX - headLen * 0.5, 0);
+    this.ctx.stroke();
+
+    // Arrowhead (filled triangle)
+    this.ctx.beginPath();
+    this.ctx.moveTo(tipX, 0);
+    this.ctx.lineTo(tipX - headLen, -headLen * 0.5);
+    this.ctx.lineTo(tipX - headLen, headLen * 0.5);
+    this.ctx.closePath();
+    this.ctx.fill();
   }
 
   /**
