@@ -1,5 +1,5 @@
 /**
- * WebUSB transport for Phomymo
+ * WebUSB transport for Label Printer
  */
 
 // Known USB IDs for Phomemo printers

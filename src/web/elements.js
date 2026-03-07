@@ -1,5 +1,5 @@
 /**
- * Element system for Phomymo label designer
+ * Element system for Label Printer
  * Handles creation, manipulation, and hit testing of label elements
  */
 

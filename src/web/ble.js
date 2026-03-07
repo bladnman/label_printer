@@ -1,5 +1,5 @@
 /**
- * Web Bluetooth transport for Phomymo
+ * Web Bluetooth transport for Label Printer
  *
  * Features:
  * - First connection requires user to select device from picker

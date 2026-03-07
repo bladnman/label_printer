@@ -1,5 +1,5 @@
 /**
- * Canvas rendering and raster conversion for Phomymo label designer
+ * Canvas rendering and raster conversion for Label Printer
  * Supports multi-element rendering with transforms
  */
 

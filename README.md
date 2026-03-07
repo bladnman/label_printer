@@ -1,10 +1,8 @@
-# Phomymo
+# Label Printer
 
 A free, browser-based label designer for Phomemo thermal printers. No drivers needed - connects via Bluetooth or USB.
 
-**Try it now: https://phomymo.affordablemagic.net**
-
-![Phomymo Label Designer](screenshot.png)
+![Label Printer](screenshot.png)
 
 Supports Phomemo tape printers (P12, P12 Pro, A30), M02-series (M02, M02S, M02X, M02 Pro), M-series (M03, M04S, M110, M120, M200, M220, M221, M250, M260, T02), D-series (D30, D35, D50, D110, Q30, Q30S), and PM-241 (4-inch shipping labels) thermal printers.
 
@@ -169,7 +167,7 @@ If auto-detection fails (e.g., printer shows serial number instead of model), yo
 ## Quick Start
 
 **Option 1: Use the live version**
-1. Open https://phomymo.affordablemagic.net in Chrome
+1. Open the app in Chrome
 2. Click **Connect** to pair with your Phomemo printer via Bluetooth (or **USB** for PM-241)
 3. Design your label and click **Print**
 
@@ -217,7 +215,7 @@ When the Bluetooth device picker appears, select the device showing a **signal s
 ## Project Structure
 
 ```
-phomymo/
+label_printer/
 ├── src/
 │   └── web/            # Web Label Designer
 │       ├── index.html  # Main UI

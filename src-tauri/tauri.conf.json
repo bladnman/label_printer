@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Phomymo",
+  "productName": "Label Printer",
   "version": "0.1.0",
   "identifier": "com.tauri.dev",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Phomymo Label Designer",
+        "title": "Label Printer",
         "width": 800,
         "height": 600,
         "resizable": true,

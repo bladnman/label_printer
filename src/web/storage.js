@@ -1,5 +1,5 @@
 /**
- * localStorage persistence for Phomymo label designs
+ * localStorage persistence for label designs
  */
 
 import { getJSON, setJSON, KEYS } from './storage-provider.js';

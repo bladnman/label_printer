@@ -1,5 +1,5 @@
 /**
- * Selection handles and transform system for Phomymo label designer
+ * Selection handles and transform system for Label Printer
  * Provides resize corners/edges and rotation handle
  */
 
