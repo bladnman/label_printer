@@ -32,6 +32,7 @@ export const KEYS = {
   CUSTOM_LABEL_SIZES: 'phomymo_custom_label_sizes',
   LAST_PRINTER: 'phomymo_last_printer',
   LABELS: 'phomymo_labels',
+  LAST_ACTIVE_DOC: 'phomymo_last_active_doc',
 };
 
 // =============================================================================

@@ -624,6 +624,31 @@ function saveHistory() {
   }
 
   updateUndoRedoButtons();
+  scheduleAutoSave();
+}
+
+// =============================================================================
+// AUTO-SAVE
+// =============================================================================
+
+let _autoSaveTimer = null;
+
+/**
+ * Schedule a debounced auto-save. Persists the current document to storage
+ * after 2 seconds of inactivity, so changes survive page reloads.
+ */
+function scheduleAutoSave() {
+  if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
+  _autoSaveTimer = setTimeout(() => {
+    _autoSaveTimer = null;
+    if (!state.currentDocId || state.elements.length === 0) return;
+    try {
+      persistCurrentLabel(state, { reason: 'manual' });
+      setString(KEYS.LAST_ACTIVE_DOC, state.currentDocId);
+    } catch (e) {
+      console.warn('[AutoSave] Failed:', e);
+    }
+  }, 2000);
 }
 
 // Track input values for change detection on blur
@@ -698,6 +723,7 @@ function undo() {
   updateToolbarState();
   updateUndoRedoButtons();
   detectTemplateFields();
+  scheduleAutoSave();
   setStatus('Undo');
 }
 
@@ -723,6 +749,7 @@ function redo() {
   updateToolbarState();
   updateUndoRedoButtons();
   detectTemplateFields();
+  scheduleAutoSave();
   setStatus('Redo');
 }
 
@@ -2659,6 +2686,7 @@ function modifyElement(id, changes) {
 
   render();
   updatePropertiesPanel();
+  scheduleAutoSave();
 }
 
 /**
@@ -6665,6 +6693,7 @@ function handleLoad(name) {
 
   // Assign a new document ID for the loaded design (or reuse if it has one)
   state.currentDocId = design.docId || generateDocId();
+  setString(KEYS.LAST_ACTIVE_DOC, state.currentDocId);
 
   render();
 
@@ -8256,6 +8285,7 @@ function openLabelFromHistory(docId) {
   state.currentDesignName = doc.name || null;
   updateMobileLabelName();
   state.currentDocId = docId;
+  setString(KEYS.LAST_ACTIVE_DOC, docId);
 
   showEditorView();
   setStatus(`Opened "${doc.name || 'Untitled'}"`);
@@ -8272,6 +8302,7 @@ function startNewLabel() {
   state.selectedRecords = [];
   state.currentDesignName = null;
   state.currentDocId = generateDocId();
+  setString(KEYS.LAST_ACTIVE_DOC, state.currentDocId);
 
   // Reset multi-label
   state.multiLabel = {
@@ -8343,6 +8374,7 @@ function newBlankLabelInEditor() {
   state.selectedRecords = [];
   state.currentDesignName = null;
   state.currentDocId = generateDocId();
+  setString(KEYS.LAST_ACTIVE_DOC, state.currentDocId);
 
   // Reset multi-label
   state.multiLabel = {
@@ -8400,6 +8432,7 @@ function duplicateCurrentLabel() {
   // Switch to the new document (content is already identical)
   state.currentDocId = newDoc.id;
   state.currentDesignName = newDoc.name;
+  setString(KEYS.LAST_ACTIVE_DOC, newDoc.id);
   updateMobileLabelName();
 
   render();
@@ -8781,8 +8814,17 @@ function init() {
     setStatus: setStatus,
   });
 
-  // Assign a document ID for the persistent label store
-  state.currentDocId = generateDocId();
+  // Restore last active document or create a new one
+  const lastDocId = getString(KEYS.LAST_ACTIVE_DOC);
+  const lastDoc = lastDocId ? loadLabel(lastDocId) : null;
+  if (lastDoc && lastDoc.elements && lastDoc.elements.length > 0) {
+    state.currentDocId = lastDocId;
+    state.elements = lastDoc.elements;
+    state.labelSize = lastDoc.labelSize || state.labelSize;
+    state.currentDesignName = lastDoc.name || null;
+  } else {
+    state.currentDocId = generateDocId();
+  }
 
   // Initialize local fonts (show button or auto-load if previously enabled)
   initLocalFonts();
