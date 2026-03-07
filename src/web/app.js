@@ -34,6 +34,7 @@ import {
   moveElements,
   scaleElements,
   rotateElements,
+  flipElements,
   // Multi-label zone functions
   getElementsInZone,
   cloneElementsToZone,
@@ -2542,6 +2543,15 @@ function moveSelectionBackward() {
   updatePropertiesPanel();
   render();
   setStatus(selectedInOrder.length > 1 ? `${selectedInOrder.length} elements sent backward` : 'Element sent backward');
+}
+
+function flipSelection(axis) {
+  if (!state.selectedIds.length) return;
+  saveHistory();
+  state.elements = flipElements(state.elements, state.selectedIds, axis);
+  autoCloneIfEnabled();
+  render();
+  setStatus(`Flipped ${axis}`);
 }
 
 function hideCanvasContextMenu() {
@@ -9459,6 +9469,15 @@ function init() {
   $('#context-backward')?.addEventListener('click', () => {
     hideCanvasContextMenu();
     moveSelectionBackward();
+  });
+
+  $('#context-flip-h')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    flipSelection('horizontal');
+  });
+  $('#context-flip-v')?.addEventListener('click', () => {
+    hideCanvasContextMenu();
+    flipSelection('vertical');
   });
 
   $('#context-group')?.addEventListener('click', () => {

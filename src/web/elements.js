@@ -569,6 +569,19 @@ export function rotateElements(elements, ids, angleDelta, center) {
   });
 }
 
+/**
+ * Flip elements horizontally or vertically (toggles flip state)
+ */
+export function flipElements(elements, ids, axis) {
+  return elements.map(el => {
+    if (!ids.includes(el.id)) return el;
+    if (axis === 'horizontal') {
+      return { ...el, flipX: !el.flipX };
+    }
+    return { ...el, flipY: !el.flipY };
+  });
+}
+
 // =============================================================================
 // MULTI-LABEL ZONE FUNCTIONS
 // =============================================================================

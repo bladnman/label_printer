@@ -880,6 +880,11 @@ export class CanvasRenderer {
       this.ctx.rotate((rotation * Math.PI) / 180);
     }
 
+    // Apply flip transforms
+    if (element.flipX || element.flipY) {
+      this.ctx.scale(element.flipX ? -1 : 1, element.flipY ? -1 : 1);
+    }
+
     // Render based on type
     switch (type) {
       case 'text':
