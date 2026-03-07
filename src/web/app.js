@@ -2866,7 +2866,7 @@ function updatePropertiesPanel() {
   switch (element.type) {
     case 'text':
       $('#props-text').classList.remove('hidden');
-      $('#prop-text-content').value = element.text || '';
+      if ($('#prop-text-content')) $('#prop-text-content').value = element.text || '';
       {
         const fontVal = element.fontFamily || 'Inter, sans-serif';
         $('#font-list-inline')?.querySelectorAll('button[data-value]').forEach(b => {
@@ -9777,11 +9777,13 @@ function init() {
 
   // Properties panel - text
   // Track input changes for history (saves on blur only if value changed)
-  trackInputForHistory('#prop-text-content');
-  $('#prop-text-content').addEventListener('input', (e) => {
-    const id = state.selectedIds[0];
-    if (id) modifyElement(id, { text: e.target.value });
-  });
+  if ($('#prop-text-content')) {
+    trackInputForHistory('#prop-text-content');
+    $('#prop-text-content').addEventListener('input', (e) => {
+      const id = state.selectedIds[0];
+      if (id) modifyElement(id, { text: e.target.value });
+    });
+  }
   // Font list inline item selection
   $('#font-list-inline')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-value]');

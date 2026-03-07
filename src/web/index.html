@@ -629,45 +629,6 @@
 
         <!-- Text Properties -->
         <div id="props-text" class="hidden space-y-2 flex-1 flex flex-col min-h-0">
-          <!-- Text Content -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide">Text</label>
-              <div class="flex items-center gap-2">
-                <!-- Insert Expression Button -->
-                <div class="relative">
-                  <button id="insert-expr-text" class="text-[10px] text-blue-600 hover:text-blue-800 font-medium flex items-center gap-0.5" title="Insert date/time expression">
-                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    [[Date/Time]]
-                  </button>
-                  <div id="expr-dropdown-text" class="hidden absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 min-w-[160px] py-1">
-                    <button data-expr="[[date]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[date]] - Date</button>
-                    <button data-expr="[[time]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[time]] - Time</button>
-                    <button data-expr="[[dt]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[dt]] - Date & Time</button>
-                    <hr class="my-1 border-gray-100">
-                    <button data-expr="[[dt|MM/DD/YY]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[dt|MM/DD/YY]]</button>
-                    <button data-expr="[[dt|hh:mm A]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[dt|hh:mm A]] - 12hr</button>
-                    <button data-expr="[[dt|HH:mm]]" class="expr-option w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100">[[dt|HH:mm]] - 24hr</button>
-                  </div>
-                </div>
-                <!-- Insert Field Button -->
-                <div class="relative">
-                  <button id="insert-field-text" class="text-[10px] text-purple-600 hover:text-purple-800 font-medium flex items-center gap-0.5" title="Insert template field">
-                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    {{Field}}
-                  </button>
-                  <div id="field-dropdown-text" class="hidden absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 min-w-[140px]">
-                    <div class="p-2 border-b border-gray-100">
-                      <input type="text" id="new-field-text" class="w-full px-2 py-1 text-xs border border-gray-200 rounded" placeholder="New field name...">
-                    </div>
-                    <div id="field-list-text" class="max-h-32 overflow-y-auto"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <textarea id="prop-text-content" class="w-full px-2 py-1.5 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 h-16 resize-none" placeholder="Enter text..."></textarea>
-          </div>
-
           <!-- Two-column layout: fonts left, properties right -->
           <div class="flex gap-2 flex-1" style="min-height: 200px;">
             <!-- Left: Font list -->
