@@ -67,7 +67,7 @@ export class BLETransport {
    * @param {boolean} options.showAllDevices - If true, show all Bluetooth devices instead of filtering
    * @param {string|null} options.lastPrinterName - Name of last connected printer to try auto-reconnecting
    */
-  async connect({ showAllDevices = false, lastPrinterName = null } = {}) {
+  async connect({ showAllDevices = false, lastPrinterName = null, onStatus = null } = {}) {
     if (!BLETransport.isAvailable()) {
       throw new Error('Bluetooth not supported');
     }
@@ -103,23 +103,31 @@ export class BLETransport {
         if (lastDevice) {
           console.log('Found remembered printer in paired devices:', lastPrinterName);
           this.device = lastDevice;
+          if (onStatus) onStatus('waiting', `Waiting for ${lastPrinterName}...`);
           try {
+            // Wait for device to be advertising before attempting GATT connect
+            await this.waitForDeviceReady(8000);
             await this.retryWithBackoff(
               () => this.connectGATT(),
               BLE.MAX_RETRIES,
               BLE.INITIAL_RETRY_DELAY_MS,
-              (attempt, error) => console.log(`Auto-reconnect attempt ${attempt} failed: ${error.message}`)
+              (attempt, error) => {
+                console.log(`Auto-reconnect attempt ${attempt} failed: ${error.message}`);
+                if (onStatus) onStatus('retrying', `Retrying ${lastPrinterName}... (${attempt})`);
+              }
             );
             console.log('Auto-reconnected to remembered printer:', lastPrinterName);
             return true;
           } catch (e) {
             console.log('Auto-reconnect to remembered printer failed:', e.message);
             this.device = null;
+            if (onStatus) onStatus('fallback', `Could not reach ${lastPrinterName}, opening scanner...`);
             // Fall through to picker
           }
         } else {
           console.log('Remembered printer not found in paired devices:', lastPrinterName,
             '(available:', devices.map(d => d.name).join(', ') || 'none', ')');
+          if (onStatus) onStatus('fallback', 'Opening device scanner...');
         }
       } catch (e) {
         console.log('getDevices() failed:', e.message);

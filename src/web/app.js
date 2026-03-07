@@ -6014,7 +6014,13 @@ async function handleConnect(event) {
 
     // Pass last printer name for auto-reconnect (BLE only)
     const lastPrinterName = isBLE ? getString(KEYS.LAST_PRINTER, null) : null;
-    await state.transport.connect({ showAllDevices, lastPrinterName });
+    const onStatus = (phase, message) => {
+      setStatus(message);
+      if (phase === 'waiting' || phase === 'retrying') {
+        btn.textContent = `Connecting to ${lastPrinterName}...`;
+      }
+    };
+    await state.transport.connect({ showAllDevices, lastPrinterName, onStatus });
 
     if (!state.transport.isConnected()) {
       throw new Error('Connection failed');
