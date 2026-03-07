@@ -53,7 +53,6 @@ export function bindToggleButton(selector, property, elementType, ctx, options =
 
   // Determine on/off values based on property type
   const defaults = {
-    fontWeight: { onValue: 'bold', offValue: 'normal' },
     fontStyle: { onValue: 'italic', offValue: 'normal' },
     textDecoration: { onValue: 'underline', offValue: 'none' },
   };

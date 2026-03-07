@@ -351,6 +351,134 @@ async function loadLocalFonts() {
 }
 
 /**
+ * All possible font weights with their display names
+ */
+const FONT_WEIGHT_MAP = [
+  { value: 100, name: 'Thin' },
+  { value: 200, name: 'Extra Light' },
+  { value: 300, name: 'Light' },
+  { value: 400, name: 'Regular' },
+  { value: 500, name: 'Medium' },
+  { value: 600, name: 'Semi Bold' },
+  { value: 700, name: 'Bold' },
+  { value: 800, name: 'Extra Bold' },
+  { value: 900, name: 'Black' },
+];
+
+/**
+ * Normalize fontWeight for backward compatibility.
+ * Converts legacy 'bold'/'normal' strings to numeric values.
+ */
+function normalizeFontWeight(fontWeight) {
+  if (fontWeight === 'bold') return 700;
+  if (fontWeight === 'normal' || !fontWeight) return 400;
+  return Number(fontWeight) || 400;
+}
+
+/**
+ * Detect which font weights a given font family actually supports.
+ * Uses an off-screen canvas to measure text at each weight value.
+ * Weights that render at the same width as another weight are likely unsupported.
+ * Returns an array of supported weight values (e.g. [400, 700]).
+ */
+function detectAvailableFontWeights(fontFamily) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const testString = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789';
+  const fontSize = 72; // Large size for better measurement accuracy
+
+  // Measure width at each weight
+  const measurements = FONT_WEIGHT_MAP.map(({ value }) => {
+    ctx.font = `${value} ${fontSize}px ${fontFamily}`;
+    return { value, width: ctx.measureText(testString).width };
+  });
+
+  // Group weights by their measured width (same width = same rendering)
+  const widthGroups = new Map();
+  for (const m of measurements) {
+    const key = Math.round(m.width * 100); // Round to avoid floating point issues
+    if (!widthGroups.has(key)) {
+      widthGroups.set(key, []);
+    }
+    widthGroups.get(key).push(m.value);
+  }
+
+  // If only one unique width, the font likely only has one weight — show Regular (400)
+  if (widthGroups.size === 1) {
+    return [400];
+  }
+
+  // Pick the representative weight from each group (the lowest in the group)
+  const supported = [];
+  for (const [, weights] of widthGroups) {
+    // Keep the lowest weight from each width group as the "representative"
+    // But also keep any standard weights (400, 700) if they're in the group
+    if (weights.length === 1) {
+      supported.push(weights[0]);
+    } else {
+      // Pick representative: prefer 400 or 700 if present, else lowest
+      if (weights.includes(400)) supported.push(400);
+      else if (weights.includes(700)) supported.push(700);
+      else supported.push(weights[0]);
+    }
+  }
+
+  return supported.sort((a, b) => a - b);
+}
+
+// Cache for detected font weights per font family
+const fontWeightCache = new Map();
+
+/**
+ * Get available font weights for a font family (cached).
+ */
+function getAvailableFontWeights(fontFamily) {
+  if (fontWeightCache.has(fontFamily)) {
+    return fontWeightCache.get(fontFamily);
+  }
+  const weights = detectAvailableFontWeights(fontFamily);
+  fontWeightCache.set(fontFamily, weights);
+  return weights;
+}
+
+/**
+ * Update the font weight dropdown to show only weights supported by the given font family.
+ * Selects the current weight if supported, otherwise the closest supported weight.
+ */
+function updateFontWeightDropdown(fontFamily, currentWeight) {
+  const select = $('#prop-font-weight');
+  if (!select) return;
+
+  const weights = getAvailableFontWeights(fontFamily);
+  const normalizedWeight = normalizeFontWeight(currentWeight);
+
+  // Clear existing options
+  select.innerHTML = '';
+
+  // Add only supported weights
+  for (const w of weights) {
+    const entry = FONT_WEIGHT_MAP.find(e => e.value === w);
+    if (entry) {
+      const option = document.createElement('option');
+      option.value = entry.value;
+      option.textContent = entry.name;
+      select.appendChild(option);
+    }
+  }
+
+  // Select current weight, or closest supported weight
+  if (weights.includes(normalizedWeight)) {
+    select.value = normalizedWeight;
+  } else {
+    // Find closest supported weight
+    const closest = weights.reduce((prev, curr) =>
+      Math.abs(curr - normalizedWeight) < Math.abs(prev - normalizedWeight) ? curr : prev
+    );
+    select.value = closest;
+  }
+}
+
+/**
  * Build and populate the custom font picker dropdown
  */
 function buildFontPickerDropdown() {
@@ -2563,7 +2691,7 @@ function startInlineEdit(elementId) {
     transformOrigin: 'top left',
     fontFamily: element.fontFamily || 'Inter, sans-serif',
     fontSize: `${(element.fontSize || 24) * zoom}px`,
-    fontWeight: element.fontWeight || 'normal',
+    fontWeight: normalizeFontWeight(element.fontWeight),
     fontStyle: element.fontStyle || 'normal',
     textAlign: element.align || 'left',
     color: element.color === 'white' ? '#fff' : '#000',
@@ -2715,8 +2843,9 @@ function updatePropertiesPanel() {
       $$('.valign-btn').forEach(btn => {
         btn.classList.toggle('bg-gray-100', btn.dataset.valign === vAlign);
       });
+      // Update font weight dropdown
+      updateFontWeightDropdown(element.fontFamily || 'Inter, sans-serif', element.fontWeight);
       // Update style buttons
-      $('#style-bold').classList.toggle('bg-gray-200', element.fontWeight === 'bold');
       $('#style-italic').classList.toggle('bg-gray-200', element.fontStyle === 'italic');
       $('#style-underline').classList.toggle('bg-gray-200', element.textDecoration === 'underline');
       // Update text color buttons
@@ -7408,9 +7537,21 @@ function populateMobileProps() {
         </div>
       </div>
       <div class="prop-group">
+        <div class="prop-label">Weight</div>
+        <select id="mobile-prop-fontWeight" class="prop-input">
+          ${(() => {
+            const weights = getAvailableFontWeights(selected.fontFamily || 'Inter, sans-serif');
+            const currentWeight = normalizeFontWeight(selected.fontWeight);
+            return weights.map(w => {
+              const entry = FONT_WEIGHT_MAP.find(e => e.value === w);
+              return entry ? `<option value="${entry.value}" ${w === currentWeight ? 'selected' : ''}>${entry.name}</option>` : '';
+            }).join('');
+          })()}
+        </select>
+      </div>
+      <div class="prop-group">
         <div class="prop-label">Style</div>
         <div class="flex gap-2">
-          <button id="mobile-prop-bold" class="flex-1 py-2.5 border rounded font-bold ${selected.fontWeight === 'bold' ? 'bg-blue-100 border-blue-400' : 'border-gray-300 bg-gray-50'}">B</button>
           <button id="mobile-prop-italic" class="flex-1 py-2.5 border rounded italic ${selected.fontStyle === 'italic' ? 'bg-blue-100 border-blue-400' : 'border-gray-300 bg-gray-50'}">I</button>
           <button id="mobile-prop-underline" class="flex-1 py-2.5 border rounded underline ${selected.textDecoration === 'underline' ? 'bg-blue-100 border-blue-400' : 'border-gray-300 bg-gray-50'}">U</button>
         </div>
@@ -7695,7 +7836,20 @@ function wireUpMobilePropHandlers(element) {
     textInput.addEventListener('blur', saveOnBlur('text'));
   }
   $('#mobile-prop-fontSize')?.addEventListener('change', (e) => updateProp('fontSize', parseInt(e.target.value)));
-  $('#mobile-prop-fontFamily')?.addEventListener('change', (e) => updateProp('fontFamily', e.target.value));
+  $('#mobile-prop-fontFamily')?.addEventListener('change', (e) => {
+    const newFamily = e.target.value;
+    updateProp('fontFamily', newFamily);
+    // Snap weight if not supported by new font
+    const currentWeight = normalizeFontWeight(element.fontWeight);
+    const availableWeights = getAvailableFontWeights(newFamily);
+    if (!availableWeights.includes(currentWeight)) {
+      const closest = availableWeights.reduce((prev, curr) =>
+        Math.abs(curr - currentWeight) < Math.abs(prev - currentWeight) ? curr : prev
+      );
+      updateProp('fontWeight', closest);
+    }
+    populateMobileProps();
+  });
 
   // Mobile add system fonts button
   $('#mobile-add-system-fonts-btn')?.addEventListener('click', async () => {
@@ -7719,11 +7873,12 @@ function wireUpMobilePropHandlers(element) {
     });
   });
 
-  // Text style buttons
-  $('#mobile-prop-bold')?.addEventListener('click', () => {
-    updateProp('fontWeight', element.fontWeight === 'bold' ? 'normal' : 'bold');
+  // Font weight dropdown
+  $('#mobile-prop-fontWeight')?.addEventListener('change', (e) => {
+    updateProp('fontWeight', Number(e.target.value));
     populateMobileProps();
   });
+  // Text style buttons
   $('#mobile-prop-italic')?.addEventListener('click', () => {
     updateProp('fontStyle', element.fontStyle === 'italic' ? 'normal' : 'italic');
     populateMobileProps();
@@ -9423,7 +9578,19 @@ function init() {
       b.classList.toggle('font-picker-selected', b.dataset.value === value);
     });
     const id = state.selectedIds[0];
-    if (id) modifyElement(id, { fontFamily: value });
+    if (id) {
+      const selected = getSelected();
+      const currentWeight = normalizeFontWeight(selected?.fontWeight);
+      const availableWeights = getAvailableFontWeights(value);
+      // If current weight isn't supported by new font, snap to closest
+      const changes = { fontFamily: value };
+      if (!availableWeights.includes(currentWeight)) {
+        changes.fontWeight = availableWeights.reduce((prev, curr) =>
+          Math.abs(curr - currentWeight) < Math.abs(prev - currentWeight) ? curr : prev
+        );
+      }
+      modifyElement(id, changes);
+    }
   });
 
   // Build initial font list
@@ -9468,8 +9635,12 @@ function init() {
   bindCheckbox('#prop-clip-overflow', 'clipOverflow', 'text', bindCtx);
   bindCheckbox('#prop-auto-scale', 'autoScale', 'text', bindCtx);
 
+  // Font weight dropdown
+  $('#prop-font-weight')?.addEventListener('change', (e) => {
+    const id = state.selectedIds[0];
+    if (id) modifyElement(id, { fontWeight: Number(e.target.value) });
+  });
   // Font style toggle buttons
-  bindToggleButton('#style-bold', 'fontWeight', 'text', bindCtx);
   bindToggleButton('#style-italic', 'fontStyle', 'text', bindCtx);
   bindToggleButton('#style-underline', 'textDecoration', 'text', bindCtx);
 

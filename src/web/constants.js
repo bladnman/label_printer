@@ -238,7 +238,7 @@ export const DEFAULTS = {
   text: {
     fontFamily: 'Inter, sans-serif',
     fontSize: 24,
-    fontWeight: 'normal',
+    fontWeight: 400,
     fontStyle: 'normal',
     textDecoration: 'none',
     textAlign: 'center',

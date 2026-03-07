@@ -30,7 +30,7 @@ export function createTextElement(text = 'Text', options = {}) {
     align: options.align ?? 'left',                 // horizontal: 'left', 'center', 'right'
     verticalAlign: options.verticalAlign ?? 'middle', // vertical: 'top', 'middle', 'bottom'
     fontFamily: options.fontFamily ?? 'Inter, sans-serif',
-    fontWeight: options.fontWeight ?? 'normal',    // 'normal' or 'bold'
+    fontWeight: options.fontWeight ?? 400,           // numeric: 100-900
     fontStyle: options.fontStyle ?? 'normal',      // 'normal' or 'italic'
     textDecoration: options.textDecoration ?? 'none', // 'none' or 'underline'
     background: options.background ?? 'transparent', // 'transparent', 'white', or 'black'

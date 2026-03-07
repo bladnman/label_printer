@@ -695,10 +695,15 @@
                 <input type="number" id="prop-font-size" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="6" max="200" value="24">
               </div>
               <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Weight</label>
+                <select id="prop-font-weight" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white">
+                  <option value="400">Regular</option>
+                </select>
+              </div>
+              <div>
                 <label class="text-[10px] text-gray-400 uppercase tracking-wide">Style</label>
                 <div class="flex border border-gray-200 rounded overflow-hidden">
-                  <button id="style-bold" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors font-bold text-xs" title="Bold">B</button>
-                  <button id="style-italic" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors italic text-xs border-l border-gray-200" title="Italic">I</button>
+                  <button id="style-italic" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors italic text-xs" title="Italic">I</button>
                   <button id="style-underline" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors underline text-xs border-l border-gray-200" title="Underline">U</button>
                 </div>
               </div>

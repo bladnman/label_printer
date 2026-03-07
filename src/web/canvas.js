@@ -8,6 +8,16 @@ import { logError, ErrorLevel } from './utils/errors.js';
 import { getIconSvg, hasFilledVariant } from './icon-pack.js';
 import { getEmojiSvg } from './emoji-pack.js';
 
+/**
+ * Normalize fontWeight for backward compatibility.
+ * Converts legacy 'bold'/'normal' strings to numeric values.
+ */
+function normalizeFontWeight(fontWeight) {
+  if (fontWeight === 'bold') return 700;
+  if (fontWeight === 'normal' || !fontWeight) return 400;
+  return Number(fontWeight) || 400;
+}
+
 // Pixels per mm (203 DPI ≈ 8 px/mm)
 const PX_PER_MM = 8;
 
@@ -931,7 +941,7 @@ export class CanvasRenderer {
     }
 
     // Build font string with weight and style
-    const weight = fontWeight === 'bold' ? 'bold' : '';
+    const weight = normalizeFontWeight(fontWeight);
     const style = fontStyle === 'italic' ? 'italic' : '';
     const fontStr = `${style} ${weight} ${effectiveFontSize}px ${fontFamily || 'Inter, sans-serif'}`.trim();
     this.ctx.font = fontStr;
@@ -1043,7 +1053,7 @@ export class CanvasRenderer {
 
     if (availableWidth <= 0 || availableHeight <= 0) return 8;
 
-    const weight = fontWeight === 'bold' ? 'bold' : '';
+    const weight = normalizeFontWeight(fontWeight);
     const style = fontStyle === 'italic' ? 'italic' : '';
 
     // Binary search for optimal font size
@@ -1698,8 +1708,8 @@ export class CanvasRenderer {
   /**
    * Word wrap text to fit width
    */
-  wrapText(text, maxWidth, fontSize, fontFamily = 'Inter, sans-serif', fontWeight = 'normal', fontStyle = 'normal') {
-    const weight = fontWeight === 'bold' ? 'bold' : '';
+  wrapText(text, maxWidth, fontSize, fontFamily = 'Inter, sans-serif', fontWeight = 400, fontStyle = 'normal') {
+    const weight = normalizeFontWeight(fontWeight);
     const style = fontStyle === 'italic' ? 'italic' : '';
     this.ctx.font = `${style} ${weight} ${fontSize}px ${fontFamily}`.trim();
 
