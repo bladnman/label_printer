@@ -992,6 +992,23 @@ function updatePrinterInfoFromQuery(field, value, allInfo) {
     case 'serial':
       $('#pi-serial').textContent = value || '--';
       break;
+    case 'label': {
+      const labelNames = { 0: 'None/Continuous', 2: 'Label', 3: 'Gap/Die-cut' };
+      $('#pi-label').textContent = labelNames[value] ?? `Type ${value}`;
+      break;
+    }
+    case 'cover':
+      $('#pi-cover').textContent = value || '--';
+      break;
+    case 'version':
+      $('#pi-version').textContent = value || '--';
+      break;
+    case 'mac':
+      $('#pi-mac').textContent = value || '--';
+      break;
+    case 'power':
+      $('#pi-power').textContent = value !== null ? `${value}` : '--';
+      break;
   }
 }
 
@@ -1025,7 +1042,7 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
     // D-series uses fixed narrow label sizes
     rectSizes = D_SERIES_LABEL_SIZES;
     roundSizes = D_SERIES_ROUND_LABELS;
-    defaultKey = '40x12';
+    defaultKey = '44x16';
   } else if (isPM241) {
     // PM-241 shipping label sizes (4-inch width)
     rectSizes = PM241_LABEL_SIZES;

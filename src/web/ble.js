@@ -442,7 +442,7 @@ export class BLETransport {
         clearTimeout(timer);
         this.notifyChar.removeEventListener('characteristicvaluechanged', handler);
         const data = new Uint8Array(event.target.value.buffer);
-        console.log('[BLE Response]', Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' '));
+        // console.log('[BLE Response]', Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' '));
         resolve(event.target.value);
       };
 
@@ -524,13 +524,14 @@ export class BLETransport {
    */
   handleNotification(event) {
     const data = new Uint8Array(event.target.value.buffer);
-    console.log('[BLE <<<]', Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' '));
+    // Verbose BLE logging — uncomment to debug raw responses
+    // console.log('[BLE <<<]', Array.from(data).map(b => b.toString(16).padStart(2, '0')).join(' '));
 
     if (data.length < 2) return;
 
     // Handle special result/printer type responses (2-3 bytes)
     if (data.length === 2 && data[0] === 0x01) {
-      console.log('Result:', data[1]);
+      // Suppress frequent ACK logs
       return;
     }
     if (data.length === 3 && data[0] === 0x02) {
@@ -694,7 +695,7 @@ export class BLETransport {
     console.log('Querying all printer info...');
 
     // Query each type with a small delay between
-    const queries = ['battery', 'paper', 'firmware', 'serial'];
+    const queries = ['battery', 'paper', 'firmware', 'serial', 'label', 'cover', 'version', 'mac', 'power'];
     for (const q of queries) {
       try {
         await this.query(q);
