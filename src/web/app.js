@@ -1049,10 +1049,10 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
     roundSizes = {}; // No round labels for shipping printer
     defaultKey = '102x152'; // 4x6" default
   } else {
-    // Standard M-series label sizes
-    rectSizes = M_SERIES_LABEL_SIZES;
-    roundSizes = M_SERIES_ROUND_LABELS;
-    defaultKey = '40x30';
+    // Default to D-series (D50) — primary printer type
+    rectSizes = D_SERIES_LABEL_SIZES;
+    roundSizes = D_SERIES_ROUND_LABELS;
+    defaultKey = '44x16';
   }
 
   LABEL_SIZES = { ...rectSizes, ...roundSizes };
@@ -1189,8 +1189,9 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
     rectSizes = PM241_LABEL_SIZES;
     roundSizes = {};
   } else {
-    rectSizes = M_SERIES_LABEL_SIZES;
-    roundSizes = M_SERIES_ROUND_LABELS;
+    // Default to D-series (D50) — primary printer type
+    rectSizes = D_SERIES_LABEL_SIZES;
+    roundSizes = D_SERIES_ROUND_LABELS;
   }
 
   // Clear and rebuild mobile dropdown
@@ -3307,7 +3308,7 @@ function hideMultiLabelModal() {
 
   // Reset label size dropdown if not applied
   if (!state.multiLabel.enabled) {
-    $('#label-size').value = '40x30';
+    $('#label-size').value = '44x16';
   }
 }
 
@@ -3388,10 +3389,10 @@ function exitMultiLabelMode() {
   // Hide zone toolbar
   $('#zone-toolbar').classList.add('hidden');
 
-  // Reset to default label size
-  $('#label-size').value = '40x30';
-  state.labelSize = { width: 40, height: 30, round: false };
-  state.renderer.setDimensions(40, 30, state.zoom, false);
+  // Reset to default label size (D50 44x16)
+  $('#label-size').value = '44x16';
+  state.labelSize = { width: 44, height: 16, round: false };
+  state.renderer.setDimensions(44, 16, state.zoom, false);
 
   updatePrintSize();
   render();
@@ -8586,12 +8587,12 @@ function startNewLabel() {
   state.renderer.disableMultiLabel();
   $('#zone-toolbar').classList.add('hidden');
 
-  // Reset to default label size
-  state.labelSize = { width: 40, height: 30 };
+  // Reset to default label size (D50 44x16)
+  state.labelSize = { width: 44, height: 16 };
   const select = $('#label-size');
-  select.value = '40x30';
+  select.value = '44x16';
   $('#custom-size').classList.add('hidden');
-  state.renderer.setDimensions(40, 30, state.zoom, false);
+  state.renderer.setDimensions(44, 16, state.zoom, false);
 
   state.renderer.clearCache();
   resetHistory();
@@ -8658,12 +8659,12 @@ function newBlankLabelInEditor() {
   state.renderer.disableMultiLabel();
   $('#zone-toolbar').classList.add('hidden');
 
-  // Reset to default label size
-  state.labelSize = { width: 40, height: 30 };
+  // Reset to default label size (D50 44x16)
+  state.labelSize = { width: 44, height: 16 };
   const select = $('#label-size');
-  select.value = '40x30';
+  select.value = '44x16';
   $('#custom-size').classList.add('hidden');
-  state.renderer.setDimensions(40, 30, state.zoom, false);
+  state.renderer.setDimensions(44, 16, state.zoom, false);
 
   state.renderer.clearCache();
   resetHistory();

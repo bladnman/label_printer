@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "generate-icons": "node scripts/generate-icon-pack.js",
-    "generate-emojis": "node scripts/generate-emoji-pack.js"
+    "generate-emojis": "node scripts/generate-emoji-pack.js",
+    "test": "playwright test"
   },
   "dependencies": {
     "@tabler/icons": "^3.38.0",
@@ -20,6 +21,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.59.1",
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.5.0",
     "tailwindcss": "^4.0.0",
