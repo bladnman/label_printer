@@ -162,13 +162,13 @@ import {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
-// Default to M-series sizes (imported from constants.js)
-let LABEL_SIZES = { ...M_SERIES_LABEL_SIZES, ...M_SERIES_ROUND_LABELS };
+// Default to D-series sizes — D50 is the primary printer (44x16mm working size)
+let LABEL_SIZES = { ...D_SERIES_LABEL_SIZES, ...D_SERIES_ROUND_LABELS };
 
 // App state
 const state = {
   connectionType: 'ble',
-  labelSize: { width: 40, height: 30 },
+  labelSize: { width: 44, height: 16 },
   tapeWidth: 12,  // Tape width in mm for tape printers (P12/A30), default 12mm
   elements: [],
   selectedIds: [],  // Array of selected element IDs (supports multi-select)
