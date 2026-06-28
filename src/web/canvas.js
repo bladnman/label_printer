@@ -1862,7 +1862,9 @@ export class CanvasRenderer {
   /**
    * Clear render cache (call when elements change significantly)
    */
-  clearCache(elementId = null) {
+  clearCache(elementId = null, options = {}) {
+    const { keepImage = false } = options;
+
     if (elementId) {
       // Clear cache entries for specific element
       for (const key of this.renderCache.keys()) {
@@ -1870,7 +1872,9 @@ export class CanvasRenderer {
           this.renderCache.delete(key);
         }
       }
-      this.imageCache.delete(elementId);
+      if (!keepImage) {
+        this.imageCache.delete(elementId);
+      }
       // Also clear dither preview cache for this element
       this.clearDitherPreviewCache(elementId);
       // Also clear any pending loads for this element to prevent race conditions

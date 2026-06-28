@@ -164,6 +164,7 @@ const $$ = (sel) => document.querySelectorAll(sel);
 
 // Default to D-series sizes — D50 is the primary printer (44x16mm working size)
 let LABEL_SIZES = { ...D_SERIES_LABEL_SIZES, ...D_SERIES_ROUND_LABELS };
+const DRAG_HISTORY_MOVE_THRESHOLD = 2;
 
 // App state
 const state = {
@@ -188,6 +189,8 @@ const state = {
   dragStartAngle: 0,        // For group rotation
   dragDuplicatePending: false,
   dragDuplicateStarted: false,
+  dragHistorySaved: false,
+  dragMoved: false,
   // Zoom state
   zoom: 1,
   // Dither preview mode (shows how images will look when printed)
@@ -206,6 +209,7 @@ const state = {
   currentPreviewIndex: 0, // Current label index in full preview
   // Inline text editing state
   editingTextId: null,    // ID of text element being inline-edited
+  editingOriginalText: null,
   // Undo/Redo history
   history: [],            // Array of previous element states
   historyIndex: -1,       // Current position in history (-1 = no history)
@@ -607,16 +611,33 @@ function getDitherMode(elements) {
  * Save current state to history (call before modifications)
  */
 function saveHistory() {
-  // Deep clone current elements
-  const snapshot = JSON.parse(JSON.stringify(state.elements));
+  pushHistorySnapshot(cloneElementsForHistory(state.elements));
+}
 
+/**
+ * Clone element state for undo/redo without serializing large image payloads.
+ */
+function cloneElementsForHistory(elements) {
+  return elements.map(el => ({
+    ...el,
+    iconPaths: Array.isArray(el.iconPaths) ? [...el.iconPaths] : el.iconPaths,
+    iconFilledPaths: Array.isArray(el.iconFilledPaths) ? [...el.iconFilledPaths] : el.iconFilledPaths,
+    iconTags: Array.isArray(el.iconTags) ? [...el.iconTags] : el.iconTags,
+    emojiTags: Array.isArray(el.emojiTags) ? [...el.emojiTags] : el.emojiTags,
+  }));
+}
+
+/**
+ * Push a prepared snapshot into undo history.
+ */
+function pushHistorySnapshot(snapshot) {
   // If we're not at the end of history, truncate future states
   if (state.historyIndex < state.history.length - 1) {
     state.history = state.history.slice(0, state.historyIndex + 1);
   }
 
   // Add new state
-  state.history.push(snapshot);
+  state.history.push(cloneElementsForHistory(snapshot));
 
   // Limit history size
   if (state.history.length > HISTORY.MAX_SIZE) {
@@ -706,12 +727,12 @@ function undo() {
 
   // Save current state if we're at the end (so we can redo back to it)
   if (state.historyIndex === state.history.length - 1) {
-    const current = JSON.parse(JSON.stringify(state.elements));
+    const current = cloneElementsForHistory(state.elements);
     state.history.push(current);
   }
 
   // Restore previous state
-  state.elements = JSON.parse(JSON.stringify(state.history[state.historyIndex]));
+  state.elements = cloneElementsForHistory(state.history[state.historyIndex]);
   state.historyIndex--;
 
   // Clear selection if selected elements no longer exist
@@ -738,7 +759,7 @@ function redo() {
   state.historyIndex++;
   const nextState = state.history[state.historyIndex + 1];
   if (!nextState) return; // Safety check
-  state.elements = JSON.parse(JSON.stringify(nextState));
+  state.elements = cloneElementsForHistory(nextState);
 
   // Clear selection if selected elements no longer exist
   state.selectedIds = state.selectedIds.filter(id =>
@@ -2694,28 +2715,44 @@ function deselect() {
 /**
  * Update element and re-render
  */
-function modifyElement(id, changes) {
+function modifyElement(id, changes, options = {}) {
+  const {
+    updatePanel = true,
+    autoSave = true,
+    autoClone = true,
+    renderCanvas = true,
+  } = options;
+
   state.elements = updateElement(state.elements, id, changes);
 
   // Only clear cache if content or size changed (not just position/rotation)
   const contentKeys = ['width', 'height', 'text', 'fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'textDecoration', 'background', 'noWrap', 'clipOverflow', 'autoScale', 'verticalAlign', 'imageData', 'barcodeData', 'barcodeFormat', 'qrData', 'brightness', 'contrast', 'dither', 'showText', 'textFontSize', 'textBold'];
-  const needsCacheClear = Object.keys(changes).some(key => contentKeys.includes(key));
+  const changedKeys = Object.keys(changes);
+  const needsCacheClear = changedKeys.some(key => contentKeys.includes(key));
   if (needsCacheClear) {
-    state.renderer.clearCache(id);
+    state.renderer.clearCache(id, { keepImage: !changedKeys.includes('imageData') });
   }
 
   // Detect template fields if text/barcode/qr data changed
   const templateKeys = ['text', 'barcodeData', 'qrData'];
-  if (Object.keys(changes).some(key => templateKeys.includes(key))) {
+  if (changedKeys.some(key => templateKeys.includes(key))) {
     detectTemplateFields();
   }
 
   // Auto-clone after property changes
-  autoCloneIfEnabled();
+  if (autoClone) {
+    autoCloneIfEnabled();
+  }
 
-  render();
-  updatePropertiesPanel();
-  scheduleAutoSave();
+  if (renderCanvas) {
+    render();
+  }
+  if (updatePanel) {
+    updatePropertiesPanel();
+  }
+  if (autoSave) {
+    scheduleAutoSave();
+  }
 }
 
 /**
@@ -2726,10 +2763,7 @@ function startInlineEdit(elementId) {
   const element = state.elements.find(e => e.id === elementId);
   if (!element || element.type !== 'text') return;
 
-  // Save history before editing starts (for undo)
-  saveHistory();
-
-  // Save current text for potential cancel
+  // Keep the original text so commit can create one undo checkpoint.
   state.editingTextId = elementId;
   state.editingOriginalText = element.text;
 
@@ -2772,24 +2806,41 @@ function startInlineEdit(elementId) {
 
 /**
  * Stop inline editing
- * @param {boolean} save - Whether to save changes (false = cancel/revert)
+ * @param {boolean} save - Whether to commit the current editor value
  */
 function stopInlineEdit(save = true) {
   if (!state.editingTextId) return;
 
+  const editingId = state.editingTextId;
+  const originalText = state.editingOriginalText || '';
   const editor = $('#inline-text-editor');
+  const nextText = save ? editor.value : originalText;
+  const changedFromOriginal = nextText !== originalText;
+  const currentElement = state.elements.find(el => el.id === editingId);
 
-  if (save) {
-    // Save the final text
-    modifyElement(state.editingTextId, { text: editor.value });
-  } else {
-    // Revert to original text
-    modifyElement(state.editingTextId, { text: state.editingOriginalText });
+  if (save && changedFromOriginal) {
+    const beforeEdit = cloneElementsForHistory(state.elements).map(el =>
+      el.id === editingId ? { ...el, text: originalText } : el
+    );
+    pushHistorySnapshot(beforeEdit);
+  }
+
+  if (currentElement && currentElement.text !== nextText) {
+    modifyElement(editingId, { text: nextText }, {
+      updatePanel: false,
+      autoSave: false,
+      autoClone: false,
+    });
   }
 
   editor.classList.add('hidden');
+  editor.blur();
   state.editingTextId = null;
   state.editingOriginalText = null;
+
+  autoCloneIfEnabled();
+  updatePropertiesPanel();
+  scheduleAutoSave();
 }
 
 /**
@@ -3568,6 +3619,47 @@ function getCanvasPos(e) {
   };
 }
 
+function resetDragCommitState() {
+  state.dragHistorySaved = false;
+  state.dragMoved = false;
+}
+
+function resetDragState() {
+  state.isDragging = false;
+  state.dragType = null;
+  state.dragHandle = null;
+  state.dragStartElements = null;
+  state.dragStartBounds = null;
+  state.dragStartAngle = 0;
+  state.dragDuplicatePending = false;
+  state.dragDuplicateStarted = false;
+  resetDragCommitState();
+}
+
+function ensureDragHistory(dx, dy) {
+  if (state.dragHistorySaved) return true;
+  if (Math.hypot(dx, dy) < DRAG_HISTORY_MOVE_THRESHOLD) return false;
+
+  saveHistory();
+  state.dragHistorySaved = true;
+  state.dragMoved = true;
+  return true;
+}
+
+function finishDragInteraction(wasDragging, changed) {
+  if (state.alignmentGuides.length > 0) {
+    state.alignmentGuides = [];
+    render();
+  }
+
+  if (wasDragging && changed) {
+    autoCloneIfEnabled();
+    render();
+    updatePropertiesPanel();
+    scheduleAutoSave();
+  }
+}
+
 /**
  * Convert canvas position to zone-relative position
  * Returns { zoneIndex, x, y } where x,y are relative to the zone
@@ -3802,7 +3894,7 @@ function handleCanvasMouseDown(e) {
     if (bounds) {
       const handle = getGroupHandleAtPoint(pos.x, pos.y, bounds);
       if (handle) {
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
@@ -3831,7 +3923,7 @@ function handleCanvasMouseDown(e) {
       const adjustedElement = getElementWithCanvasPos(selected);
       const handle = getHandleAtPoint(pos.x, pos.y, adjustedElement);
       if (handle) {
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
@@ -3863,7 +3955,7 @@ function handleCanvasMouseDown(e) {
 
     // Start move drag for all selected elements
     const currentSelected = getSelectedElements();
-    saveHistory();
+    resetDragCommitState();
     state.isDragging = true;
     state.dragType = currentSelected.length > 1 ? 'group-move' : 'move';
     state.dragStartX = pos.x;
@@ -3896,6 +3988,9 @@ function handleCanvasMouseMove(e) {
   if (state.isDragging && state.dragStartElements) {
     const dx = pos.x - state.dragStartX;
     const dy = pos.y - state.dragStartY;
+    if (!ensureDragHistory(dx, dy)) {
+      return;
+    }
 
     switch (state.dragType) {
       case 'move':
@@ -3911,7 +4006,11 @@ function handleCanvasMouseMove(e) {
         // Apply soft snap
         newX += snapResult.snapX;
         newY += snapResult.snapY;
-        modifyElement(el.id, { x: newX, y: newY });
+        modifyElement(el.id, { x: newX, y: newY }, {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         state.alignmentGuides = snapResult.guides;
         break;
 
@@ -3955,7 +4054,11 @@ function handleCanvasMouseMove(e) {
         const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
         const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
-        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
+        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         break;
 
       case 'group-resize':
@@ -4018,7 +4121,11 @@ function handleCanvasMouseMove(e) {
         if (!e.shiftKey) {
           rotation = snapRotation(rotation);
         }
-        modifyElement(rotEl.id, { rotation });
+        modifyElement(rotEl.id, { rotation }, {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         break;
 
       case 'group-rotate':
@@ -4085,24 +4192,9 @@ function handleCanvasMouseMove(e) {
  */
 function handleCanvasMouseUp() {
   const wasDragging = state.isDragging;
-  state.isDragging = false;
-  state.dragType = null;
-  state.dragHandle = null;
-  state.dragStartElements = null;
-  state.dragStartBounds = null;
-  state.dragStartAngle = 0;
-  state.dragDuplicatePending = false;
-  state.dragDuplicateStarted = false;
-  // Clear alignment guides when drag ends
-  if (state.alignmentGuides.length > 0) {
-    state.alignmentGuides = [];
-    render();
-  }
-  // Auto-clone after drag/resize operations
-  if (wasDragging) {
-    autoCloneIfEnabled();
-    render();
-  }
+  const changed = state.dragHistorySaved || state.dragMoved;
+  resetDragState();
+  finishDragInteraction(wasDragging, changed);
 }
 
 // =============================================================================
@@ -4414,7 +4506,7 @@ function handleCanvasPointerDown(e) {
       const handle = getGroupHandleAtPoint(pos.x, pos.y, bounds, e.pointerType === 'touch');
       if (handle) {
         cancelLongPress();
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragDuplicatePending = false;
         state.dragDuplicateStarted = false;
@@ -4444,7 +4536,7 @@ function handleCanvasPointerDown(e) {
       const handle = getHandleAtPoint(pos.x, pos.y, adjustedElement, e.pointerType === 'touch');
       if (handle) {
         cancelLongPress();
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragDuplicatePending = false;
         state.dragDuplicateStarted = false;
@@ -4477,7 +4569,7 @@ function handleCanvasPointerDown(e) {
 
     // Start move drag for all selected elements
     const currentSelected = getSelectedElements();
-    saveHistory();
+    resetDragCommitState();
     state.isDragging = true;
     state.dragType = currentSelected.length > 1 ? 'group-move' : 'move';
     state.dragStartX = pos.x;
@@ -4549,6 +4641,9 @@ function handleCanvasPointerMove(e) {
 
     const dx = pos.x - state.dragStartX;
     const dy = pos.y - state.dragStartY;
+    if (!ensureDragHistory(dx, dy)) {
+      return;
+    }
 
     if (
       state.dragDuplicatePending &&
@@ -4579,7 +4674,11 @@ function handleCanvasPointerMove(e) {
         );
         newX += snapResult.snapX;
         newY += snapResult.snapY;
-        modifyElement(el.id, { x: newX, y: newY });
+        modifyElement(el.id, { x: newX, y: newY }, {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         state.alignmentGuides = snapResult.guides;
         break;
       }
@@ -4618,7 +4717,11 @@ function handleCanvasPointerMove(e) {
         const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
         const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
         const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
-        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
+        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         break;
       }
 
@@ -4674,7 +4777,11 @@ function handleCanvasPointerMove(e) {
         if (!e.shiftKey) {
           rotation = snapRotation(rotation);
         }
-        modifyElement(rotEl.id, { rotation });
+        modifyElement(rotEl.id, { rotation }, {
+          updatePanel: false,
+          autoSave: false,
+          autoClone: false,
+        });
         break;
       }
 
@@ -4771,24 +4878,9 @@ function handleCanvasPointerUp(e) {
 
   // Standard drag end handling
   const wasDragging = state.isDragging;
-  state.isDragging = false;
-  state.dragType = null;
-  state.dragHandle = null;
-  state.dragStartElements = null;
-  state.dragStartBounds = null;
-  state.dragStartAngle = 0;
-  state.dragDuplicatePending = false;
-  state.dragDuplicateStarted = false;
-
-  if (state.alignmentGuides.length > 0) {
-    state.alignmentGuides = [];
-    render();
-  }
-
-  if (wasDragging) {
-    autoCloneIfEnabled();
-    render();
-  }
+  const changed = state.dragHistorySaved || state.dragMoved;
+  resetDragState();
+  finishDragInteraction(wasDragging, changed);
 }
 
 /**
@@ -4802,20 +4894,10 @@ function handleCanvasPointerCancel(e) {
     endPinchGesture();
   }
 
-  // Reset drag state
-  state.isDragging = false;
-  state.dragType = null;
-  state.dragHandle = null;
-  state.dragStartElements = null;
-  state.dragStartBounds = null;
-  state.dragStartAngle = 0;
-  state.dragDuplicatePending = false;
-  state.dragDuplicateStarted = false;
-
-  if (state.alignmentGuides.length > 0) {
-    state.alignmentGuides = [];
-    render();
-  }
+  const wasDragging = state.isDragging;
+  const changed = state.dragHistorySaved || state.dragMoved;
+  resetDragState();
+  finishDragInteraction(wasDragging, changed);
 }
 
 // =============================================================================
@@ -4902,7 +4984,7 @@ function handleCanvasTouchStart(e) {
       const handle = getGroupHandleAtPoint(pos.x, pos.y, bounds, true);
       if (handle) {
         cancelLongPress();
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
@@ -4930,7 +5012,7 @@ function handleCanvasTouchStart(e) {
       const handle = getHandleAtPoint(pos.x, pos.y, adjustedElement, true);
       if (handle) {
         cancelLongPress();
-        saveHistory();
+        resetDragCommitState();
         state.isDragging = true;
         state.dragStartX = pos.x;
         state.dragStartY = pos.y;
@@ -4955,7 +5037,7 @@ function handleCanvasTouchStart(e) {
     }
 
     const currentSelected = getSelectedElements();
-    saveHistory();
+    resetDragCommitState();
     state.isDragging = true;
     state.dragType = currentSelected.length > 1 ? 'group-move' : 'move';
     state.dragStartX = pos.x;
@@ -5017,6 +5099,9 @@ function handleCanvasTouchMove(e) {
 
   const dx = pos.x - state.dragStartX;
   const dy = pos.y - state.dragStartY;
+  if (!ensureDragHistory(dx, dy)) {
+    return;
+  }
 
   switch (state.dragType) {
     case 'move': {
@@ -5029,7 +5114,11 @@ function handleCanvasTouchMove(e) {
       );
       newX += snapResult.snapX;
       newY += snapResult.snapY;
-      modifyElement(el.id, { x: newX, y: newY });
+      modifyElement(el.id, { x: newX, y: newY }, {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+      });
       state.alignmentGuides = snapResult.guides;
       break;
     }
@@ -5067,7 +5156,11 @@ function handleCanvasTouchMove(e) {
       const resizeEl = state.dragStartElements[0];
       const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
       const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, isLockedType);
-      modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }));
+      modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+      });
       break;
     }
 
@@ -5121,7 +5214,11 @@ function handleCanvasTouchMove(e) {
       const adjustedRotEl = getElementWithCanvasPos(rotEl);
       let rotation = calculateRotation(adjustedRotEl, pos.x, pos.y);
       rotation = snapRotation(rotation);
-      modifyElement(rotEl.id, { rotation });
+      modifyElement(rotEl.id, { rotation }, {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+      });
       break;
     }
 
@@ -5183,10 +5280,7 @@ function handleCanvasTouchEnd(e) {
           selectElement(element.id);
           openMobileProps();
           // Reset drag state
-          state.isDragging = false;
-          state.dragType = null;
-          state.dragHandle = null;
-          state.dragStartElements = null;
+          resetDragState();
           return;
         }
         // On desktop, only inline edit for text
@@ -5197,24 +5291,9 @@ function handleCanvasTouchEnd(e) {
       }
     }
   }
-  state.isDragging = false;
-  state.dragType = null;
-  state.dragHandle = null;
-  state.dragStartElements = null;
-  state.dragStartBounds = null;
-  state.dragStartAngle = 0;
-  state.dragDuplicatePending = false;
-  state.dragDuplicateStarted = false;
-
-  if (state.alignmentGuides.length > 0) {
-    state.alignmentGuides = [];
-    render();
-  }
-
-  if (wasDragging) {
-    autoCloneIfEnabled();
-    render();
-  }
+  const changed = state.dragHistorySaved || state.dragMoved;
+  resetDragState();
+  finishDragInteraction(wasDragging, changed);
 }
 
 /**
@@ -5233,19 +5312,10 @@ function handleCanvasTouchCancel(e) {
     endPinchGesture();
   }
 
-  state.isDragging = false;
-  state.dragType = null;
-  state.dragHandle = null;
-  state.dragStartElements = null;
-  state.dragStartBounds = null;
-  state.dragStartAngle = 0;
-  state.dragDuplicatePending = false;
-  state.dragDuplicateStarted = false;
-
-  if (state.alignmentGuides.length > 0) {
-    state.alignmentGuides = [];
-    render();
-  }
+  const wasDragging = state.isDragging;
+  const changed = state.dragHistorySaved || state.dragMoved;
+  resetDragState();
+  finishDragInteraction(wasDragging, changed);
 }
 
 /**
@@ -10432,23 +10502,25 @@ function init() {
   // Real-time sync as user types
   inlineEditor.addEventListener('input', (e) => {
     if (state.editingTextId) {
-      modifyElement(state.editingTextId, { text: e.target.value });
+      modifyElement(state.editingTextId, { text: e.target.value }, {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+      });
     }
   });
 
-  // Handle Escape to cancel, Enter for single-line exit
+  // Escape and Enter commit the current text and return to selection mode.
   inlineEditor.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      stopInlineEdit(false); // Cancel - revert to original
+      stopInlineEdit(true);
     }
     if (e.key === 'Enter' && !e.shiftKey) {
-      const element = state.elements.find(el => el.id === state.editingTextId);
-      if (element?.noWrap) {
-        e.preventDefault();
-        stopInlineEdit(true); // Save and exit for single-line text
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      stopInlineEdit(true);
     }
   });
 
