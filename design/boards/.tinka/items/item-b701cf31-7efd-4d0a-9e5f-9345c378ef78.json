@@ -1,0 +1,20 @@
+{
+  "title": "Label Printer — Editor UX Concepts",
+  "description": "",
+  "schemaVersion": 2,
+  "id": "item-b701cf31-7efd-4d0a-9e5f-9345c378ef78",
+  "createdAt": "2026-12-09T18:43:33.024Z",
+  "updatedAt": "2026-12-09T18:43:33.024Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  },
+  "build": {
+    "state": "ready",
+    "message": "",
+    "updatedAt": 0
+  },
+  "childBoardId": "editor-ux-concepts"
+}

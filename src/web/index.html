@@ -169,207 +169,150 @@
   <!-- Info button (hidden, referenced by JS) -->
   <button id="info-btn" class="hidden" title="About this project"></button>
 
-  <!-- Toolbar (Desktop only) -->
-  <div class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0 relative z-50">
-    <div class="flex items-center gap-1 sm:gap-2 flex-nowrap overflow-x-auto">
-      <!-- Back to My Labels -->
-      <button id="back-to-history" class="toolbar-btn" title="My Labels">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
-        <span class="hidden sm:inline">My Labels</span>
-      </button>
-
-      <!-- New / Duplicate -->
-      <div class="relative flex items-center">
-        <button id="new-label-btn" class="toolbar-btn toolbar-btn-menu" title="New Label">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          <span class="hidden sm:inline">New</span>
-          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
+  <!-- Focused Top Bar (Desktop only — Concept B Batch Strip) -->
+  <div id="desktop-topbar" class="desktop-only concept-topbar bg-white border-b border-gray-200 px-3 py-1.5 flex-shrink-0 relative z-50">
+    <div class="flex items-center justify-between gap-2 min-w-0">
+      <!-- Left: My Labels + Doc Title + Split New Duplicate Button -->
+      <div class="flex items-center gap-2 min-w-0 flex-shrink-0">
+        <button id="back-to-history" class="toolbar-btn" title="My Labels">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
+          <span class="hidden sm:inline">My Labels</span>
         </button>
-        <div id="new-label-dropdown" class="hidden absolute left-0 top-full bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[180px]">
-          <button id="new-blank-label" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            New Blank Label
-          </button>
-          <button id="duplicate-current-label" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
-            Duplicate Current
-          </button>
-        </div>
-      </div>
 
-      <div class="toolbar-divider hidden sm:block"></div>
+        <input type="text" id="editor-doc-title" class="doc-title-input" value="Untitled Label" placeholder="Untitled Label" title="Click to rename this label" aria-label="Label title">
 
-      <!-- Add Elements -->
-      <button id="add-text" class="toolbar-btn" title="Add Text">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16"/></svg>
-        <span class="hidden sm:inline">Text</span>
-      </button>
-      <button id="add-icon" class="toolbar-btn" title="Add Icon">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span class="hidden sm:inline">Icon</span>
-      </button>
-      <div class="relative flex items-center">
-        <button id="add-tools-btn" class="toolbar-btn toolbar-btn-menu" title="Tools">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10v10H7z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg>
-          <span class="hidden sm:inline">Tools</span>
-          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div id="tools-dropdown" class="hidden absolute left-0 top-full bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[190px]">
-          <div class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Add</div>
-          <button id="add-image" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            Import Image
+        <!-- Prominent Split Button: New Duplicate | ⌄ (New Blank) -->
+        <div class="relative inline-flex items-stretch split-btn-group">
+          <button id="quick-duplicate-btn" class="split-btn-primary" title="Save &amp; duplicate current label (⇧⌘D)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            <span>New Duplicate</span>
           </button>
-          <button id="add-barcode" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h2m0 0v10m4-10v10m4-10v10m4-10v10m2-10h-2"/></svg>
-            Barcode
+          <button id="new-label-btn" class="split-btn-caret" title="More new label options" aria-label="New label options">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
           </button>
-          <button id="add-qr" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h6v6H4zm0 10h6v6H4zm10-10h6v6h-6zm2 12h.01M17 17h.01M18 14h2v2m-2 4h2"/></svg>
-            QR Code
-          </button>
-          <div class="my-1 border-t border-gray-100"></div>
-          <div class="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Shapes</div>
-          <button data-shape="rectangle" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1" stroke-width="2"/></svg>
-            Rectangle
-          </button>
-          <button data-shape="ellipse" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6" stroke-width="2"/></svg>
-            Ellipse
-          </button>
-          <button data-shape="triangle" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M12 5l8 14H4z"/></svg>
-            Triangle
-          </button>
-          <button data-shape="line" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke-width="2"/></svg>
-            Line
-          </button>
-          <button data-shape="arrow" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="4" y1="12" x2="18" y2="12" stroke-width="2"/><polyline points="14,8 18,12 14,16" stroke-width="2" fill="none"/></svg>
-            Arrow
-          </button>
-        </div>
-      </div>
-
-      <div id="selection-toolbar-divider" class="toolbar-divider hidden"></div>
-
-      <!-- Z-Order / Layers -->
-      <button id="bring-front" class="toolbar-btn hidden" disabled title="Raise">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <rect x="4" y="8" width="10" height="10" rx="1" stroke-width="2"/>
-          <rect x="10" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
-        </svg>
-        <span class="hidden sm:inline">Raise</span>
-      </button>
-      <button id="send-back" class="toolbar-btn hidden" disabled title="Lower">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <rect x="10" y="10" width="10" height="10" rx="1" stroke-width="2"/>
-          <rect x="4" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
-        </svg>
-        <span class="hidden sm:inline">Lower</span>
-      </button>
-
-      <div id="group-toolbar-divider" class="toolbar-divider hidden"></div>
-
-      <!-- Grouping -->
-      <button id="group-btn" class="toolbar-btn hidden" disabled title="Group (Ctrl+G)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
-          <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
-          <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6M12 10v4"/>
-        </svg>
-        <span class="hidden sm:inline">Group</span>
-      </button>
-      <button id="ungroup-btn" class="toolbar-btn hidden" disabled title="Ungroup (Ctrl+Shift+G)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
-          <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
-          <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 9l-2 2m6-2l2 2m-5 3l-2 2m4-2l2 2"/>
-        </svg>
-        <span class="hidden sm:inline">Ungroup</span>
-      </button>
-
-      <div class="toolbar-divider hidden sm:block"></div>
-
-      <div class="relative">
-        <button id="export-btn" class="toolbar-btn toolbar-btn-menu" title="Project">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/></svg>
-          <span class="hidden sm:inline">Project</span>
-          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div id="export-dropdown" class="hidden absolute left-0 top-full bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[140px]">
-          <button id="save-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Save Label</button>
-          <button id="load-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Open Saved Label</button>
-          <div class="my-1 border-t border-gray-100"></div>
-          <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as PDF</button>
-          <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as PNG</button>
-          <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as JSON</button>
-          <div class="my-1 border-t border-gray-100"></div>
-          <button id="export-label-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export Label File</button>
-        </div>
-      </div>
-
-      <div class="toolbar-divider hidden sm:block"></div>
-
-      <!-- Elements list -->
-      <div class="relative flex items-center">
-        <button id="elements-btn" class="toolbar-btn toolbar-btn-menu" title="Elements List">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-          <span class="hidden sm:inline">Elements</span>
-          <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div id="elements-dropdown" class="hidden absolute left-0 top-full bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[180px] max-h-[300px] overflow-y-auto">
-          <div id="elements-list" class="text-sm">
-            <div class="px-3 py-2 text-gray-400 text-center">No elements</div>
+          <div id="new-label-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[195px]">
+            <button id="new-blank-label" class="w-full px-3.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              New Blank Label
+            </button>
+            <button id="duplicate-current-label" class="w-full px-3.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center justify-between gap-2">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+                Duplicate Current
+              </span>
+              <span class="text-[10px] text-gray-400 font-mono">⇧⌘D</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div class="toolbar-divider hidden" id="template-toolbar-divider"></div>
-
-      <!-- Template Manage Data (shows when template fields detected) -->
-      <button id="template-toolbar-btn" class="hidden toolbar-btn bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200" title="Manage Template Data">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
-        <span id="template-toolbar-label" class="hidden sm:inline">Manage Data</span>
-      </button>
-
-      <!-- Spacer to push connect/print to right -->
-      <div class="flex-1"></div>
-
-      <!-- Connection -->
-      <div class="flex items-center gap-1 sm:gap-2 text-sm flex-shrink-0">
-        <select id="conn-type" class="hidden sm:block px-2 py-1 border border-gray-300 rounded-lg bg-white focus:outline-none text-xs">
-          <option value="ble">Bluetooth</option>
-          <option value="usb">USB</option>
-        </select>
-        <button id="connect-btn" class="px-2 sm:px-3 py-1 sm:py-1.5 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 text-xs sm:text-sm font-medium transition-colors">
-          Connect
-        </button>
-        <div id="status-dot-standalone" class="w-2 h-2 rounded-full bg-gray-400"></div>
+      <!-- Center: Inline D50 Quick Length Pills -->
+      <div class="hidden lg:flex items-center justify-center flex-shrink-0">
+        <div id="d50-length-pills" class="d50-length-pills" title="Phomemo D50 16mm roll length">
+          <button type="button" class="d50-len-pill active" data-size="44x16">44×16</button>
+          <button type="button" class="d50-len-pill" data-size="60x16">60×16</button>
+          <button type="button" class="d50-len-pill" data-size="80x16">80×16</button>
+          <button type="button" class="d50-len-pill" data-size="100x16">100×16</button>
+          <button type="button" class="d50-len-pill" data-size="custom" id="d50-len-custom">Custom…</button>
+        </div>
       </div>
 
-      <!-- Print Controls -->
-      <div class="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
-        <button id="printer-info-btn" class="hidden px-2 py-1.5 border border-gray-200 rounded-l-lg bg-gray-50 hover:bg-gray-100 text-xs transition-colors flex items-center gap-1.5" title="Printer Info">
-          <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400"></div>
-          <span id="printer-info-summary" class="hidden sm:inline text-gray-600">--</span>
-          <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      <!-- Right: Project, Contextual Selection Controls, Preview, Connection, Copies & Print -->
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <!-- Contextual Selection Controls (hidden unless elements selected) -->
+        <div id="selection-toolbar-divider" class="toolbar-divider hidden"></div>
+        <button id="bring-front" class="toolbar-btn hidden" disabled title="Raise">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="4" y="8" width="10" height="10" rx="1" stroke-width="2"/>
+            <rect x="10" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
+          </svg>
+          <span class="hidden xl:inline">Raise</span>
         </button>
-        <button id="dither-preview-btn" class="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-l-lg transition-colors" title="Print Preview">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+        <button id="send-back" class="toolbar-btn hidden" disabled title="Lower">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="10" y="10" width="10" height="10" rx="1" stroke-width="2"/>
+            <rect x="4" y="4" width="10" height="10" rx="1" stroke-width="2" fill="white"/>
+          </svg>
+          <span class="hidden xl:inline">Lower</span>
         </button>
-        <div id="copies-stepper" class="copies-stepper" title="Number of copies to print">
-          <button id="copies-dec" class="copies-stepper-btn" aria-label="Decrease copies">&#8722;</button>
-          <input id="copies-stepper-input" type="number" min="1" max="99" value="1" class="copies-stepper-input" aria-label="Copies">
-          <button id="copies-inc" class="copies-stepper-btn">+</button>
+
+        <div id="group-toolbar-divider" class="toolbar-divider hidden"></div>
+        <button id="group-btn" class="toolbar-btn hidden" disabled title="Group (Ctrl+G)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+            <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+            <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6M12 10v4"/>
+          </svg>
+          <span class="hidden xl:inline">Group</span>
+        </button>
+        <button id="ungroup-btn" class="toolbar-btn hidden" disabled title="Ungroup (Ctrl+Shift+G)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+            <rect x="15" y="4" width="6" height="6" rx="1" stroke-width="2"/>
+            <rect x="9" y="14" width="6" height="6" rx="1" stroke-width="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 9l-2 2m6-2l2 2m-5 3l-2 2m4-2l2 2"/>
+          </svg>
+          <span class="hidden xl:inline">Ungroup</span>
+        </button>
+
+        <div class="toolbar-divider hidden" id="template-toolbar-divider"></div>
+        <button id="template-toolbar-btn" class="hidden toolbar-btn bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200" title="Manage Template Data">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
+          <span id="template-toolbar-label" class="hidden sm:inline">Manage Data</span>
+        </button>
+
+        <!-- Project Menu -->
+        <div class="relative">
+          <button id="export-btn" class="toolbar-btn toolbar-btn-menu" title="Project">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/></svg>
+            <span class="hidden sm:inline">Project</span>
+            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="export-dropdown" class="hidden absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[165px]">
+            <button id="save-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Save Label</button>
+            <button id="load-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Open Saved Label</button>
+            <div class="my-1 border-t border-gray-100"></div>
+            <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as PDF</button>
+            <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as PNG</button>
+            <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export as JSON</button>
+            <div class="my-1 border-t border-gray-100"></div>
+            <button id="export-label-btn" class="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">Export Label File</button>
+          </div>
         </div>
-        <button id="print-btn" class="px-3 sm:px-5 py-1.5 bg-gray-900 hover:bg-gray-800 text-white text-xs sm:text-sm font-medium rounded-r-lg transition-colors">
-          Print
-        </button>
+
+        <!-- Connection -->
+        <div class="flex items-center gap-1 text-sm flex-shrink-0">
+          <select id="conn-type" class="hidden xl:block px-2 py-1 border border-gray-300 rounded-lg bg-white focus:outline-none text-xs h-[32px]">
+            <option value="ble">Bluetooth</option>
+            <option value="usb">USB</option>
+          </select>
+          <button id="connect-btn" class="px-2.5 py-1 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 text-xs font-medium transition-colors h-[32px] whitespace-nowrap">
+            Connect
+          </button>
+          <div id="status-dot-standalone" class="w-2 h-2 rounded-full bg-gray-400 flex-shrink-0"></div>
+        </div>
+
+        <!-- Print Controls -->
+        <div class="flex items-center gap-0.5 flex-shrink-0">
+          <button id="printer-info-btn" class="hidden px-2 py-1 border border-gray-200 rounded-l-lg bg-gray-50 hover:bg-gray-100 text-xs transition-colors flex items-center gap-1.5 h-[32px]" title="Printer Info">
+            <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-400"></div>
+            <span id="printer-info-summary" class="hidden sm:inline text-gray-600">--</span>
+            <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <button id="dither-preview-btn" class="px-2 h-[32px] bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-l-lg transition-colors flex items-center gap-1 text-xs font-medium" title="Print Preview">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span class="hidden 2xl:inline">1-bit</span>
+          </button>
+          <div id="copies-stepper" class="copies-stepper" title="Number of copies to print">
+            <button id="copies-dec" class="copies-stepper-btn" aria-label="Decrease copies">&#8722;</button>
+            <input id="copies-stepper-input" type="number" min="1" max="99" value="1" class="copies-stepper-input" aria-label="Copies">
+            <button id="copies-inc" class="copies-stepper-btn">+</button>
+          </div>
+          <button id="print-btn" class="px-3.5 h-[32px] bg-gray-900 hover:bg-gray-800 text-white text-xs sm:text-sm font-semibold rounded-r-lg transition-colors">
+            Print
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -417,35 +360,198 @@
   </div>
 
   <!-- Main Content -->
-  <main class="flex-1 flex overflow-hidden relative">
-    <!-- Canvas Area -->
-    <div class="flex-1 flex items-center justify-center p-3 sm:p-6 overflow-auto relative">
-      <div id="canvas-container" class="rounded-lg shadow-inner transition-transform origin-center" style="touch-action: none;">
-        <canvas id="preview-canvas" class="cursor-crosshair rounded-lg" style="touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;"></canvas>
-      </div>
-
-      <!-- Inline Text Editor Overlay -->
-      <textarea id="inline-text-editor" class="hidden fixed resize-none border-2 border-blue-400 rounded outline-none p-1" style="background: rgba(255,255,255,0.95); overflow: hidden; z-index: 100; box-sizing: border-box;"></textarea>
-
-      <!-- Zoom Controls - Centered bottom (moves to top on mobile) -->
-      <div id="zoom-controls" class="absolute bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3 bg-white rounded-xl shadow-lg border border-gray-200 px-2 sm:px-4 py-2 sm:py-3 z-40">
-        <button id="zoom-out" class="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors" title="Zoom Out">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"/></svg>
-        </button>
-        <span id="zoom-level" class="text-sm sm:text-base text-gray-700 w-12 sm:w-14 text-center font-semibold">100%</span>
-        <button id="zoom-in" class="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors" title="Zoom In">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
-        </button>
-        <div class="w-px h-5 sm:h-6 bg-gray-200"></div>
-        <button id="zoom-reset" class="px-2 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors font-medium" title="Reset Zoom">
-          Reset
-        </button>
-      </div>
-
-      <!-- Mobile Properties Toggle Button (hidden - replaced by bottom sheet) -->
-      <button id="props-toggle" class="hidden fixed bottom-20 right-4 z-50 p-3 bg-gray-900 text-white rounded-full shadow-lg hover:bg-gray-800 transition-colors" title="Properties">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+  <main class="flex-1 flex overflow-hidden relative min-h-0">
+    <!-- Left Vertical Labeled Tool Rail (Desktop only — Concept B) -->
+    <nav id="tool-rail" class="desktop-only tool-rail" aria-label="Editor tools">
+      <button id="add-text" class="rail-btn" title="Add Text (T)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+        <span>Text</span>
       </button>
+
+      <button id="add-icon" class="rail-btn" title="Stickers &amp; Graphics (I)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l2.6 5.3L20.5 9l-4.2 4.1 1 5.9L12 16.2 6.7 19l1-5.9L3.5 9l5.9-.7L12 3z"/></svg>
+        <span>Stickers</span>
+      </button>
+
+      <!-- Shapes (+ legacy tools menu housing shapes, barcode, QR, image for test parity) -->
+      <div class="relative flex justify-center w-full">
+        <button id="add-tools-btn" class="rail-btn" title="Shapes &amp; Elements (S)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5" stroke-width="2"/><circle cx="17" cy="17" r="4" stroke-width="2"/></svg>
+          <span>Shapes</span>
+        </button>
+        <div id="tools-dropdown" class="hidden fixed bg-white border border-gray-200 rounded-xl shadow-xl z-[70] py-1.5 min-w-[195px]">
+          <div class="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400">Shapes</div>
+          <button data-shape="rectangle" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1" stroke-width="2"/></svg>
+            Rectangle
+          </button>
+          <button data-shape="ellipse" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6" stroke-width="2"/></svg>
+            Ellipse
+          </button>
+          <button data-shape="triangle" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M12 5l8 14H4z"/></svg>
+            Triangle
+          </button>
+          <button data-shape="line" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke-width="2"/></svg>
+            Line
+          </button>
+          <button data-shape="arrow" class="shape-option w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="4" y1="12" x2="18" y2="12" stroke-width="2"/><polyline points="14,8 18,12 14,16" stroke-width="2" fill="none"/></svg>
+            Arrow
+          </button>
+          <div class="my-1 border-t border-gray-100"></div>
+          <div class="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400">Codes &amp; Media</div>
+          <button id="add-qr" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h6v6H4zm0 10h6v6H4zm10-10h6v6h-6zm2 12h.01M17 17h.01M18 14h2v2m-2 4h2"/></svg>
+            QR Code
+          </button>
+          <button id="add-barcode" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h2m0 0v10m4-10v10m4-10v10m4-10v10m2-10h-2"/></svg>
+            Barcode
+          </button>
+          <button id="add-image" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            Import Image
+          </button>
+        </div>
+      </div>
+
+      <!-- QR / Barcode Quick Menu -->
+      <div class="relative flex justify-center w-full">
+        <button id="rail-codes-btn" class="rail-btn" title="Add QR Code or Barcode">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h6v6H4zm0 10h6v6H4zm10-10h6v6h-6zm2 12h.01M17 17h.01M18 14h2v2m-2 4h2"/></svg>
+          <span>QR / Bar</span>
+        </button>
+        <div id="codes-dropdown" class="hidden fixed bg-white border border-gray-200 rounded-xl shadow-xl z-[70] py-1.5 min-w-[165px]">
+          <div class="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400">Add Code</div>
+          <button id="rail-add-qr" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h6v6H4zm0 10h6v6H4zm10-10h6v6h-6zm2 12h.01M17 17h.01M18 14h2v2m-2 4h2"/></svg>
+            QR Code
+          </button>
+          <button id="rail-add-barcode" class="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h2m0 0v10m4-10v10m4-10v10m4-10v10m2-10h-2"/></svg>
+            Barcode
+          </button>
+        </div>
+      </div>
+
+      <!-- Direct Image / PDF Import -->
+      <button id="rail-image-btn" class="rail-btn" title="Import Image or PDF">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span>Image</span>
+      </button>
+
+      <div class="rail-sep"></div>
+
+      <!-- Layers / Elements -->
+      <div class="relative flex justify-center w-full">
+        <button id="elements-btn" class="rail-btn" title="Layers &amp; Elements">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2" stroke-width="2" stroke-linejoin="round"/><polyline points="2 17 12 22 22 17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="2 12 12 17 22 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Layers</span>
+        </button>
+        <div id="elements-dropdown" class="hidden fixed bg-white border border-gray-200 rounded-xl shadow-xl z-[70] py-1 min-w-[200px] max-h-[320px] overflow-y-auto">
+          <div id="elements-list" class="text-sm">
+            <div class="px-3 py-2 text-gray-400 text-center">No elements</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom: Undo / Redo -->
+      <div class="rail-bottom">
+        <button id="rail-undo-btn" class="rail-btn" title="Undo (Ctrl+Z)" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v6h6M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
+          <span>Undo</span>
+        </button>
+        <button id="rail-redo-btn" class="rail-btn" title="Redo (Ctrl+Shift+Z)" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 7v6h-6M3 17a9 9 0 019-9 9 9 0 016 2.3L21 13"/></svg>
+          <span>Redo</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Collapsible Left Stickers & Graphics Drawer (Desktop) -->
+    <aside id="sticker-drawer" class="desktop-only left-drawer hidden" aria-label="Stickers and Graphics">
+      <div class="drawer-hdr">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="truncate">Stickers &amp; Graphics</span>
+          <span id="sticker-drawer-count" class="text-[10px] font-mono text-gray-400"></span>
+        </div>
+        <button id="sticker-drawer-close" class="p-1 rounded-md hover:bg-gray-100 text-gray-500" title="Close drawer" aria-label="Close stickers drawer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <input type="text" id="sticker-drawer-search" class="drawer-search-in" placeholder="Search 9,864 stickers…">
+        <!-- Pack Switcher Pills -->
+        <div id="sticker-drawer-packs" class="pack-pill-row">
+          <!-- Populated by JS from STICKER_PACKS -->
+        </div>
+        <!-- Sub-category Chips -->
+        <div id="sticker-drawer-categories" class="flex gap-1 overflow-x-auto pb-0.5 scrollbar-thin flex-shrink-0">
+          <!-- Populated by JS -->
+        </div>
+        <!-- Scrollable Sticker Grid -->
+        <div id="sticker-drawer-grid" class="flex-1 overflow-y-auto min-h-0 pr-0.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Column: Canvas Workspace + Collapsible Bottom Session Filmstrip -->
+    <div id="center-column" class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <!-- Canvas Area -->
+      <div id="canvas-workspace" class="flex-1 flex p-3 sm:p-6 overflow-auto relative canvas-studio-bg" style="touch-action: none; overscroll-behavior: contain;">
+        <div id="canvas-container" class="m-auto rounded-lg shadow-inner transition-transform origin-center flex-shrink-0" style="touch-action: none;">
+          <canvas id="preview-canvas" class="cursor-crosshair rounded-lg" style="touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;"></canvas>
+        </div>
+
+        <!-- Inline Text Editor Overlay -->
+        <textarea id="inline-text-editor" class="hidden fixed resize-none border-2 border-blue-400 rounded outline-none p-1" style="background: rgba(255,255,255,0.95); overflow: visible; z-index: 100; box-sizing: border-box;"></textarea>
+
+        <!-- Zoom Controls -->
+        <div id="zoom-controls" class="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2 bg-white rounded-xl shadow-lg border border-gray-200 px-2 sm:px-3 py-1.5 z-40">
+          <button id="zoom-fit" class="px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors" title="Fit Label to Workspace">
+            Fit
+          </button>
+          <div class="w-px h-4 bg-gray-200"></div>
+          <button id="zoom-out" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Zoom Out">
+            <svg class="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"/></svg>
+          </button>
+          <span id="zoom-level" class="text-xs sm:text-sm text-gray-700 w-11 text-center font-semibold font-mono">100%</span>
+          <button id="zoom-in" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Zoom In">
+            <svg class="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
+          </button>
+          <div class="w-px h-4 bg-gray-200"></div>
+          <button id="zoom-reset" class="px-2 py-1 text-xs text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors font-medium" title="Reset Zoom to 100%">
+            Reset
+          </button>
+          <span class="hidden lg:inline text-[10px] text-gray-400 pl-1 border-l border-gray-200 select-none">Pinch to zoom</span>
+        </div>
+
+        <!-- Mobile Properties Toggle Button (hidden - replaced by bottom sheet) -->
+        <button id="props-toggle" class="hidden fixed bottom-20 right-4 z-50 p-3 bg-gray-900 text-white rounded-full shadow-lg hover:bg-gray-800 transition-colors" title="Properties">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        </button>
+      </div>
+
+      <!-- Collapsible Bottom Session Filmstrip (Desktop only — Concept B) -->
+      <section id="session-filmstrip" class="desktop-only filmstrip-wrap" aria-label="Session label filmstrip">
+        <div class="filmstrip-hdr">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="uppercase tracking-wider text-[10px] font-bold text-gray-500">Session Filmstrip</span>
+            <span id="filmstrip-count" class="filmstrip-badge">1 label</span>
+            <span class="hidden xl:inline text-[10.5px] font-normal text-gray-400 truncate">Click any label to switch, or Duplicate Current for next</span>
+          </div>
+          <button type="button" id="filmstrip-toggle-btn" class="filmstrip-toggle-btn" aria-expanded="true">
+            Hide Strip ▾
+          </button>
+        </div>
+        <div id="session-filmstrip-rail" class="filmstrip-rail">
+          <!-- Populated dynamically by renderSessionFilmstrip() -->
+        </div>
+      </section>
     </div>
 
     <!-- Template Panel (shown when template button clicked) -->
@@ -503,7 +609,7 @@
     <div id="props-backdrop"></div>
 
     <!-- Properties Panel -->
-    <aside id="props-panel" class="fixed md:relative inset-y-0 right-0 w-[480px] bg-white border-l border-gray-200 p-4 flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none flex flex-col overflow-hidden">
+    <aside id="props-panel" class="fixed md:relative inset-y-0 right-0 w-[372px] bg-white border-l border-gray-200 p-3.5 flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none flex flex-col overflow-hidden">
       <!-- Mobile Close Button -->
       <button id="props-close" class="md:hidden absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -514,9 +620,70 @@
         <button id="tab-device" class="props-tab flex-1 py-2 text-sm font-medium text-gray-400 hover:text-gray-600 border-b-2 border-transparent" data-tab="device">Device</button>
       </div>
 
-      <!-- No Selection State -->
-      <div id="props-empty" class="text-sm text-gray-400 text-center py-8">
-        Click an element to select it,<br>or add a new element.
+      <!-- No Selection State + Quick-Start Label Setup -->
+      <div id="props-empty" class="flex-1 overflow-y-auto space-y-3.5 pr-0.5">
+        <div id="props-empty-message" class="text-xs text-gray-500 text-center py-2.5 px-2 bg-gray-50/90 border border-gray-200/80 rounded-lg">
+          Click an element to select it, or start with a quick layout below.
+        </div>
+
+        <div id="props-empty-quickstart" class="space-y-3.5">
+          <!-- Quick D50 Size -->
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Quick Size (16mm D50)</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="44x16">44×16</button>
+              <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="60x16">60×16</button>
+              <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="80x16">80×16</button>
+              <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="100x16">100×16</button>
+            </div>
+          </div>
+
+          <!-- Starter Layouts -->
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Starter Layouts</div>
+            <div class="space-y-1.5">
+              <button type="button" class="starter-layout-btn w-full p-2.5 rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50/50 text-left flex items-center gap-2.5 transition-colors" data-starter="icon-title">
+                <div class="w-9 h-7 rounded border border-gray-200 bg-gray-50 flex items-center justify-center gap-1 flex-shrink-0 text-gray-700">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 3l2.6 5.3L20.5 9l-4.2 4.1 1 5.9L12 16.2 6.7 19l1-5.9L3.5 9l5.9-.7L12 3z"/></svg>
+                  <span class="text-[8px] font-bold">Aa</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-gray-800">Icon + Title</div>
+                  <div class="text-[10.5px] text-gray-400 truncate">Bold sticker + headline title</div>
+                </div>
+              </button>
+              <button type="button" class="starter-layout-btn w-full p-2.5 rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50/50 text-left flex items-center gap-2.5 transition-colors" data-starter="two-line">
+                <div class="w-9 h-7 rounded border border-gray-200 bg-gray-50 flex flex-col items-center justify-center leading-none flex-shrink-0 text-gray-700">
+                  <span class="text-[8px] font-bold">TITLE</span>
+                  <span class="text-[6px] text-gray-400 mt-0.5">subtitle</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-gray-800">2-Line Tag</div>
+                  <div class="text-[10.5px] text-gray-400 truncate">Bold heading + detail line</div>
+                </div>
+              </button>
+              <button type="button" class="starter-layout-btn w-full p-2.5 rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50/50 text-left flex items-center gap-2.5 transition-colors" data-starter="qr-label">
+                <div class="w-9 h-7 rounded border border-gray-200 bg-gray-50 flex items-center justify-center gap-1 flex-shrink-0 text-gray-700">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zm4 4h3v3h-3z"/></svg>
+                  <span class="text-[8px] font-bold">ID</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-gray-800">QR + Label</div>
+                  <div class="text-[10.5px] text-gray-400 truncate">Scannable QR + bold caption</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Tips -->
+          <div class="p-2.5 rounded-lg bg-gray-50 border border-gray-200/80 space-y-1.5 text-[11px]">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Studio Tips</div>
+            <div class="flex justify-between gap-2"><span class="text-gray-500">Corner handles</span><span class="font-medium text-gray-700">Scale font size</span></div>
+            <div class="flex justify-between gap-2"><span class="text-gray-500">Side handles</span><span class="font-medium text-gray-700">Wrap width (dbl-click fit)</span></div>
+            <div class="flex justify-between gap-2"><span class="text-gray-500">Batch next label</span><span class="font-mono font-semibold text-gray-700">⇧⌘D</span></div>
+            <div class="flex justify-between gap-2"><span class="text-gray-500">All shortcuts</span><span class="font-mono font-semibold text-gray-700">?</span></div>
+          </div>
+        </div>
       </div>
 
       <!-- Element Properties -->
@@ -564,30 +731,40 @@
         </details>
 
         <!-- Text Properties -->
-        <div id="props-text" class="hidden space-y-2 flex-1 flex flex-col min-h-0">
-          <!-- Two-column layout: fonts left, properties right -->
-          <div class="flex gap-2 flex-1" style="min-height: 200px;">
-            <!-- Left: Font list -->
-            <div class="flex flex-col" style="width: 55%;">
-              <label class="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Font</label>
-              <div id="font-list-inline" class="flex-1 border border-gray-200 rounded overflow-y-auto text-sm">
-                <!-- Populated by JS -->
+        <div id="props-text" class="hidden space-y-2.5 flex-1 flex flex-col min-h-0">
+          <!-- Curated Fonts Header + + Add Google Font -->
+          <div class="flex flex-col flex-1 min-h-[210px]">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Fonts</label>
+              <div class="flex items-center gap-1">
+                <button type="button" id="add-google-font-btn" class="px-2 py-0.5 text-[10.5px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors">
+                  + Add Google Font
+                </button>
               </div>
-              <button id="add-system-fonts-btn" class="hidden w-full mt-1 px-1.5 py-0.5 text-[10px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded transition-colors">
-                + Add System Fonts
-              </button>
             </div>
-            <!-- Right: Properties -->
-            <div class="flex-1 space-y-1.5">
-              <div class="grid grid-cols-2 gap-1.5">
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">Size</label>
-                  <input type="number" id="prop-font-size" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="6" max="200" value="24">
-                </div>
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">Line Height</label>
-                  <input type="number" id="prop-line-height" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="0.8" max="3.0" step="0.1" value="1.2">
-                </div>
+            <!-- Font Search + Category Filter -->
+            <input type="text" id="font-search-input" class="w-full px-2 py-1 mb-1.5 text-xs border border-gray-200 rounded-md bg-gray-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder="Search 40+ label fonts…">
+            <div id="font-category-pills" class="flex gap-1 overflow-x-auto pb-1 mb-1 scrollbar-thin flex-shrink-0">
+              <!-- Populated by JS -->
+            </div>
+            <div id="font-list-inline" class="flex-1 border border-gray-200 rounded-lg overflow-y-auto text-sm bg-white min-h-[140px]">
+              <!-- Populated by JS from fonts-catalog.js -->
+            </div>
+            <button id="add-system-fonts-btn" class="hidden w-full mt-1 px-1.5 py-0.5 text-[10px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded transition-colors">
+              + Add System Fonts
+            </button>
+          </div>
+
+          <!-- Typography Controls -->
+          <div class="space-y-2 pt-1.5 border-t border-gray-100 flex-shrink-0">
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Size</label>
+                <input type="number" id="prop-font-size" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="6" max="1000" value="24">
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Line H.</label>
+                <input type="number" id="prop-line-height" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-center" min="0.8" max="3.0" step="0.1" value="1.2">
               </div>
               <div>
                 <label class="text-[10px] text-gray-400 uppercase tracking-wide">Weight</label>
@@ -595,6 +772,9 @@
                   <option value="400">Regular</option>
                 </select>
               </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5">
               <div>
                 <label class="text-[10px] text-gray-400 uppercase tracking-wide">Style</label>
                 <div class="flex border border-gray-200 rounded overflow-hidden">
@@ -602,77 +782,77 @@
                   <button id="style-underline" class="style-btn flex-1 py-1 hover:bg-gray-100 transition-colors underline text-xs border-l border-gray-200" title="Underline">U</button>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">Color</label>
-                  <div class="flex border border-gray-200 rounded overflow-hidden">
-                    <button data-color="black" class="color-btn flex-1 py-1 hover:bg-gray-50" title="Black text">
-                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
-                    </button>
-                    <button data-color="white" class="color-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White text">
-                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">BG</label>
-                  <div class="flex border border-gray-200 rounded overflow-hidden">
-                    <button data-bg="transparent" class="bg-btn flex-1 py-1 hover:bg-gray-50" title="Transparent">
-                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300" style="background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 4px 4px; background-position: 0 0, 0 2px, 2px -2px, -2px 0px;"></span>
-                    </button>
-                    <button data-bg="white" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White">
-                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
-                    </button>
-                    <button data-bg="black" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Black">
-                      <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
-                    </button>
-                  </div>
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">Color</label>
+                <div class="flex border border-gray-200 rounded overflow-hidden">
+                  <button data-color="black" class="color-btn flex-1 py-1 hover:bg-gray-50" title="Black text">
+                    <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
+                  </button>
+                  <button data-color="white" class="color-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White text">
+                    <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
+                  </button>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">H-Align</label>
-                  <div class="flex border border-gray-200 rounded overflow-hidden">
-                    <button data-align="left" class="align-btn flex-1 py-1 hover:bg-gray-50" title="Left">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"/></svg>
-                    </button>
-                    <button data-align="center" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Center">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"/></svg>
-                    </button>
-                    <button data-align="right" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Right">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"/></svg>
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label class="text-[10px] text-gray-400 uppercase tracking-wide">V-Align</label>
-                  <div class="flex border border-gray-200 rounded overflow-hidden">
-                    <button data-valign="top" class="valign-btn flex-1 py-1 hover:bg-gray-50" title="Top">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16M12 8v12"/></svg>
-                    </button>
-                    <button data-valign="middle" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Middle">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>
-                    </button>
-                    <button data-valign="bottom" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Bottom">
-                      <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12M4 20h16"/></svg>
-                    </button>
-                  </div>
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">BG</label>
+                <div class="flex border border-gray-200 rounded overflow-hidden">
+                  <button data-bg="transparent" class="bg-btn flex-1 py-1 hover:bg-gray-50" title="Transparent">
+                    <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300" style="background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 4px 4px; background-position: 0 0, 0 2px, 2px -2px, -2px 0px;"></span>
+                  </button>
+                  <button data-bg="white" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="White">
+                    <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-white"></span>
+                  </button>
+                  <button data-bg="black" class="bg-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Black">
+                    <span class="block w-3 h-3 mx-auto rounded-sm border border-gray-300 bg-black"></span>
+                  </button>
                 </div>
               </div>
-              <div class="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-                  <input type="checkbox" id="prop-no-wrap" class="w-3 h-3 rounded border-gray-300">
-                  No wrap
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-                  <input type="checkbox" id="prop-clip-overflow" class="w-3 h-3 rounded border-gray-300">
-                  Clip
-                </label>
-                <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
-                  <input type="checkbox" id="prop-auto-scale" class="w-3 h-3 rounded border-gray-300">
-                  Auto-fit
-                </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">H-Align</label>
+                <div class="flex border border-gray-200 rounded overflow-hidden">
+                  <button data-align="left" class="align-btn flex-1 py-1 hover:bg-gray-50" title="Left">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"/></svg>
+                  </button>
+                  <button data-align="center" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Center">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M5 18h14"/></svg>
+                  </button>
+                  <button data-align="right" class="align-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Right">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M10 12h10M6 18h14"/></svg>
+                  </button>
+                </div>
               </div>
+              <div>
+                <label class="text-[10px] text-gray-400 uppercase tracking-wide">V-Align</label>
+                <div class="flex border border-gray-200 rounded overflow-hidden">
+                  <button data-valign="top" class="valign-btn flex-1 py-1 hover:bg-gray-50" title="Top">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h16M12 8v12"/></svg>
+                  </button>
+                  <button data-valign="middle" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Middle">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"/></svg>
+                  </button>
+                  <button data-valign="bottom" class="valign-btn flex-1 py-1 hover:bg-gray-50 border-l border-gray-200" title="Bottom">
+                    <svg class="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12M4 20h16"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                <input type="checkbox" id="prop-no-wrap" class="w-3 h-3 rounded border-gray-300">
+                No wrap
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                <input type="checkbox" id="prop-clip-overflow" class="w-3 h-3 rounded border-gray-300">
+                Clip
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600">
+                <input type="checkbox" id="prop-auto-scale" class="w-3 h-3 rounded border-gray-300">
+                Auto-fit
+              </label>
             </div>
           </div>
         </div>
@@ -849,23 +1029,50 @@
           </div>
         </div>
 
-        <!-- Icon Properties -->
-        <div id="props-icon" class="hidden flex-1 flex flex-col min-h-0 space-y-2">
-          <!-- Search + Style Toggle -->
-          <div class="flex gap-2 items-center flex-shrink-0">
-            <input type="text" id="inline-icon-search" class="flex-1 px-2 py-1.5 border border-gray-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder="Search icons & emojis...">
-            <div id="prop-icon-style-toggle" class="flex rounded-lg border border-gray-200 overflow-hidden flex-shrink-0">
-              <button class="icon-style-btn px-2 py-1 text-[11px] font-medium bg-gray-900 text-white" data-style="outline">Outline</button>
-              <button class="icon-style-btn px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50" data-style="filled">Filled</button>
+        <!-- Sticker / Icon Properties (unified for all 8 packs + legacy icons & emojis) -->
+        <div id="props-icon" class="hidden flex-1 flex flex-col min-h-0 space-y-2.5">
+          <!-- Selected Sticker Summary + Lock Ratio -->
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 border border-gray-200/80 flex-shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <div id="prop-sticker-preview" class="w-8 h-8 rounded bg-white border border-gray-200 flex items-center justify-center flex-shrink-0"></div>
+              <div class="min-w-0">
+                <div id="prop-sticker-name" class="text-xs font-semibold text-gray-800 truncate">Sticker</div>
+                <div id="prop-sticker-pack-badge" class="text-[10px] text-gray-400">Pack</div>
+              </div>
+            </div>
+            <label class="flex items-center gap-1 cursor-pointer text-[11px] text-gray-600 flex-shrink-0">
+              <input type="checkbox" id="prop-icon-lock-ratio" checked class="w-3 h-3 rounded border-gray-300">
+              Lock ratio
+            </label>
+          </div>
+
+          <!-- Dynamic Line Weight / Style Controls -->
+          <div id="sticker-weight-controls" class="space-y-1.5 flex-shrink-0">
+            <div class="flex items-center justify-between">
+              <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Line Weight &amp; Style</label>
+              <span id="prop-sticker-stroke-value" class="text-[10px] font-mono font-semibold text-gray-500"></span>
+            </div>
+            <div id="sticker-weight-presets" class="flex flex-wrap gap-1">
+              <!-- Populated dynamically per pack (Tabler, Phosphor, OpenMoji, Health, or fixed-weight badge) -->
+            </div>
+            <div id="sticker-stroke-slider-row" class="hidden flex items-center gap-2 pt-0.5">
+              <span class="text-[10px] text-gray-400">Stroke</span>
+              <input type="range" id="prop-sticker-stroke-slider" min="1.0" max="4.5" step="0.25" value="2.75" class="flex-1 accent-blue-600">
             </div>
           </div>
-          <!-- Category Tabs -->
-          <div id="inline-icon-categories" class="flex gap-1 overflow-x-auto flex-shrink-0 scrollbar-thin">
-            <!-- Populated by JS -->
-          </div>
-          <!-- Icon Grid -->
-          <div id="inline-icon-grid" class="flex-1 overflow-y-auto min-h-0">
-            <!-- Populated by JS -->
+
+          <!-- Inline Swap Browser -->
+          <div class="pt-1.5 border-t border-gray-100 flex-1 flex flex-col min-h-0 space-y-1.5">
+            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex-shrink-0">Swap Sticker</label>
+            <input type="text" id="inline-icon-search" class="w-full px-2 py-1.5 border border-gray-200 rounded-md text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400 flex-shrink-0" placeholder="Search 9,864 stickers to swap…">
+            <!-- Pack Tabs -->
+            <div id="inline-icon-categories" class="flex gap-1 overflow-x-auto flex-shrink-0 scrollbar-thin pb-0.5">
+              <!-- Populated by JS -->
+            </div>
+            <!-- Sticker Swap Grid -->
+            <div id="inline-icon-grid" class="flex-1 overflow-y-auto min-h-0">
+              <!-- Populated by JS -->
+            </div>
           </div>
         </div>
         <div id="props-emoji" class="hidden space-y-2">
@@ -899,6 +1106,9 @@
             <select id="label-size" class="w-full mt-1 px-2 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-400">
               <!-- D-series (D50) sizes — 44x16 is the confirmed working default -->
               <option value="44x16" selected>44x16mm</option>
+              <option value="60x16">60x16mm</option>
+              <option value="80x16">80x16mm</option>
+              <option value="100x16">100x16mm</option>
               <option value="40x16">40x16mm</option>
               <option value="30x16">30x16mm</option>
               <option value="60x20">60x20mm</option>
@@ -937,7 +1147,7 @@
             </div>
             <!-- Custom size inputs -->
             <div id="custom-size" class="hidden flex items-center gap-1 mt-1 flex-wrap">
-              <input type="number" id="custom-width" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="W" min="10" max="100">
+              <input type="number" id="custom-width" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="W" min="10" max="300">
               <span id="custom-size-x" class="text-gray-400 text-xs">x</span>
               <input type="number" id="custom-height" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="H" min="10" max="200">
               <span class="text-xs text-gray-400">mm</span>
@@ -1783,6 +1993,9 @@
             <select id="mobile-label-size" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm">
               <!-- D-series (D50) sizes — 44x16 is the confirmed working default -->
               <option value="44x16" selected>44x16mm</option>
+              <option value="60x16">60x16mm</option>
+              <option value="80x16">80x16mm</option>
+              <option value="100x16">100x16mm</option>
               <option value="40x16">40x16mm</option>
               <option value="30x16">30x16mm</option>
               <option value="60x20">60x20mm</option>
@@ -1823,7 +2036,7 @@
           <!-- Custom size inputs (hidden by default) -->
           <div id="mobile-custom-size" class="hidden mt-2">
             <div class="flex items-center gap-2">
-              <input type="number" id="mobile-custom-width" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Width" min="10" max="100">
+              <input type="number" id="mobile-custom-width" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Width" min="10" max="300">
               <span class="text-gray-400 text-base">x</span>
               <input type="number" id="mobile-custom-height" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Height" min="10" max="200">
               <span class="text-base text-gray-400">mm</span>
@@ -2077,29 +2290,64 @@
     </div>
   </div>
 
-  <!-- Icon Picker Dialog -->
+  <!-- Add Google Font Modal -->
+  <div id="google-font-modal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center z-[75] p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-gray-900">+ Add Google Font</h3>
+        <button type="button" id="google-font-close" class="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs text-gray-500 leading-relaxed">
+        Browse Google Fonts, copy any font name or specimen URL, and paste it below. It will be saved to <strong>My Google Fonts</strong>.
+      </p>
+      <a id="open-google-fonts-link" href="https://fonts.google.com" target="_blank" rel="noopener noreferrer" class="w-full py-2 px-3 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 transition-colors">
+        <span>Open Google Fonts</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <div>
+        <label for="google-font-input" class="block text-[11px] font-semibold text-gray-600 mb-1">Font Name or URL</label>
+        <input type="text" id="google-font-input" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. Rubik Bubbles or fonts.google.com/specimen/...">
+      </div>
+      <div class="flex flex-wrap gap-1.5 items-center">
+        <span class="text-[10px] text-gray-400 font-medium">Try:</span>
+        <button type="button" class="gf-quick-chip px-2 py-0.5 text-[11px] rounded-full border border-gray-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-gray-700" data-font="Rubik Bubbles">Rubik Bubbles</button>
+        <button type="button" class="gf-quick-chip px-2 py-0.5 text-[11px] rounded-full border border-gray-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-gray-700" data-font="Righteous">Righteous</button>
+        <button type="button" class="gf-quick-chip px-2 py-0.5 text-[11px] rounded-full border border-gray-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-gray-700" data-font="Space Grotesk">Space Grotesk</button>
+        <button type="button" class="gf-quick-chip px-2 py-0.5 text-[11px] rounded-full border border-gray-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-gray-700" data-font="Caveat">Caveat</button>
+      </div>
+      <div id="google-font-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="google-font-cancel" class="px-3.5 py-2 text-xs font-semibold text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
+        <button type="button" id="google-font-submit" class="px-4 py-2 text-xs font-semibold text-white bg-gray-900 hover:bg-gray-800 rounded-lg disabled:opacity-50">Add Font</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Icon / Sticker Picker Dialog (Mobile & modal fallback) -->
   <div id="icon-picker-dialog" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-[65] p-4" onclick="if(event.target===event.currentTarget)this.classList.add('hidden')">
-    <div class="bg-white rounded-xl shadow-xl flex flex-col w-full max-w-lg max-h-[80vh]">
+    <div class="bg-white rounded-xl shadow-xl flex flex-col w-full max-w-lg max-h-[82vh]">
       <!-- Header -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 flex-shrink-0">
-        <h3 class="text-lg font-semibold text-gray-900">Choose Icon / Emoji</h3>
+        <h3 class="text-base font-semibold text-gray-900">Stickers &amp; Graphics</h3>
         <button id="icon-picker-close" class="p-1 -mr-1 rounded hover:bg-gray-100">
           <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
-      <!-- Search + Style Toggle -->
+      <!-- Search -->
       <div class="px-4 pt-3 flex-shrink-0 flex gap-2 items-center">
-        <input type="text" id="icon-picker-search" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-400" placeholder="Search icons & emojis...">
-        <div id="icon-style-toggle" class="flex rounded-lg border border-gray-300 overflow-hidden flex-shrink-0">
-          <button id="icon-style-outline" class="px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white" title="Outline style">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          </button>
-          <button id="icon-style-filled" class="px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50" title="Filled style">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          </button>
+        <input type="text" id="icon-picker-search" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="Search 9,864 stickers…">
+        <div id="icon-style-toggle" class="hidden flex rounded-lg border border-gray-300 overflow-hidden flex-shrink-0">
+          <button id="icon-style-outline" class="px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white" title="Outline style">Outline</button>
+          <button id="icon-style-filled" class="px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50" title="Filled style">Filled</button>
         </div>
+      </div>
+      <!-- Pack Switcher Pills -->
+      <div id="icon-picker-packs" class="flex gap-1.5 px-4 pt-2 overflow-x-auto flex-shrink-0 scrollbar-thin">
+        <!-- Populated dynamically -->
       </div>
       <!-- Category Tabs -->
       <div id="icon-picker-categories" class="flex gap-1.5 px-4 py-2 overflow-x-auto flex-shrink-0 scrollbar-thin">

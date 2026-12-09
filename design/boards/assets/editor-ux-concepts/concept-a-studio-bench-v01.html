@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Concept A — Studio Bench | Phomemo D50 Label Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Caveat:wght@700&family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Oswald:wght@600;700&family=Playfair+Display:wght@700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-app: #f4f5f7;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f8f9fb;
+    --bg-hover: #eef0f4;
+    --border: #e2e5ec;
+    --border-strong: #cbd2df;
+    --text: #111318;
+    --text-muted: #5c6475;
+    --text-soft: #8992a6;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --ink: #111318;
+    --green: #16a34a;
+    --green-soft: #ecfdf3;
+    --amber: #d97706;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --shadow-label: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--text);
+    background: var(--bg-app);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── TOP HEADER (Row 1: Document & Output) ── */
+  .topbar {
+    height: 50px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+
+  .topbar-left, .topbar-center, .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .icon-btn:hover { background: var(--bg-hover); }
+  .icon-btn.bordered { border-color: var(--border); background: var(--bg-surface); }
+  .icon-btn.bordered:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+  .icon-btn.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+
+  .doc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+  }
+  .doc-title-wrap:hover { background: var(--bg-subtle); border-color: var(--border); }
+  .doc-title-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    width: 148px;
+  }
+  .saved-badge {
+    font-size: 11px;
+    color: var(--text-soft);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: var(--bg-subtle);
+  }
+  .saved-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  .btn-dup-next {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .btn-dup-next:hover { background: #dbeafe; border-color: #93c5fd; }
+  .btn-dup-next:active { transform: translateY(1px); }
+  .kbd {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(29, 78, 216, 0.1);
+    color: #1e40af;
+  }
+
+  .session-pill {
+    position: relative;
+  }
+  .session-dropdown {
+    position: absolute;
+    top: 38px;
+    left: 0;
+    width: 228px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    padding: 6px;
+    display: none;
+    z-index: 60;
+  }
+  .session-dropdown.open { display: block; }
+  .session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .session-item:hover { background: var(--bg-subtle); }
+  .session-item.current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .size-select {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+  .size-select:hover { border-color: var(--border-strong); }
+
+  .printer-pill {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #bbf7d0;
+    background: var(--green-soft);
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .printer-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+  .copies-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+  .copies-stepper button {
+    width: 26px; height: 100%;
+    border: none; background: transparent;
+    color: var(--text-muted); font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .copies-stepper button:hover { background: var(--bg-hover); color: var(--text); }
+  .copies-val {
+    min-width: 24px; text-align: center;
+    font-size: 12.5px; font-weight: 600;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    line-height: 30px;
+  }
+
+  .btn-print {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--ink);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .btn-print:hover { background: #272b36; }
+
+  /* ── TOOLBAR (Row 2: Grouped Labeled Tools) ── */
+  .toolbar {
+    height: 44px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 6px;
+    flex-shrink: 0;
+    z-index: 15;
+  }
+  .tool-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid var(--border);
+  }
+  .tool-group:last-child { border-right: none; margin-left: auto; padding-right: 0; }
+  .group-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-soft);
+    margin-right: 4px;
+  }
+  .tool-btn {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .tool-btn:hover { background: #e8ebf1; }
+  .tool-btn.active {
+    background: var(--bg-surface);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    box-shadow: var(--shadow-sm);
+    font-weight: 600;
+  }
+
+  /* ── MAIN WORKSPACE ── */
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* ── CANVAS STAGE ── */
+  .canvas-stage {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background-color: #eef0f4;
+    background-image: radial-gradient(#cfd5e2 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .label-assembly {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: center center;
+    transition: transform 0.15s ease-out;
+  }
+
+  .dim-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .dim-line-h {
+    flex: 1;
+    height: 1px;
+    background: #b9c1d1;
+    position: relative;
+  }
+  .dim-line-h::before {
+    content: '';
+    position: absolute;
+    left: 0; top: -3px; width: 1px; height: 7px; background: #b9c1d1;
+  }
+  .dim-line-h.right::before { left: auto; right: 0; }
+
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .dim-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    min-height: 150px;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .dim-line-v {
+    width: 1px;
+    flex: 1;
+    background: #b9c1d1;
+    margin: 4px 0;
+  }
+
+  /* Physical Thermal Label Paper */
+  .label-paper {
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: var(--shadow-label), inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    gap: 16px;
+    transition: width 0.2s ease, border-radius 0.2s ease, filter 0.15s ease;
+    cursor: default;
+  }
+  .label-paper.continuous {
+    border-radius: 4px;
+    border-right: 2px dashed #94a3b8;
+  }
+  .label-paper.dither-preview {
+    filter: contrast(2.2) grayscale(1);
+    background-image: radial-gradient(rgba(0,0,0,0.04) 0.5px, transparent 0.5px);
+    background-size: 3px 3px;
+  }
+
+  .safe-margin {
+    position: absolute;
+    inset: 10px;
+    border: 1px dashed rgba(37, 99, 235, 0.18);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .label-sticker-el {
+    width: 72px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    position: relative;
+    color: #09090b;
+    transition: outline 0.1s;
+  }
+  .label-sticker-el:hover { outline: 1.5px dashed rgba(37, 99, 235, 0.5); }
+  .label-sticker-el.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .label-sticker-el svg { width: 64px; height: 64px; }
+
+  /* Figma-style Text Selection Box */
+  .label-text-el {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    cursor: pointer;
+    min-width: 64px;
+    max-width: 100%;
+  }
+  .label-text-el.selected {
+    outline: 1.8px solid var(--accent);
+    outline-offset: 0px;
+  }
+  .label-text-content {
+    font-size: 56px;
+    line-height: 1.05;
+    color: #09090b;
+    outline: none;
+    white-space: nowrap;
+    user-select: text;
+    cursor: text;
+  }
+  .label-text-content.wrapped {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* 4 Corner Handles (Font Size) + 2 Side Pill Handles (Wrap Width) */
+  .handle-corner, .handle-side {
+    position: absolute;
+    display: none;
+    z-index: 5;
+  }
+  .label-text-el.selected .handle-corner,
+  .label-text-el.selected .handle-side { display: block; }
+
+  .handle-corner {
+    width: 9px; height: 9px;
+    background: #ffffff;
+    border: 2px solid var(--accent);
+    border-radius: 2px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .hc-tl { top: -5px; left: -5px; cursor: nwse-resize; }
+  .hc-tr { top: -5px; right: -5px; cursor: nesw-resize; }
+  .hc-bl { bottom: -5px; left: -5px; cursor: nesw-resize; }
+  .hc-br { bottom: -5px; right: -5px; cursor: nwse-resize; }
+
+  .handle-side {
+    width: 6px; height: 22px;
+    background: #ffffff;
+    border: 1.8px solid var(--accent);
+    border-radius: 99px;
+    top: 50%; transform: translateY(-50%);
+    cursor: ew-resize;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+  }
+  .hs-l { left: -4px; }
+  .hs-r { right: -4px; }
+
+  .handle-hint {
+    position: absolute;
+    bottom: -26px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    background: #1e293b;
+    color: #f8fafc;
+    font-family: 'Inter', sans-serif;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 5px;
+    display: none;
+    pointer-events: none;
+    box-shadow: var(--shadow-sm);
+  }
+  .label-text-el.selected .handle-hint { display: block; }
+
+  .dither-banner {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111318;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 99px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--shadow-md);
+  }
+  .dither-banner.show { display: inline-flex; }
+
+  /* Bottom Zoom & Pinch Bar */
+  .zoom-bar {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: var(--shadow-md);
+  }
+  .zoom-btn {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 99px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .zoom-btn:hover { background: var(--bg-hover); }
+  .zoom-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-width: 46px;
+    text-align: center;
+  }
+  .zoom-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; }
+  .pinch-hint {
+    font-size: 11px;
+    color: var(--text-soft);
+    padding: 0 8px 0 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ── RIGHT SMART INSPECTOR ── */
+  .inspector {
+    width: 344px;
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 15;
+  }
+
+  .inspector-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 12px;
+    gap: 4px;
+    background: var(--bg-subtle);
+  }
+  .insp-tab {
+    flex: 1;
+    height: 40px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .insp-tab:hover { color: var(--text); }
+  .insp-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .btn-add-font {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-add-font:hover { background: #dbeafe; }
+
+  .font-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .font-card {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    background: var(--bg-surface);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.12s;
+  }
+  .font-card:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+  .font-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .font-sample {
+    font-size: 17px;
+    line-height: 1.15;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .font-meta {
+    font-size: 10px;
+    color: var(--text-soft);
+    margin-top: 2px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .control-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-lbl {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .seg-group {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--bg-subtle);
+  }
+  .seg-btn {
+    flex: 1;
+    height: 30px;
+    border: none;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .seg-btn:last-child { border-right: none; }
+  .seg-btn.active { background: var(--bg-surface); color: var(--accent); }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Stickers Picker */
+  .search-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px 0 30px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    background: var(--bg-subtle);
+  }
+  .search-input:focus { border-color: var(--accent); background: #fff; }
+  .search-wrap { position: relative; }
+  .search-icon { position: absolute; left: 9px; top: 8px; color: var(--text-soft); pointer-events: none; }
+
+  .cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .cat-pill {
+    padding: 4px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .cat-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  .sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .sticker-tile {
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    color: #111318;
+    transition: all 0.12s;
+  }
+  .sticker-tile:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .sticker-tile.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  .sticker-tile span { font-size: 9.5px; color: var(--text-muted); font-weight: 500; }
+
+  /* Label Setup (Empty Selection State — never blank!) */
+  .layout-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .layout-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--bg-subtle);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.12s;
+  }
+  .layout-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .layout-thumb {
+    height: 32px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .layout-name { font-size: 11.5px; font-weight: 600; color: var(--text); }
+
+  .info-card {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .info-row { display: flex; justify-content: space-between; align-items: center; }
+  .info-row span:first-child { color: var(--text-muted); }
+  .info-row strong { font-weight: 600; }
+
+  /* Add Google Font Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 420px;
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal h3 { font-size: 15px; font-weight: 700; }
+  .modal p { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+  .modal-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .modal-input:focus { border-color: var(--accent); }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .font-preview-box {
+    border: 1px dashed var(--border-strong);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    background: #fafafa;
+    font-size: 28px;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 62px;
+    left: calc((100vw - 344px) / 2);
+    transform: translateX(-50%) translateY(10px);
+    background: #111318;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s;
+    z-index: 90;
+    box-shadow: var(--shadow-md);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ROW 1: DOCUMENT & OUTPUT -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn bordered" title="Back to Labels" onclick="showToast('Saved — returning to My Labels library')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        Labels
+      </button>
+      <div class="doc-title-wrap">
+        <input class="doc-title-input" id="docTitle" value="Drawer — Shorts" aria-label="Label name" />
+        <span class="saved-badge" id="savedBadge"><span class="saved-dot"></span>Saved</span>
+      </div>
+      <button class="btn-dup-next" id="dupNextBtn" title="Save this label and immediately start editing a duplicate">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Duplicate &amp; Next
+        <span class="kbd">⌘D</span>
+      </button>
+      <div class="session-pill">
+        <button class="icon-btn bordered" id="sessionToggle">
+          <span id="sessionCount">Session (3)</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="session-dropdown" id="sessionDropdown"></div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <select class="size-select" id="sizeSelect" title="Phomemo D50 Label Length (16mm max height)">
+        <option value="44" selected>44 × 16 mm (Standard)</option>
+        <option value="60">60 × 16 mm (Medium)</option>
+        <option value="80">80 × 16 mm (Long)</option>
+        <option value="100">100 × 16 mm (XL)</option>
+        <option value="cont">Continuous (16mm H)</option>
+      </select>
+      <button class="icon-btn bordered" id="ditherBtn" title="Preview 203 DPI 1-bit monochrome print">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        1-bit
+      </button>
+      <button class="printer-pill" id="printerPill" onclick="setInspectorTab('device')">
+        <span class="printer-dot"></span>
+        D50 · 84%
+      </button>
+      <div class="copies-stepper" title="Copies to print">
+        <button id="copyMinus">−</button>
+        <span class="copies-val" id="copyVal">1</span>
+        <button id="copyPlus">+</button>
+      </div>
+      <button class="btn-print" id="printBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print
+      </button>
+    </div>
+  </header>
+
+  <!-- ROW 2: CLEARLY GROUPED LABELED TOOLBAR -->
+  <nav class="toolbar" aria-label="Editor tools">
+    <div class="tool-group">
+      <span class="group-label">Insert</span>
+      <button class="tool-btn active" id="toolText" onclick="selectElement('text')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+        Text
+      </button>
+      <button class="tool-btn" id="toolStickers" onclick="openStickersTab()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.3L20.5 9l-4.2 4.1 1 5.9L12 16.2 6.7 19l1-5.9L3.5 9l5.9-.7L12 3z"/></svg>
+        Stickers
+      </button>
+      <button class="tool-btn" onclick="showToast('Shapes ready: Rectangle, Pill Badge, Divider Line, Arrow')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><circle cx="17" cy="17" r="4"/></svg>
+        Shapes
+      </button>
+      <button class="tool-btn" onclick="applyLayout('qr')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zm4 4h3v3h-3z"/></svg>
+        Barcode / QR
+      </button>
+      <button class="tool-btn" onclick="showToast('Import PNG, SVG, or PDF onto 16mm thermal label')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Import
+      </button>
+    </div>
+
+    <div class="tool-group">
+      <span class="group-label">Arrange</span>
+      <button class="tool-btn" onclick="showToast('Layers: 1. Sticker Icon, 2. Title Text')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        Layers
+      </button>
+      <button class="tool-btn" onclick="showToast('Grouped Sticker + Text')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6h4a2 2 0 0 1 2 2v6"/></svg>
+        Group
+      </button>
+      <button class="tool-btn" onclick="showToast('Undo')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button class="tool-btn" onclick="showToast('Redo')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+      </button>
+    </div>
+
+    <div class="tool-group">
+      <button class="tool-btn" id="deselectBtn" onclick="selectElement(null)">
+        Label Setup
+      </button>
+    </div>
+  </nav>
+
+  <!-- WORKSPACE -->
+  <div class="main">
+    <section class="canvas-stage" id="canvasStage">
+      <div class="dither-banner" id="ditherBanner">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg>
+        203 DPI 1-bit Thermal Print Preview
+      </div>
+
+      <div class="label-assembly" id="labelAssembly">
+        <div class="dim-top">
+          <div class="dim-line-h"></div>
+          <span id="dimWidthLbl">44 mm · 352 px @ 203 DPI</span>
+          <div class="dim-line-h right"></div>
+        </div>
+        <div class="label-row">
+          <div class="dim-left">
+            <span>16mm</span>
+            <div class="dim-line-v"></div>
+            <span style="font-size:9px;color:#8992a6;">D50</span>
+          </div>
+          <div class="label-paper" id="labelPaper" style="width: 440px; height: 160px;">
+            <div class="safe-margin"></div>
+            <div class="label-sticker-el" id="stickerEl" title="Click to change sticker"></div>
+            <div class="label-text-el selected" id="textEl">
+              <div class="label-text-content" id="textContent" contenteditable="true" spellcheck="false">SHORTS</div>
+              <div class="handle-corner hc-tl" data-corner="tl" title="Drag corner to scale font size"></div>
+              <div class="handle-corner hc-tr" data-corner="tr" title="Drag corner to scale font size"></div>
+              <div class="handle-corner hc-bl" data-corner="bl" title="Drag corner to scale font size"></div>
+              <div class="handle-corner hc-br" data-corner="br" title="Drag corner to scale font size"></div>
+              <div class="handle-side hs-l" data-side="l" title="Drag side pill to adjust wrap width"></div>
+              <div class="handle-side hs-r" data-side="r" title="Drag side pill to adjust wrap width"></div>
+              <div class="handle-hint">Corners: scale font · Sides: wrap width</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="zoom-bar">
+        <button class="zoom-btn" onclick="setZoom(240)">Fit</button>
+        <div class="zoom-sep"></div>
+        <button class="zoom-btn" onclick="stepZoom(-20)">−</button>
+        <span class="zoom-pct" id="zoomPct">240%</span>
+        <button class="zoom-btn" onclick="stepZoom(20)">+</button>
+        <div class="zoom-sep"></div>
+        <span class="pinch-hint">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Pinch to zoom
+        </span>
+      </div>
+    </section>
+
+    <!-- SMART RIGHT INSPECTOR (NEVER BLANK!) -->
+    <aside class="inspector">
+      <div class="inspector-tabs">
+        <button class="insp-tab active" data-tab="props" onclick="setInspectorTab('props')" id="tabProps">Typography</button>
+        <button class="insp-tab" data-tab="stickers" onclick="setInspectorTab('stickers')" id="tabStickers">Stickers</button>
+        <button class="insp-tab" data-tab="device" onclick="setInspectorTab('device')" id="tabDevice">D50 Printer</button>
+      </div>
+
+      <div class="inspector-body">
+        <!-- PANEL 1: TYPOGRAPHY (Text Selected) -->
+        <div id="panelText">
+          <div>
+            <div class="section-hdr">
+              <span class="section-title">Label Fonts</span>
+              <button class="btn-add-font" onclick="openFontModal()">+ Add Google Font</button>
+            </div>
+            <div class="font-grid" id="fontGrid"></div>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <div class="section-hdr">
+              <span class="section-title">Size &amp; Layout</span>
+              <span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--text-muted);" id="fontSizeReadout">56 pt</span>
+            </div>
+            <input type="range" id="fontSizeSlider" min="20" max="86" value="56" />
+          </div>
+
+          <div class="control-row" style="margin-top: 10px;">
+            <div class="control-box">
+              <span class="control-lbl">Align</span>
+              <div class="seg-group">
+                <button class="seg-btn active" onclick="setAlign('left', this)">L</button>
+                <button class="seg-btn" onclick="setAlign('center', this)">C</button>
+                <button class="seg-btn" onclick="setAlign('right', this)">R</button>
+              </div>
+            </div>
+            <div class="control-box">
+              <span class="control-lbl">Case</span>
+              <div class="seg-group">
+                <button class="seg-btn active" onclick="setCase('upper', this)">AA</button>
+                <button class="seg-btn" onclick="setCase('title', this)">Aa</button>
+                <button class="seg-btn" onclick="setCase('lower', this)">aa</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-card" style="margin-top: 14px;">
+            <div class="info-row"><span>Box behavior</span><strong>Auto-hug text</strong></div>
+            <div class="info-row"><span>Corner handles</span><strong>Scale font size</strong></div>
+            <div class="info-row"><span>Side pills</span><strong>Wrap text width</strong></div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: LABEL SETUP (Nothing Selected — Replaces dead blank space!) -->
+        <div id="panelSetup" class="hidden">
+          <div class="section-hdr">
+            <span class="section-title">Quick-Start Label Layouts</span>
+          </div>
+          <div class="layout-cards">
+            <button class="layout-card" onclick="applyLayout('icon-title')">
+              <div class="layout-thumb"><span>🏃</span><span>SHORTS</span></div>
+              <div class="layout-name">Icon + Title</div>
+            </button>
+            <button class="layout-card" onclick="applyLayout('title-only')">
+              <div class="layout-thumb"><span>USB-C 100W</span></div>
+              <div class="layout-name">Bold Single Line</div>
+            </button>
+            <button class="layout-card" onclick="applyLayout('qr')">
+              <div class="layout-thumb"><span>▦</span><span>WIFI GUEST</span></div>
+              <div class="layout-name">QR + Label</div>
+            </button>
+            <button class="layout-card" onclick="applyLayout('pantry')">
+              <div class="layout-thumb"><span>🌿</span><span>OATS · 2026</span></div>
+              <div class="layout-name">Pantry Jar</div>
+            </button>
+          </div>
+
+          <div class="info-card" style="margin-top: 14px;">
+            <div class="section-title" style="margin-bottom:2px;">Phomemo D50 Tape Spec</div>
+            <div class="info-row"><span>Print Head Max</span><strong>16 mm (128 dots)</strong></div>
+            <div class="info-row"><span>Resolution</span><strong>203 DPI · 1-bit B&amp;W</strong></div>
+            <div class="info-row"><span>Safe Margin</span><strong>1.0 mm all sides</strong></div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: STICKERS & GRAPHICS -->
+        <div id="panelStickers" class="hidden">
+          <div class="search-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input class="search-input" id="stickerSearch" placeholder="Search 8,247 B&W icons & emojis…" />
+          </div>
+
+          <div class="cat-pills" id="catPills" style="margin-top: 10px;">
+            <button class="cat-pill active" data-cat="essentials">Essentials</button>
+            <button class="cat-pill" data-cat="tech">Cables &amp; Tech</button>
+            <button class="cat-pill" data-cat="kitchen">Pantry</button>
+            <button class="cat-pill" data-cat="shipping">Arrows &amp; Badges</button>
+          </div>
+
+          <div class="control-row" style="margin-top: 10px;">
+            <span class="control-lbl" style="flex:1;">Style (Monochrome 1-bit)</span>
+            <div class="seg-group" style="width:130px;">
+              <button class="seg-btn active" id="styleOutline" onclick="setStickerStyle('outline')">Outline</button>
+              <button class="seg-btn" id="styleBold" onclick="setStickerStyle('bold')">Bold</button>
+            </div>
+          </div>
+
+          <div class="sticker-grid" id="stickerGrid" style="margin-top: 10px;"></div>
+          <div style="font-size:11px;color:var(--text-soft);margin-top:8px;text-align:center;">
+            Curated essentials + 3,955 Tabler Icons + 4,292 OpenMoji B&amp;W
+          </div>
+        </div>
+
+        <!-- PANEL 4: D50 PRINTER -->
+        <div id="panelDevice" class="hidden">
+          <div class="info-card">
+            <div class="info-row"><span>Printer</span><strong>Phomemo D50</strong></div>
+            <div class="info-row"><span>Connection</span><strong style="color:var(--green);">● Bluetooth LE</strong></div>
+            <div class="info-row"><span>Battery</span><strong>84%</strong></div>
+            <div class="info-row"><span>Loaded Roll</span><strong>44 × 16 mm Die-Cut</strong></div>
+            <div class="info-row"><span>Print Density</span><strong>Medium (4 / 6)</strong></div>
+          </div>
+          <button class="icon-btn bordered" style="width:100%;justify-content:center;margin-top:10px;" onclick="showToast('Fed 1 blank label on Phomemo D50')">Feed 1 Label</button>
+          <button class="icon-btn bordered" style="width:100%;justify-content:center;margin-top:6px;" onclick="showToast('Reconnecting USB / BLE…')">Switch to USB Cable</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ADD GOOGLE FONT MODAL -->
+<div class="modal-backdrop" id="fontModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>Add a Google Font</h3>
+      <button class="icon-btn" onclick="closeFontModal()">✕</button>
+    </div>
+    <p>Browse Google Fonts in a new tab, then paste the font name or URL below. We'll preview it live and save it to your label fonts.</p>
+    <button class="icon-btn bordered" style="justify-content:center;" onclick="window.open('https://fonts.google.com', '_blank'); showToast('Opened fonts.google.com in a new tab')">
+      Browse fonts.google.com ↗
+    </button>
+    <input class="modal-input" id="gfontInput" placeholder="e.g. Outfit, Righteous, or https://fonts.google.com/specimen/Syne" />
+    <div class="chip-row">
+      <span style="font-size:11px;color:var(--text-soft);align-self:center;">Try:</span>
+      <button class="chip" onclick="tryFontChip('Outfit')">Outfit</button>
+      <button class="chip" onclick="tryFontChip('Syne')">Syne</button>
+      <button class="chip" onclick="tryFontChip('Righteous')">Righteous</button>
+      <button class="chip" onclick="tryFontChip('Rubik Mono One')">Rubik Mono One</button>
+    </div>
+    <div class="font-preview-box" id="gfontPreview">SHORTS · 44×16mm</div>
+    <div class="modal-actions">
+      <button class="icon-btn bordered" onclick="closeFontModal()">Cancel</button>
+      <button class="btn-print" onclick="confirmAddFont()">Add to My Fonts</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const FONTS = [
+    { name: 'Space Grotesk', tag: 'Geometric', sample: 'SHORTS' },
+    { name: 'Bebas Neue', tag: 'Condensed', sample: 'SHORTS' },
+    { name: 'Oswald', tag: 'Industrial', sample: 'SHORTS' },
+    { name: 'Archivo Black', tag: 'Heavy', sample: 'SHORTS' },
+    { name: 'Fredoka', tag: 'Rounded', sample: 'SHORTS' },
+    { name: 'Inter', tag: 'Clean', sample: 'SHORTS' },
+    { name: 'JetBrains Mono', tag: 'Tech/Cable', sample: 'SHORTS' },
+    { name: 'Playfair Display', tag: 'Classic', sample: 'SHORTS' },
+    { name: 'Caveat', tag: 'Hand', sample: 'Shorts' },
+    { name: 'Bangers', tag: 'Display', sample: 'SHORTS' },
+  ];
+
+  const STICKERS = [
+    { id: 'run', label: 'Shorts', cat: 'essentials', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.8" fill="currentColor"/><path d="m7 21 3-6 4 2v4"/><path d="m10 15 2-5 4 2 3-1"/><path d="M6 12l3-3 3 1"/></svg>' },
+    { id: 'shirt', label: 'Shirts', cat: 'essentials', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 3-2 4-2-1v10H8V10l-2 1-2-4 5-3a3 3 0 0 0 6 0z"/></svg>' },
+    { id: 'box', label: 'Storage', cat: 'essentials', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v4H3z"/><path d="M5 11v9h14v-9"/><path d="M10 15h4"/></svg>' },
+    { id: 'heart', label: 'Favorite', cat: 'essentials', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.5 12.6 12 20l-7.5-7.4a5 5 0 1 1 7.5-6.6 5 5 0 1 1 7.5 6.6z"/></svg>' },
+    { id: 'usb', label: 'USB-C', cat: 'tech', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="7" rx="1"/><path d="M9 11v4a3 3 0 0 0 6 0v-4"/><path d="M12 18v3"/></svg>' },
+    { id: 'wifi', label: 'Wi-Fi', cat: 'tech', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12.6a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>' },
+    { id: 'bolt', label: 'Power', cat: 'tech', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' },
+    { id: 'qr', label: 'QR Code', cat: 'tech', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3" fill="currentColor"/><rect x="18" y="18" width="3" height="3" fill="currentColor"/></svg>' },
+    { id: 'leaf', label: 'Organic', cat: 'kitchen', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.5 5-6.5"/></svg>' },
+    { id: 'coffee', label: 'Coffee', cat: 'kitchen', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>' },
+    { id: 'warn', label: 'Caution', cat: 'shipping', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>' },
+    { id: 'arrow', label: 'Arrow', cat: 'shipping', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>' },
+  ];
+
+  let state = {
+    font: 'Space Grotesk',
+    fontSize: 56,
+    stickerId: 'run',
+    stickerStroke: 'outline',
+    selected: 'text',
+    zoom: 240,
+    copies: 1,
+    dither: false,
+    sizeMm: '44',
+    activeCat: 'essentials',
+    currentDocIdx: 0,
+    docs: [
+      { title: 'Drawer — Shorts', text: 'SHORTS', stickerId: 'run', font: 'Space Grotesk', fontSize: 56 },
+      { title: 'Drawer — T-Shirts', text: 'T-SHIRTS', stickerId: 'shirt', font: 'Space Grotesk', fontSize: 52 },
+      { title: 'Bin — Storage', text: 'WINTER', stickerId: 'box', font: 'Bebas Neue', fontSize: 68 },
+    ],
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function renderFonts() {
+    const grid = document.getElementById('fontGrid');
+    grid.innerHTML = FONTS.map(f => `
+      <button class="font-card ${state.font === f.name ? 'active' : ''}" onclick="setFont('${f.name}')">
+        <div class="font-sample" style="font-family:'${f.name}',sans-serif;">${f.sample}</div>
+        <div class="font-meta"><span>${f.name}</span><span>${f.tag}</span></div>
+      </button>
+    `).join('');
+  }
+
+  function renderStickers() {
+    const q = document.getElementById('stickerSearch').value.trim().toLowerCase();
+    const list = STICKERS.filter(s => {
+      const catOk = q ? true : s.cat === state.activeCat;
+      const qOk = !q || s.label.toLowerCase().includes(q) || s.cat.includes(q);
+      return catOk && qOk;
+    });
+    const grid = document.getElementById('stickerGrid');
+    grid.innerHTML = list.map(s => `
+      <button class="sticker-tile ${state.stickerId === s.id ? 'active' : ''}" onclick="pickSticker('${s.id}')">
+        <div style="width:28px;height:28px;${state.stickerStroke==='bold'?'filter:drop-shadow(0 0 0.4px #000);':''}">${s.svg}</div>
+        <span>${s.label}</span>
+      </button>
+    `).join('');
+  }
+
+  function renderSessionDropdown() {
+    const dd = document.getElementById('sessionDropdown');
+    document.getElementById('sessionCount').textContent = `Session (${state.docs.length})`;
+    dd.innerHTML = state.docs.map((d, idx) => `
+      <div class="session-item ${idx === state.currentDocIdx ? 'current' : ''}" onclick="loadDoc(${idx})">
+        <span>${idx + 1}. ${d.title}</span>
+        <span style="font-size:10px;opacity:0.7;">${d.text}</span>
+      </div>
+    `).join('');
+  }
+
+  function syncCanvas() {
+    const textContent = document.getElementById('textContent');
+    textContent.style.fontFamily = `'${state.font}', sans-serif`;
+    textContent.style.fontSize = state.fontSize + 'px';
+    document.getElementById('fontSizeSlider').value = state.fontSize;
+    document.getElementById('fontSizeReadout').textContent = state.fontSize + ' pt';
+
+    const stickerEl = document.getElementById('stickerEl');
+    const st = STICKERS.find(s => s.id === state.stickerId);
+    if (st) {
+      stickerEl.classList.remove('hidden');
+      stickerEl.innerHTML = st.svg;
+      stickerEl.querySelector('svg').style.strokeWidth = state.stickerStroke === 'bold' ? '2.8' : '2.0';
+    } else {
+      stickerEl.classList.add('hidden');
+    }
+
+    const paper = document.getElementById('labelPaper');
+    const widths = { '44': 440, '60': 560, '80': 680, '100': 780, 'cont': 600 };
+    paper.style.width = widths[state.sizeMm] + 'px';
+    paper.classList.toggle('continuous', state.sizeMm === 'cont');
+    const mmTxt = state.sizeMm === 'cont' ? 'Continuous · auto width' : `${state.sizeMm} mm · ${Math.round(Number(state.sizeMm)*8)} px @ 203 DPI`;
+    document.getElementById('dimWidthLbl').textContent = mmTxt;
+
+    const scale = (state.zoom / 240);
+    document.getElementById('labelAssembly').style.transform = `scale(${scale.toFixed(2)})`;
+    document.getElementById('zoomPct').textContent = state.zoom + '%';
+  }
+
+  function setFont(name) {
+    state.font = name;
+    state.docs[state.currentDocIdx].font = name;
+    renderFonts();
+    syncCanvas();
+  }
+
+  function pickSticker(id) {
+    state.stickerId = id;
+    state.docs[state.currentDocIdx].stickerId = id;
+    renderStickers();
+    syncCanvas();
+  }
+
+  function setStickerStyle(mode) {
+    state.stickerStroke = mode;
+    document.getElementById('styleOutline').classList.toggle('active', mode === 'outline');
+    document.getElementById('styleBold').classList.toggle('active', mode === 'bold');
+    renderStickers();
+    syncCanvas();
+  }
+
+  function setInspectorTab(tab) {
+    document.querySelectorAll('.insp-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.getElementById('panelText').classList.add('hidden');
+    document.getElementById('panelSetup').classList.add('hidden');
+    document.getElementById('panelStickers').classList.add('hidden');
+    document.getElementById('panelDevice').classList.add('hidden');
+
+    if (tab === 'props') {
+      if (state.selected === 'text') {
+        document.getElementById('panelText').classList.remove('hidden');
+      } else {
+        document.getElementById('panelSetup').classList.remove('hidden');
+      }
+    } else if (tab === 'stickers') {
+      document.getElementById('panelStickers').classList.remove('hidden');
+    } else if (tab === 'device') {
+      document.getElementById('panelDevice').classList.remove('hidden');
+    }
+  }
+
+  function selectElement(el) {
+    state.selected = el;
+    document.getElementById('textEl').classList.toggle('selected', el === 'text');
+    document.getElementById('stickerEl').classList.toggle('selected', el === 'sticker');
+    document.getElementById('toolText').classList.toggle('active', el === 'text');
+    document.getElementById('toolStickers').classList.toggle('active', el === 'sticker');
+    document.getElementById('tabProps').textContent = el === 'text' ? 'Typography' : 'Label Setup';
+    if (el === 'sticker') {
+      setInspectorTab('stickers');
+    } else {
+      setInspectorTab('props');
+    }
+  }
+
+  function openStickersTab() {
+    selectElement('sticker');
+  }
+
+  function loadDoc(idx) {
+    state.currentDocIdx = idx;
+    const d = state.docs[idx];
+    document.getElementById('docTitle').value = d.title;
+    document.getElementById('textContent').textContent = d.text;
+    state.font = d.font;
+    state.fontSize = d.fontSize;
+    state.stickerId = d.stickerId;
+    document.getElementById('sessionDropdown').classList.remove('open');
+    renderFonts();
+    renderStickers();
+    renderSessionDropdown();
+    syncCanvas();
+  }
+
+  function duplicateAndNext() {
+    const cur = state.docs[state.currentDocIdx];
+    cur.title = document.getElementById('docTitle').value;
+    cur.text = document.getElementById('textContent').textContent.trim() || 'LABEL';
+    const nextNum = state.docs.length + 1;
+    const nextNames = ['Socks', 'Hoodies', 'Cables', 'Chargers', 'Spices'];
+    const sug = nextNames[(nextNum - 4 + nextNames.length) % nextNames.length] || `Copy ${nextNum}`;
+    const copy = {
+      title: `Drawer — ${sug}`,
+      text: sug.toUpperCase(),
+      stickerId: cur.stickerId,
+      font: cur.font,
+      fontSize: cur.fontSize
+    };
+    state.docs.push(copy);
+    loadDoc(state.docs.length - 1);
+    selectElement('text');
+    const tc = document.getElementById('textContent');
+    tc.focus();
+    const range = document.createRange();
+    range.selectNodeContents(tc);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    showToast(`Saved "${cur.title}" → Now editing #${nextNum} (start typing!)`);
+  }
+
+  function applyLayout(type) {
+    if (type === 'icon-title') {
+      state.stickerId = 'run';
+      document.getElementById('textContent').textContent = 'SHORTS';
+      state.font = 'Space Grotesk'; state.fontSize = 56;
+    } else if (type === 'title-only') {
+      state.stickerId = null;
+      document.getElementById('textContent').textContent = 'USB-C 100W';
+      state.font = 'JetBrains Mono'; state.fontSize = 44;
+    } else if (type === 'qr') {
+      state.stickerId = 'qr';
+      document.getElementById('textContent').textContent = 'GUEST WI-FI';
+      state.font = 'Bebas Neue'; state.fontSize = 58;
+    } else if (type === 'pantry') {
+      state.stickerId = 'leaf';
+      document.getElementById('textContent').textContent = 'Rolled Oats';
+      state.font = 'Playfair Display'; state.fontSize = 46;
+    }
+    selectElement('text');
+    renderFonts();
+    syncCanvas();
+  }
+
+  function setZoom(z) { state.zoom = Math.max(100, Math.min(360, z)); syncCanvas(); }
+  function stepZoom(d) { setZoom(state.zoom + d); }
+
+  function setAlign(al, btn) {
+    btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('textContent').style.textAlign = al;
+  }
+
+  function setCase(c, btn) {
+    btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tc = document.getElementById('textContent');
+    const raw = tc.textContent;
+    if (c === 'upper') tc.textContent = raw.toUpperCase();
+    else if (c === 'lower') tc.textContent = raw.toLowerCase();
+    else tc.textContent = raw.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  }
+
+  /* Add Google Font Flow */
+  let pendingFont = '';
+  function openFontModal() {
+    document.getElementById('fontModal').classList.add('open');
+    document.getElementById('gfontInput').focus();
+  }
+  function closeFontModal() { document.getElementById('fontModal').classList.remove('open'); }
+  function parseFontName(val) {
+    const m = val.match(/specimen\/([^/?#]+)/i);
+    const raw = m ? decodeURIComponent(m[1]).replace(/\+/g, ' ') : val.trim();
+    return raw;
+  }
+  function previewGoogleFont(rawVal) {
+    const name = parseFontName(rawVal);
+    pendingFont = name;
+    if (!name) return;
+    const id = 'dyn-gf-' + name.replace(/\s+/g, '-').toLowerCase();
+    if (!document.getElementById(id)) {
+      const link = document.createElement('link');
+      link.id = id; link.rel = 'stylesheet';
+      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name)}:wght@400;700&display=swap`;
+      document.head.appendChild(link);
+    }
+    const box = document.getElementById('gfontPreview');
+    box.style.fontFamily = `'${name}', sans-serif`;
+    box.textContent = `${name} · 44×16mm`;
+  }
+  function tryFontChip(name) {
+    document.getElementById('gfontInput').value = name;
+    previewGoogleFont(name);
+  }
+  function confirmAddFont() {
+    if (!pendingFont) { showToast('Enter a Google Font name or URL first'); return; }
+    if (!FONTS.find(f => f.name.toLowerCase() === pendingFont.toLowerCase())) {
+      FONTS.unshift({ name: pendingFont, tag: 'Custom', sample: 'SHORTS' });
+    }
+    setFont(pendingFont);
+    closeFontModal();
+    showToast(`Added "${pendingFont}" to your saved Google Fonts!`);
+  }
+
+  /* Corner Drag (Font Size) & Side Drag (Wrap Width) */
+  let dragMode = null, startX = 0, startSize = 56, startWidth = 220;
+  document.querySelectorAll('.handle-corner').forEach(h => {
+    h.addEventListener('mousedown', e => {
+      e.stopPropagation(); e.preventDefault();
+      dragMode = 'corner'; startX = e.clientX; startSize = state.fontSize;
+    });
+  });
+  document.querySelectorAll('.handle-side').forEach(h => {
+    h.addEventListener('mousedown', e => {
+      e.stopPropagation(); e.preventDefault();
+      dragMode = 'side'; startX = e.clientX;
+      startWidth = document.getElementById('textEl').offsetWidth;
+    });
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragMode) return;
+    const dx = e.clientX - startX;
+    if (dragMode === 'corner') {
+      state.fontSize = Math.max(20, Math.min(86, Math.round(startSize + dx * 0.28)));
+      syncCanvas();
+    } else if (dragMode === 'side') {
+      const tc = document.getElementById('textContent');
+      tc.classList.add('wrapped');
+      tc.style.width = Math.max(70, Math.min(340, startWidth + dx)) + 'px';
+    }
+  });
+  window.addEventListener('mouseup', () => { dragMode = null; });
+
+  /* Event Wiring */
+  document.getElementById('dupNextBtn').addEventListener('click', duplicateAndNext);
+  document.getElementById('sessionToggle').addEventListener('click', () => {
+    document.getElementById('sessionDropdown').classList.toggle('open');
+  });
+  document.getElementById('sizeSelect').addEventListener('change', e => {
+    state.sizeMm = e.target.value;
+    syncCanvas();
+    showToast(`Label size set to ${e.target.options[e.target.selectedIndex].text}`);
+  });
+  document.getElementById('ditherBtn').addEventListener('click', function() {
+    state.dither = !state.dither;
+    this.classList.toggle('active', state.dither);
+    document.getElementById('labelPaper').classList.toggle('dither-preview', state.dither);
+    document.getElementById('ditherBanner').classList.toggle('show', state.dither);
+  });
+  document.getElementById('copyMinus').addEventListener('click', () => {
+    state.copies = Math.max(1, state.copies - 1);
+    document.getElementById('copyVal').textContent = state.copies;
+  });
+  document.getElementById('copyPlus').addEventListener('click', () => {
+    state.copies = Math.min(20, state.copies + 1);
+    document.getElementById('copyVal').textContent = state.copies;
+  });
+  document.getElementById('printBtn').addEventListener('click', () => {
+    showToast(`Printing ${state.copies}× "${document.getElementById('docTitle').value}" to Phomemo D50…`);
+  });
+  document.getElementById('fontSizeSlider').addEventListener('input', e => {
+    state.fontSize = Number(e.target.value);
+    syncCanvas();
+  });
+  document.getElementById('gfontInput').addEventListener('input', e => previewGoogleFont(e.target.value));
+  document.getElementById('stickerSearch').addEventListener('input', renderStickers);
+  document.querySelectorAll('.cat-pill').forEach(p => {
+    p.addEventListener('click', () => {
+      document.querySelectorAll('.cat-pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      state.activeCat = p.dataset.cat;
+      renderStickers();
+    });
+  });
+  document.getElementById('stickerEl').addEventListener('click', e => { e.stopPropagation(); selectElement('sticker'); });
+  document.getElementById('textEl').addEventListener('click', e => { e.stopPropagation(); selectElement('text'); });
+  document.getElementById('canvasStage').addEventListener('click', e => {
+    if (e.target.id === 'canvasStage' || e.target.id === 'labelPaper') selectElement(null);
+  });
+  document.getElementById('canvasStage').addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      stepZoom(e.deltaY < 0 ? 15 : -15);
+    }
+  }, { passive: false });
+
+  renderFonts();
+  renderStickers();
+  renderSessionDropdown();
+  syncCanvas();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "id": "concept-c-focused-canvas",
+  "title": "Concept C: Focused Canvas + Floating Dock",
+  "description": "Minimal top bar + huge 260% label + inline selection micro-bar + FigJam-style floating bottom dock + collapsible floating right drawer.",
+  "content": {
+    "kind": "html",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/concept-c-focused-canvas-v02.html"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "v02 polished and verified visually at 1280x800 and on board overview."
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T18:49:37.201Z",
+  "updatedAt": "2026-12-09T18:51:57.211Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  }
+}

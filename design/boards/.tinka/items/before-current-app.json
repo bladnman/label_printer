@@ -1,0 +1,26 @@
+{
+  "id": "before-current-app",
+  "title": "Current App (Before)",
+  "description": "Current desktop editor screenshot showing 100% tiny label, cryptic icon-only top toolbar, and blank 480px right sidebar.",
+  "content": {
+    "kind": "image",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/before-current-app.jpg"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "Reference baseline screenshot.",
+    "updatedAt": 0
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T18:49:36.811Z",
+  "updatedAt": "2026-12-09T18:49:36.811Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  }
+}

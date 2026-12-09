@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phomemo D50 — 24 Curated Title Fonts Specimen Wall</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Exact live-verified Google Fonts CSS2 URL for all 24 curated title fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Anton&family=Six+Caps&family=Staatliches&family=Big+Shoulders+Display:wght@400..900&family=Teko:wght@400..700&family=Archivo+Black&family=Dela+Gothic+One&family=Rubik+Mono+One&family=Bungee&family=Unbounded:wght@400..900&family=Titan+One&family=Bangers&family=Luckiest+Guy&family=Modak&family=DynaPuff:wght@400..700&family=Shrikhand&family=Fredoka:wght@400..700&family=Black+Ops+One&family=Silkscreen:wght@400;700&family=Special+Elite&family=Permanent+Marker&family=Audiowide&family=Fraunces:wght@400..900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #f3f1ea;
+      --surface: #ffffff;
+      --surface-muted: #ebe7dc;
+      --ink: #161614;
+      --ink-soft: #56534b;
+      --ink-faint: #848075;
+      --border: #dcd7c9;
+      --border-strong: #c5beac;
+      --accent: #18181b;
+      --star: #d97706;
+      --star-bg: #fef3c7;
+      --star-border: #f59e0b;
+      --thermal-liner: #e7e5dd;
+      --focus: #2563eb;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle studio cutting-mat dot grid */
+    body {
+      background-image: radial-gradient(rgba(22, 22, 20, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+      min-height: 100vh;
+      padding-bottom: 72px;
+    }
+
+    /* Top studio header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(243, 241, 234, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .hw-pill {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .load-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #166534;
+      background: #dcfce7;
+      border: 1px solid #bbf7d0;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .load-badge.loading {
+      color: #854d0e;
+      background: #fef9c3;
+      border-color: #fde047;
+    }
+
+    .load-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Controls bar */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .preview-input-wrap {
+      flex: 1 1 300px;
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0 6px 0 12px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .preview-input-wrap:focus-within {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 3px rgba(22, 22, 20, 0.1);
+    }
+
+    .preview-input-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin-right: 10px;
+      white-space: nowrap;
+    }
+
+    #preview-text {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 9px 0;
+      min-width: 120px;
+    }
+
+    #preview-text::placeholder {
+      color: var(--ink-faint);
+      font-weight: 400;
+    }
+
+    .clear-btn {
+      border: none;
+      background: var(--surface-muted);
+      color: var(--ink-soft);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .clear-btn:hover {
+      background: var(--border);
+      color: var(--ink);
+    }
+
+    /* Accessible thermal 1-bit switch (native switch attribute + clean CSS fallback) */
+    .thermal-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 7px 12px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    .thermal-toggle:has(input:checked) {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .thermal-toggle input[type="checkbox"][switch] {
+      accent-color: #161614;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Custom switch visual fallback when native HTML switch attribute is unsupported */
+    .thermal-toggle input.switch-fallback {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: #cfc9ba;
+      position: relative;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .thermal-toggle input.switch-fallback::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.15s ease;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+    }
+
+    .thermal-toggle input.switch-fallback:checked {
+      background: #22c55e;
+    }
+
+    .thermal-toggle input.switch-fallback:checked::before {
+      transform: translateX(16px);
+    }
+
+    .thermal-toggle input:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .thermal-sub {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.72;
+    }
+
+    /* Filter & preset bar */
+    .subbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin-right: 4px;
+    }
+
+    .chip {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-soft);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .chip.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+
+    .chip.preset {
+      background: var(--surface-muted);
+      border-color: transparent;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+    }
+
+    .chip.preset:hover {
+      background: var(--border);
+    }
+
+    .chip.star-filter.active {
+      background: var(--star);
+      border-color: var(--star);
+      color: #fff;
+    }
+
+    .copy-picks-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 650;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .copy-picks-btn:hover {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    /* Main specimen layout */
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 24px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    .bucket-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bucket-section.hidden {
+      display: none;
+    }
+
+    .bucket-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 8px;
+    }
+
+    .bucket-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bucket-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-faint);
+    }
+
+    .bucket-header h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .bucket-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 1120px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+      .topbar-inner { padding: 12px 14px; }
+      main { padding: 16px 14px 0; }
+    }
+
+    /* Specimen card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 1px 2px rgba(22, 22, 20, 0.04);
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 6px 18px rgba(22, 22, 20, 0.07);
+    }
+
+    .card.starred {
+      border-color: var(--star-border);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+    }
+
+    .card.hidden {
+      display: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .font-id {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .font-name {
+      font-size: 14.5px;
+      font-weight: 750;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .weight-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      background: var(--surface-muted);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .weight-select {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface-muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+
+    .caps-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      border: 1px solid var(--border-strong);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Pick / Star checkbox */
+    .star-pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--ink-soft);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+      transition: all 0.12s ease;
+    }
+
+    .star-pick:hover {
+      border-color: var(--star-border);
+      color: var(--ink);
+    }
+
+    .star-pick:has(input:checked) {
+      background: var(--star-bg);
+      border-color: var(--star-border);
+      color: #92400e;
+    }
+
+    .star-pick input {
+      accent-color: var(--star);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Realistic Phomemo D50 44x16mm thermal label tray */
+    .label-tray {
+      background: var(--thermal-liner);
+      border-radius: 10px;
+      padding: 11px 12px 9px;
+      position: relative;
+      border: 1px dashed #c8c3b4;
+    }
+
+    .label-ruler {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      color: #7c7769;
+      margin-bottom: 6px;
+      letter-spacing: 0.03em;
+    }
+
+    .d50-sticker {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 44 / 16;
+      background: #ffffff;
+      border-radius: 7px;
+      border: 1px solid rgba(22, 22, 20, 0.16);
+      box-shadow: 0 2px 5px rgba(22, 22, 20, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4% 4.5%;
+    }
+
+    .sticker-vector {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000000;
+      text-align: center;
+      white-space: nowrap;
+      line-height: 1;
+      overflow: hidden;
+      user-select: text;
+    }
+
+    .sticker-canvas {
+      display: none;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    body.thermal-1bit .d50-sticker {
+      padding: 0;
+      background: #ffffff;
+      border-color: #161614;
+    }
+
+    body.thermal-1bit .sticker-vector {
+      display: none;
+    }
+
+    body.thermal-1bit .sticker-canvas {
+      display: block;
+    }
+
+    /* Card metadata footer */
+    .card-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .vibe {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    .thermal-note {
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--ink-soft);
+    }
+
+    .empty-state {
+      display: none;
+      text-align: center;
+      padding: 56px 24px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--ink-soft);
+    }
+
+    .empty-state.visible {
+      display: block;
+    }
+
+    footer {
+      max-width: 1440px;
+      margin: 44px auto 0;
+      padding: 18px 24px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-row">
+        <div class="brand">
+          <div class="brand-mark">D50</div>
+          <h1>24 Curated Title Fonts — Specimen Wall</h1>
+          <span class="hw-pill">Phomemo D50 · 44×16mm · 203 DPI (352×128 dots)</span>
+        </div>
+        <div class="status-group">
+          <span id="load-badge" class="load-badge loading">
+            <span class="load-dot"></span>
+            <span id="load-badge-text">Loading 24 Google Fonts…</span>
+          </span>
+          <button id="copy-picks-btn" class="copy-picks-btn" type="button">Copy Starred (<span id="picked-count">0</span>)</button>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="preview-input-wrap">
+          <label for="preview-text" class="preview-input-label">Live Label</label>
+          <input id="preview-text" type="text" placeholder="Type any word (e.g. short, CABLES, SPICY RAMEN)…" autocomplete="off" spellcheck="false">
+          <button id="clear-preview" class="clear-btn" type="button">Reset</button>
+        </div>
+
+        <label class="thermal-toggle" for="thermal-mode">
+          <input id="thermal-mode" type="checkbox" switch>
+          <span>1-Bit Thermal Preview</span>
+          <span class="thermal-sub">352×128px · 0/1</span>
+        </label>
+      </div>
+
+      <div class="subbar-row">
+        <div class="chip-group" role="group" aria-label="Category filters">
+          <span class="chip-label">Filter</span>
+          <button class="chip active" data-filter="all" type="button">All (24)</button>
+          <button class="chip" data-filter="Tall & Condensed" type="button">Tall &amp; Condensed (6)</button>
+          <button class="chip" data-filter="Short & Fat" type="button">Short &amp; Fat (6)</button>
+          <button class="chip" data-filter="Funny & Playful" type="button">Funny &amp; Playful (6)</button>
+          <button class="chip" data-filter="Curious & Odd" type="button">Curious &amp; Odd (6)</button>
+          <button class="chip star-filter" data-filter="starred" type="button">★ Starred (<span id="filter-star-count">0</span>)</button>
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Quick preview words">
+          <span class="chip-label">Try</span>
+          <button class="chip preset" data-preset="" type="button">Sample Labels</button>
+          <button class="chip preset" data-preset="short" type="button">short</button>
+          <button class="chip preset" data-preset="SPICY RAMEN" type="button">SPICY RAMEN</button>
+          <button class="chip preset" data-preset="USB-C 100W" type="button">USB-C 100W</button>
+          <button class="chip preset" data-preset="DO NOT EAT" type="button">DO NOT EAT</button>
+          <button class="chip preset" data-preset="MYSTERY BOX" type="button">MYSTERY BOX</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="wall-root"></main>
+
+  <div id="empty-state" class="empty-state" style="max-width: 640px; margin: 28px auto 0;">
+    No fonts match this filter yet. Check the <strong>★ Pick</strong> box on any cards to build your shortlist.
+  </div>
+
+  <footer>
+    <span>Curated for 1-bit monochrome thermal printing — zero color-only COLRv1 fonts, zero fragile hairline strokes.</span>
+    <span>Excludes the 10 built-in fonts (Inter, Roboto, Open Sans, Lato, Montserrat, Oswald, Playfair Display, Merriweather, Roboto Mono, Source Code Pro).</span>
+  </footer>
+
+  <script>
+    // Progressive enhancement fallback for native <input type="checkbox" switch>
+    (function setupSwitchFallback() {
+      const el = document.getElementById('thermal-mode');
+      if (el && !('switch' in HTMLInputElement.prototype)) {
+        el.setAttribute('role', 'switch');
+        el.classList.add('switch-fallback');
+      }
+    })();
+
+    const CATEGORIES = [
+      {
+        id: "Tall & Condensed",
+        index: "01",
+        desc: "Punchy narrow silhouettes that keep long titles huge and readable on 44×16mm tape."
+      },
+      {
+        id: "Short & Fat",
+        index: "02",
+        desc: "Squat, wide, brick-heavy badge and headline faces built for maximum 1-bit ink punch."
+      },
+      {
+        id: "Funny & Playful",
+        index: "03",
+        desc: "Comic, blobby, bouncy, and retro-groovy sticker fonts packed with personality."
+      },
+      {
+        id: "Curious & Odd",
+        index: "04",
+        desc: "Stencil, 8-bit pixel, inked typewriter, Sharpie marker, sci-fi techno, and wonky artisan craft."
+      }
+    ];
+
+    const FONTS = [
+      {
+        family: "Bebas Neue",
+        category: "Tall & Condensed",
+        vibe: "Crisp tall poster caps with clean authority",
+        sampleLabel: "ESPRESSO BEANS",
+        css2Family: "Bebas+Neue",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Uniform medium-bold vertical stems stay razor-sharp at 24–72px; fits 14–18 chars huge on 44×16mm without crowding."
+      },
+      {
+        family: "Anton",
+        category: "Tall & Condensed",
+        vibe: "Ultra-heavy compressed billboard impact headline",
+        sampleLabel: "DO NOT OPEN",
+        css2Family: "Anton",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Dense ink coverage burns solid black at 203 DPI; keep ≥ 26px so tight inner counters in A/O/R stay open in 1-bit."
+      },
+      {
+        family: "Six Caps",
+        category: "Tall & Condensed",
+        vibe: "Skyscraper ultra-compressed vertical showstopper",
+        sampleLabel: "EMERGENCY CHARGERS",
+        css2Family: "Six+Caps",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Extreme narrow width lets 18–24 char phrases print full-height; use 42–80px so vertical strokes stay ≥ 3 thermal dots wide."
+      },
+      {
+        family: "Staatliches",
+        category: "Tall & Condensed",
+        vibe: "Playful Bauhaus ticket-stub clipped geometric caps",
+        sampleLabel: "TICKET STUB 04",
+        css2Family: "Staatliches",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Zero delicate curves or hairlines; geometric flat cuts and open counters reproduce crisply even at 22px on 16mm tape."
+      },
+      {
+        family: "Big Shoulders Display",
+        category: "Tall & Condensed",
+        vibe: "Architectural squared-off Chicago poster condensed",
+        sampleLabel: "GARAGE TOOLS",
+        css2Family: "Big+Shoulders+Display:wght@400..900",
+        weights: [400, 500, 600, 700, 800, 900],
+        defaultWeight: 800,
+        uppercaseOnly: false,
+        thermalNote: "Variable weight 400–900; 700–900 prints with punchy squared corners while 400–600 handles longer multi-word labels cleanly."
+      },
+      {
+        family: "Teko",
+        category: "Tall & Condensed",
+        vibe: "Squared industrial crate and gear-tag display",
+        sampleLabel: "HDMI 2.1 - 8K",
+        css2Family: "Teko:wght@400..700",
+        weights: [400, 500, 600, 700],
+        defaultWeight: 600,
+        uppercaseOnly: false,
+        thermalNote: "Flat-sided rectangular geometry aligns cleanly to the 203 DPI pixel grid; weight 500–700 shines on cable and hardware tags."
+      },
+      {
+        family: "Archivo Black",
+        category: "Short & Fat",
+        vibe: "Sledgehammer wide industrial grotesk stamp",
+        sampleLabel: "HEAVY DUTY",
+        css2Family: "Archivo+Black",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Thick monoline strokes with generous counters make this virtually indestructible in 1-bit monochrome at every label size."
+      },
+      {
+        family: "Dela Gothic One",
+        category: "Short & Fat",
+        vibe: "Ultra-squat flat-top Japanese poster heavy",
+        sampleLabel: "SPICY RAMEN",
+        css2Family: "Dela+Gothic+One",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Massive low-slung horizontal weight turns short 1–2 word titles into unmistakable block stickers; keep ≥ 26px for clean counters."
+      },
+      {
+        family: "Rubik Mono One",
+        category: "Short & Fat",
+        vibe: "Chunky rounded-block monospace tape badge",
+        sampleLabel: "SHORT",
+        css2Family: "Rubik+Mono+One",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Wide fixed-width blocks evoke embossed Dymo tape; best for short 4–9 char punchy words so letters stay giant on 44mm width."
+      },
+      {
+        family: "Bungee",
+        category: "Short & Fat",
+        vibe: "Stout urban street-sign solid block capitals",
+        sampleLabel: "HOT SAUCE",
+        css2Family: "Bungee",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Engineered for bold signage with heavy even weight and open inner apertures; prints like crisp matte vinyl lettering."
+      },
+      {
+        family: "Unbounded",
+        category: "Short & Fat",
+        vibe: "Ultra-wide futuristic neo-geometric heavy",
+        sampleLabel: "USB-C 100W",
+        css2Family: "Unbounded:wght@400..900",
+        weights: [400, 500, 600, 700, 800, 900],
+        defaultWeight: 800,
+        uppercaseOnly: false,
+        thermalNote: "Wide squat proportions fit horizontal 44×16mm strips naturally; 700–900 delivers bold tech presence with crisp numerals."
+      },
+      {
+        family: "Titan One",
+        category: "Short & Fat",
+        vibe: "Inflated plump retro-pop chunky display",
+        sampleLabel: "COOKIE JAR",
+        css2Family: "Titan+One",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Soft bloated curves and zero thin hairlines translate into cheerful, thick 1-bit ink silhouettes at 28–64px."
+      },
+      {
+        family: "Bangers",
+        category: "Funny & Playful",
+        vibe: "Explosive classic comic-book action shout",
+        sampleLabel: "DO NOT EAT!",
+        css2Family: "Bangers",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Bold slanted strokes and generous letter spacing stay sharp on 203 DPI thermal paper; slightly narrow so loud phrases fit easily."
+      },
+      {
+        family: "Luckiest Guy",
+        category: "Funny & Playful",
+        vibe: "Goofy 1950s hand-lettered heavy cartoon caps",
+        sampleLabel: "DAD'S SNACKS",
+        css2Family: "Luckiest+Guy",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Ultra-bold playful shapes have zero fragile terminals; tiny inner loops stay readable down to ~26px on 16mm labels."
+      },
+      {
+        family: "Modak",
+        category: "Funny & Playful",
+        vibe: "Ridiculous puffy marshmallow blob lettering",
+        sampleLabel: "SQUISHY BIN",
+        css2Family: "Modak",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Puffy low-contrast ink blobs read like bold rubber stamps in 1-bit; give a little extra height (36–68px) for maximum comic charm."
+      },
+      {
+        family: "DynaPuff",
+        category: "Funny & Playful",
+        vibe: "Bouncy squishy bubble-gum sticker type",
+        sampleLabel: "Cat Treats",
+        css2Family: "DynaPuff:wght@400..700",
+        weights: [400, 500, 600, 700],
+        defaultWeight: 600,
+        uppercaseOnly: false,
+        thermalNote: "Variable 400–700 bubbly strokes with lively uneven rhythm; 600–700 prints super clean and legible in mixed case on 16mm tape."
+      },
+      {
+        family: "Shrikhand",
+        category: "Funny & Playful",
+        vibe: "Groovy 70s bold retro italic swirl",
+        sampleLabel: "Groovy Tea",
+        css2Family: "Shrikhand",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Chunky flared italic strokes keep vintage flair without vanishing hairlines; works best at 30–60px with slight right padding for slant."
+      },
+      {
+        family: "Fredoka",
+        category: "Funny & Playful",
+        vibe: "Plush friendly rounded everyday sticker sans",
+        sampleLabel: "Craft Drawer",
+        css2Family: "Fredoka:wght@400..700",
+        weights: [400, 500, 600, 700],
+        defaultWeight: 600,
+        uppercaseOnly: false,
+        thermalNote: "Smooth rounded terminals and wide open counters print impeccably from 18px to 68px; 600–700 is the sweet spot for title stickers."
+      },
+      {
+        family: "Black Ops One",
+        category: "Curious & Odd",
+        vibe: "Military ammo-crate cut-out stencil lettering",
+        sampleLabel: "TOP SECRET",
+        css2Family: "Black+Ops+One",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Generous stencil gaps stay crisp and never bleed shut at 203 DPI (≥ 24px); both uppercase and stencil lowercase print cleanly."
+      },
+      {
+        family: "Silkscreen",
+        category: "Curious & Odd",
+        vibe: "Razor-sharp 8-bit retro arcade pixel bitmap",
+        sampleLabel: "GAME CARTS",
+        css2Family: "Silkscreen:wght@400;700",
+        weights: [400, 700],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Built for hard pixel grids so 1-bit monochrome thermal printing looks 100% native; both 400 and 700 stay crisp with zero blur."
+      },
+      {
+        family: "Special Elite",
+        category: "Curious & Odd",
+        vibe: "Inked vintage grunge typewriter dossier stamp",
+        sampleLabel: "MYSTERY BOX",
+        css2Family: "Special+Elite",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Organic distressed ink edges survive 1-bit thresholding as authentic analog speckle; keep ≥ 26px so textured strokes stay solid."
+      },
+      {
+        family: "Permanent Marker",
+        category: "Curious & Odd",
+        vibe: "Thick Sharpie hand-scrawled storage bin label",
+        sampleLabel: "MISC CABLES",
+        css2Family: "Permanent+Marker",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: true,
+        thermalNote: "Broad felt-tip strokes burn dark and solid in 1-bit monochrome, capturing authentic hand-labeled charm straight off the thermal roll."
+      },
+      {
+        family: "Audiowide",
+        category: "Curious & Odd",
+        vibe: "Cyberpunk sci-fi squared-curve techno display",
+        sampleLabel: "NAS SERVER",
+        css2Family: "Audiowide",
+        weights: [400],
+        defaultWeight: 400,
+        uppercaseOnly: false,
+        thermalNote: "Uniform tubular strokes and flat-sided geometry look razor-sharp in 1-bit black; awesome for tech racks, drives, and power bricks."
+      },
+      {
+        family: "Fraunces",
+        category: "Curious & Odd",
+        vibe: "Wonky plump soft-serif artisan apothecary display",
+        sampleLabel: "Sourdough",
+        css2Family: "Fraunces:wght@400..900",
+        weights: [400, 500, 600, 700, 800, 900],
+        defaultWeight: 800,
+        uppercaseOnly: false,
+        thermalNote: "Chunky ball terminals and eccentric soft curves shine at weight 700–900 (≥ 28px), keeping secondary strokes thick enough for thermal."
+      }
+    ];
+
+    const STORAGE_KEY = 'd50-curated-font-picks-v1';
+    const state = {
+      customText: '',
+      filter: 'all',
+      thermal1Bit: false,
+      starred: new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')),
+      weights: Object.fromEntries(FONTS.map(f => [f.family, f.defaultWeight]))
+    };
+
+    const D50_W = 352; // 44mm @ 203 DPI (~8 dots/mm)
+    const D50_H = 128; // 16mm @ 203 DPI (~8 dots/mm)
+
+    const measureCanvas = document.createElement('canvas');
+    const measureCtx = measureCanvas.getContext('2d');
+
+    function fitFontSize(ctx, text, family, weight, maxW, maxH) {
+      let size = Math.min(86, maxH * 0.88);
+      const minSize = 16;
+      while (size > minSize) {
+        ctx.font = `${weight} ${size}px "${family}", sans-serif`;
+        const m = ctx.measureText(text);
+        const w = m.width;
+        const ascent = m.actualBoundingBoxAscent || size * 0.75;
+        const descent = m.actualBoundingBoxDescent || size * 0.2;
+        const h = ascent + descent;
+        if (w <= maxW && h <= maxH) {
+          return { size, ascent, descent };
+        }
+        size -= 1.5;
+      }
+      ctx.font = `${weight} ${minSize}px "${family}", sans-serif`;
+      const m = ctx.measureText(text);
+      return {
+        size: minSize,
+        ascent: m.actualBoundingBoxAscent || minSize * 0.75,
+        descent: m.actualBoundingBoxDescent || minSize * 0.2
+      };
+    }
+
+    function renderCardSticker(cardEl, fontObj) {
+      const text = state.customText.trim() || fontObj.sampleLabel;
+      const weight = state.weights[fontObj.family] || fontObj.defaultWeight;
+      const vectorEl = cardEl.querySelector('.sticker-vector');
+      const canvasEl = cardEl.querySelector('.sticker-canvas');
+      const stickerBox = cardEl.querySelector('.d50-sticker');
+
+      // Always update vector view (fitted to live rendered sticker box)
+      const boxRect = stickerBox.getBoundingClientRect();
+      const availW = Math.max(180, (boxRect.width || 352) * 0.88);
+      const availH = Math.max(60, (boxRect.height || 128) * 0.74);
+      const vFit = fitFontSize(measureCtx, text, fontObj.family, weight, availW, availH);
+
+      vectorEl.style.fontFamily = `"${fontObj.family}", sans-serif`;
+      vectorEl.style.fontWeight = String(weight);
+      vectorEl.style.fontSize = `${Math.round(vFit.size)}px`;
+      vectorEl.textContent = text;
+
+      // Render authentic 352x128 1-bit monochrome thermal bitmap
+      const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, D50_W, D50_H);
+
+      const tFit = fitFontSize(ctx, text, fontObj.family, weight, D50_W * 0.88, D50_H * 0.74);
+      ctx.fillStyle = '#000000';
+      ctx.font = `${weight} ${tFit.size}px "${fontObj.family}", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      const baselineY = (D50_H + tFit.ascent - tFit.descent) / 2;
+      ctx.fillText(text, D50_W / 2, baselineY);
+
+      // Hard 1-bit monochrome threshold (203 DPI thermal head: dot ON or OFF, zero grays)
+      const img = ctx.getImageData(0, 0, D50_W, D50_H);
+      const data = img.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const bit = lum < 145 ? 0 : 255;
+        data[i] = bit;
+        data[i + 1] = bit;
+        data[i + 2] = bit;
+        data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function buildWall() {
+      const root = document.getElementById('wall-root');
+      root.innerHTML = '';
+
+      for (const cat of CATEGORIES) {
+        const section = document.createElement('section');
+        section.className = 'bucket-section';
+        section.dataset.category = cat.id;
+
+        section.innerHTML = `
+          <div class="bucket-header">
+            <div class="bucket-title-wrap">
+              <span class="bucket-index">${cat.index}</span>
+              <h2>${cat.id}</h2>
+              <p class="bucket-desc">${cat.desc}</p>
+            </div>
+          </div>
+          <div class="grid"></div>
+        `;
+
+        const grid = section.querySelector('.grid');
+        const bucketFonts = FONTS.filter(f => f.category === cat.id);
+
+        for (const fontObj of bucketFonts) {
+          const card = document.createElement('article');
+          card.className = 'card' + (state.starred.has(fontObj.family) ? ' starred' : '');
+          card.dataset.family = fontObj.family;
+          card.dataset.category = fontObj.category;
+
+          const hasMultiWeight = fontObj.weights.length > 1;
+          const weightControl = hasMultiWeight
+            ? `<select class="weight-select" aria-label="Weight for ${fontObj.family}">
+                ${fontObj.weights.map(w => `<option value="${w}" ${w === fontObj.defaultWeight ? 'selected' : ''}>w${w}</option>`).join('')}
+              </select>`
+            : `<span class="weight-pill">w${fontObj.defaultWeight}</span>`;
+
+          const capsTag = fontObj.uppercaseOnly
+            ? `<span class="caps-badge" title="All-caps display face">CAPS</span>`
+            : '';
+
+          card.innerHTML = `
+            <div class="card-top">
+              <div class="font-id">
+                <span class="font-name">${fontObj.family}</span>
+                ${weightControl}
+                ${capsTag}
+              </div>
+              <label class="star-pick">
+                <input type="checkbox" ${state.starred.has(fontObj.family) ? 'checked' : ''} aria-label="Star ${fontObj.family}">
+                <span>★ Pick</span>
+              </label>
+            </div>
+
+            <div class="label-tray">
+              <div class="label-ruler">
+                <span>44 × 16 mm</span>
+                <span>D50 · 203 DPI</span>
+              </div>
+              <div class="d50-sticker">
+                <div class="sticker-vector"></div>
+                <canvas class="sticker-canvas" width="${D50_W}" height="${D50_H}"></canvas>
+              </div>
+            </div>
+
+            <div class="card-meta">
+              <div class="vibe">${fontObj.vibe}</div>
+              <div class="thermal-note">${fontObj.thermalNote}</div>
+            </div>
+          `;
+
+          // Star toggle
+          const checkbox = card.querySelector('.star-pick input');
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              state.starred.add(fontObj.family);
+              card.classList.add('starred');
+            } else {
+              state.starred.delete(fontObj.family);
+              card.classList.remove('starred');
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.starred]));
+            updateStarCounts();
+            if (state.filter === 'starred') applyFilters();
+          });
+
+          // Weight change
+          const wSel = card.querySelector('.weight-select');
+          if (wSel) {
+            wSel.addEventListener('change', () => {
+              state.weights[fontObj.family] = Number(wSel.value);
+              renderCardSticker(card, fontObj);
+            });
+          }
+
+          grid.appendChild(card);
+        }
+
+        root.appendChild(section);
+      }
+    }
+
+    function renderAllStickers() {
+      document.querySelectorAll('.card').forEach(card => {
+        const fontObj = FONTS.find(f => f.family === card.dataset.family);
+        if (fontObj) renderCardSticker(card, fontObj);
+      });
+    }
+
+    function updateStarCounts() {
+      const n = state.starred.size;
+      document.getElementById('picked-count').textContent = String(n);
+      document.getElementById('filter-star-count').textContent = String(n);
+    }
+
+    function applyFilters() {
+      let visibleCount = 0;
+      document.querySelectorAll('.bucket-section').forEach(section => {
+        const cards = [...section.querySelectorAll('.card')];
+        let sectionVisible = 0;
+        for (const card of cards) {
+          const catMatch = state.filter === 'all' || state.filter === card.dataset.category;
+          const starMatch = state.filter !== 'starred' || state.starred.has(card.dataset.family);
+          const show = (state.filter === 'starred') ? starMatch : catMatch;
+          card.classList.toggle('hidden', !show);
+          if (show) {
+            sectionVisible++;
+            visibleCount++;
+          }
+        }
+        section.classList.toggle('hidden', sectionVisible === 0);
+      });
+      document.getElementById('empty-state').classList.toggle('visible', visibleCount === 0);
+      renderAllStickers();
+    }
+
+    // Wire up controls
+    const previewInput = document.getElementById('preview-text');
+    previewInput.addEventListener('input', () => {
+      state.customText = previewInput.value;
+      renderAllStickers();
+    });
+
+    document.getElementById('clear-preview').addEventListener('click', () => {
+      previewInput.value = '';
+      state.customText = '';
+      renderAllStickers();
+      previewInput.focus();
+    });
+
+    document.getElementById('thermal-mode').addEventListener('change', (e) => {
+      state.thermal1Bit = e.target.checked;
+      document.body.classList.toggle('thermal-1bit', state.thermal1Bit);
+      renderAllStickers();
+    });
+
+    document.querySelectorAll('.chip[data-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.chip[data-filter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.filter = btn.dataset.filter;
+        applyFilters();
+      });
+    });
+
+    document.querySelectorAll('.chip[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.preset;
+        previewInput.value = val;
+        state.customText = val;
+        renderAllStickers();
+      });
+    });
+
+    document.getElementById('copy-picks-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('copy-picks-btn');
+      const picks = [...state.starred];
+      const payload = picks.length
+        ? JSON.stringify(picks, null, 2)
+        : JSON.stringify(FONTS.map(f => f.family), null, 2);
+      try {
+        await navigator.clipboard.writeText(payload);
+        const orig = btn.innerHTML;
+        btn.textContent = picks.length ? `Copied ${picks.length} Picks!` : 'Copied All 24!';
+        setTimeout(() => { btn.innerHTML = orig; updateStarCounts(); }, 1500);
+      } catch {
+        prompt('Copy font list:', payload);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      renderAllStickers();
+    });
+
+    // Init + explicitly load all 24 Google Fonts before final fit
+    buildWall();
+    updateStarCounts();
+    renderAllStickers();
+
+    (async function ensureAllFontsLoaded() {
+      const badge = document.getElementById('load-badge');
+      const badgeText = document.getElementById('load-badge-text');
+      const results = await Promise.all(FONTS.map(async (f) => {
+        try {
+          const sample = (f.sampleLabel || 'ABC') + ' ABCabc123';
+          const loadedFaces = await document.fonts.load(`${f.defaultWeight} 48px "${f.family}"`, sample);
+          return loadedFaces.length > 0;
+        } catch {
+          return false;
+        }
+      }));
+      await document.fonts.ready;
+      const loadedCount = results.filter(Boolean).length;
+      badge.classList.toggle('loading', loadedCount < FONTS.length);
+      badgeText.textContent = `${loadedCount} / ${FONTS.length} Google Fonts loaded`;
+      window.__FONTS_LOADED_COUNT__ = loadedCount;
+      renderAllStickers();
+    })();
+  </script>
+</body>
+</html>

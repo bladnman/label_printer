@@ -1,0 +1,25 @@
+{
+  "id": "concept-a-studio-bench",
+  "title": "Concept A: Studio Bench",
+  "description": "Refined grouped labeled toolbar + prominent Duplicate & Next + smart never-blank right inspector + auto-fit 240% canvas.",
+  "content": {
+    "kind": "html",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/concept-a-studio-bench-v01.html"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "Verified visually at 1280x800 and on board overview."
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T18:49:36.936Z",
+  "updatedAt": "2026-12-09T18:51:56.922Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  }
+}

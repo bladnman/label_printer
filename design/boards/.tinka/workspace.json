@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "workspace-46da0434-18de-4a54-b640-bcb8a0fbcd03",
+  "revision": 45,
+  "createdAt": "2026-12-09T18:43:24.927Z",
+  "updatedAt": "2026-12-09T19:18:15.280Z",
+  "resourceRoots": {
+    "legacy": {
+      "path": ".."
+    },
+    "assets": {
+      "path": "../assets"
+    }
+  },
+  "homeBoardIds": [
+    "editor-ux-concepts"
+  ],
+  "recentOperations": [
+    {
+      "operationId": "45196d14-9b01-4427-a5f5-a8ffc38b7b16",
+      "fingerprint": "e4c6d98d218a157b984823b8b4e8bb6499bb648fbf2e69e82647bde1b054b630",
+      "response": {
+        "revision": 38,
+        "result": {
+          "itemId": "concept-b-batch-strip"
+        }
+      }
+    }
+  ],
+  "movementHistoryKey": "22705cd2e94ccde5090c71c09c959c0ede3e304334be2042add0bdeb8f3258ec"
+}

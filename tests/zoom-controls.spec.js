@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
  * Zoom Controls Tests
  *
  * Tests zoom in, zoom out, reset, and zoom-to-fit behavior.
- * ZOOM constants from constants.js: MIN=0.25 (25%), MAX=3 (300%), STEP=0.25 (25%)
+ * ZOOM constants from constants.js: MIN=0.25 (25%), MAX=6 (600%), STEP=0.25 (25%)
  */
 
 test.describe('Zoom controls', () => {
@@ -115,9 +115,9 @@ test.describe('Zoom controls', () => {
     const text = await zoomLevel.textContent();
     expect(text).toMatch(/^\d+%$/);
     const zoomValue = parseInt(text, 10);
-    // Zoom should be within the valid range (25% - 300%)
+    // Zoom should be within the valid range (25% - 600%)
     expect(zoomValue).toBeGreaterThanOrEqual(25);
-    expect(zoomValue).toBeLessThanOrEqual(300);
+    expect(zoomValue).toBeLessThanOrEqual(600);
   });
 
   test('Zoom level display updates after zoom actions', async ({ page }) => {
@@ -171,7 +171,7 @@ test.describe('Zoom controls', () => {
     await expect(zoomLevel).toHaveText('25%');
   });
 
-  test('Zoom does not go above maximum (300%)', async ({ page }) => {
+  test('Zoom does not go above maximum (600%)', async ({ page }) => {
     const zoomLevel = page.locator('#zoom-level');
     const zoomInBtn = page.locator('#zoom-in');
 
@@ -180,18 +180,18 @@ test.describe('Zoom controls', () => {
     await expect(zoomLevel).toHaveText('100%');
 
     // Click zoom in enough times to reach and attempt to exceed the maximum
-    // From 100%, 8 clicks => 300%. A 9th click should stay at 300%.
-    for (let i = 0; i < 8; i++) {
+    // From 100%, 20 clicks => 600%. A 21st click should stay at 600%.
+    for (let i = 0; i < 20; i++) {
       await zoomInBtn.click();
     }
-    await expect(zoomLevel).toHaveText('300%');
+    await expect(zoomLevel).toHaveText('600%');
 
-    // One more click should not go above 300%
+    // One more click should not go above 600%
     await zoomInBtn.click();
-    await expect(zoomLevel).toHaveText('300%');
+    await expect(zoomLevel).toHaveText('600%');
 
-    // Additional clicks should still stay at 300%
+    // Additional clicks should still stay at 600%
     await zoomInBtn.click();
-    await expect(zoomLevel).toHaveText('300%');
+    await expect(zoomLevel).toHaveText('600%');
   });
 });

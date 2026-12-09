@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "dryRun": false,
+  "boards": [],
+  "skipped": [],
+  "errors": [],
+  "identityMap": {
+    "boards": {},
+    "items": {},
+    "placements": {}
+  },
+  "sourceFilesUnchanged": true,
+  "resourcesMoved": false,
+  "id": "migration-96cfefa2a5c6227a7d66dd4618147b6a",
+  "createdAt": "2026-12-09T18:43:24.928Z",
+  "revision": 1,
+  "backups": {}
+}

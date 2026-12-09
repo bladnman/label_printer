@@ -1,0 +1,26 @@
+{
+  "id": "sticker-stroke-lab",
+  "title": "Sticker & Stroke-Weight Lab",
+  "description": "Interactive Phomemo D50 monochrome sticker & stroke-weight comparison lab: live dynamic stroke presets (Thin 1.5 to Heavy 3.5 + Filled), padded viewBox edge check, OpenMoji dedupe audit, and Phosphor / Fluent High Contrast / Game / Simple Icons pack comparisons.",
+  "content": {
+    "kind": "html",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/sticker-lab-v01.html"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "Interactive Sticker & Stroke-Weight Lab verified and ready for review.",
+    "updatedAt": 0
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T19:18:14.563Z",
+  "updatedAt": "2026-12-09T19:18:14.563Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  }
+}

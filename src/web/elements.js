@@ -38,7 +38,19 @@ export function createTextElement(text = 'Text', options = {}) {
     clipOverflow: options.clipOverflow ?? false,   // true = clip text at box boundary
     autoScale: options.autoScale ?? false,         // true = auto-fit text to box size
     lineHeight: options.lineHeight ?? 1.2,         // line height multiplier (e.g. 1.2 = 120%)
+    textSizingMode: options.textSizingMode ?? 'auto', // 'auto' (hug text) | 'fixed-width' (manual wrap width)
   };
+}
+
+/**
+ * Resolve text sizing mode with backwards compatibility for saved labels
+ * lacking the field.
+ * @param {object} element
+ * @returns {'auto'|'fixed-width'}
+ */
+export function getTextSizingMode(element) {
+  if (element?.textSizingMode === 'fixed-width') return 'fixed-width';
+  return 'auto';
 }
 
 /**
@@ -124,11 +136,17 @@ export function createShapeElement(shapeType = 'rectangle', options = {}) {
 }
 
 /**
- * Create an icon element
- * @param {Object} iconData - Icon object from icon-pack { name, category, tags, paths }
+ * Create an icon / sticker element (supports all 8 lazy-loaded sticker packs + legacy Tabler icons)
+ * @param {Object} iconData - Sticker object from sticker-loader or legacy icon-pack
  * @param {object} options - Position, size, and rendering options
  */
 export function createIconElement(iconData, options = {}) {
+  const packId = options.packId ?? iconData.packId ?? 'tabler';
+  const defaultStroke = packId === 'tabler' ? 2.75 : (packId === 'openmoji' ? 3.5 : null);
+  const defaultStyle = packId === 'phosphor'
+    ? 'bold'
+    : (packId === 'health' ? 'filled' : 'outline');
+
   return {
     id: generateId(),
     type: 'icon',
@@ -138,22 +156,31 @@ export function createIconElement(iconData, options = {}) {
     width: options.width ?? 80,
     height: options.height ?? 80,
     rotation: options.rotation ?? 0,
-    // Icon-specific
-    iconName: iconData.name,
-    iconCategory: iconData.category,
-    iconPaths: iconData.paths,
+    lockAspectRatio: options.lockAspectRatio ?? true,
+    // Unified sticker fields
+    packId,
+    stickerId: iconData.id || iconData.name,
+    strokeWidth: options.strokeWidth !== undefined ? options.strokeWidth : defaultStroke,
+    svgMarkup: options.svgMarkup ?? iconData.svgMarkup ?? null,
+    // Legacy / Tabler-compatible fields
+    iconName: iconData.name || iconData.id,
+    iconCategory: iconData.category || '',
+    iconPaths: iconData.paths || null,
     iconFilledPaths: iconData.filledPaths || null,
-    iconTags: iconData.tags,
-    iconStyle: options.iconStyle ?? 'outline',  // 'outline' or 'filled'
+    iconTags: iconData.tags || '',
+    iconStyle: options.iconStyle ?? defaultStyle,
   };
 }
 
 /**
- * Create an emoji element
- * @param {Object} emojiData - Emoji object from emoji-pack { name, hexcode, emoji, category, tags, svgContent }
+ * Create an emoji element (supports OpenMoji Line + Fluent Emoji HC + legacy saved labels)
+ * @param {Object} emojiData - Sticker object from sticker-loader or legacy emoji-pack
  * @param {object} options - Position, size, and rendering options
  */
 export function createEmojiElement(emojiData, options = {}) {
+  const packId = options.packId ?? emojiData.packId ?? 'openmoji';
+  const defaultStroke = packId === 'openmoji' ? 3.5 : null;
+
   return {
     id: generateId(),
     type: 'emoji',
@@ -163,13 +190,19 @@ export function createEmojiElement(emojiData, options = {}) {
     width: options.width ?? 80,
     height: options.height ?? 80,
     rotation: options.rotation ?? 0,
-    // Emoji-specific
-    emojiName: emojiData.name,
-    emojiHexcode: emojiData.hexcode,
-    emojiCategory: emojiData.category,
-    emojiSvgContent: emojiData.svgContent,
-    emojiTags: emojiData.tags,
-    emojiStyle: options.emojiStyle ?? 'outline',
+    lockAspectRatio: options.lockAspectRatio ?? true,
+    // Unified sticker fields
+    packId,
+    stickerId: emojiData.id || emojiData.hexcode || emojiData.name,
+    strokeWidth: options.strokeWidth !== undefined ? options.strokeWidth : defaultStroke,
+    svgMarkup: options.svgMarkup ?? emojiData.svgMarkup ?? null,
+    // Legacy OpenMoji-compatible fields
+    emojiName: emojiData.name || emojiData.id,
+    emojiHexcode: emojiData.hexcode || emojiData.id,
+    emojiCategory: emojiData.category || '',
+    emojiSvgContent: emojiData.svgContent || null,
+    emojiTags: emojiData.tags || '',
+    emojiStyle: options.emojiStyle ?? (packId === 'openmoji' ? 'bold' : 'outline'),
   };
 }
 
@@ -342,12 +375,13 @@ export function getElementAtPoint(px, py, elements) {
  * Minimum sizes for each element type
  */
 export const MIN_SIZES = {
-  text: { width: 50, height: 20 },
+  text: { width: 20, height: 16 },
   image: { width: 30, height: 30 },
   barcode: { width: 80, height: 40 },
   qr: { width: 50, height: 50 },
   shape: { width: 10, height: 10 },
   icon: { width: 20, height: 20 },
+  emoji: { width: 20, height: 20 },
 };
 
 /**

@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Phomemo D50 · Sticker &amp; Stroke-Weight Lab</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #111827;
+    --rec: #059669;
+    --rec-bg: #ecfdf5;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --bug: #dc2626;
+    --bug-bg: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--ink);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .pill-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .meta-pill {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .meta-pill strong { color: var(--rec); }
+
+  /* Controls bar */
+  .controls {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ctrl-group input[type="range"] {
+    width: 96px;
+    accent-color: #111827;
+  }
+  .val-badge {
+    display: inline-block;
+    min-width: 36px;
+    text-align: center;
+    background: #111827;
+    color: #fff;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1.5px solid #d1d5db;
+    background: #fff;
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .toggle-btn.active {
+    background: #111827;
+    color: #fff;
+    border-color: #111827;
+  }
+  .preset-btns {
+    display: inline-flex;
+    border: 1px solid #d1d5db;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .preset-btns button {
+    border: none;
+    background: #fff;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border-right: 1px solid #e5e7eb;
+  }
+  .preset-btns button:last-child { border-right: none; }
+  .preset-btns button.active { background: #111827; color: #fff; }
+
+  /* Sections */
+  section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .sec-head .sub {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  /* Matrix table */
+  table.matrix {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  table.matrix th {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    padding: 8px 6px;
+    border-bottom: 1.5px solid var(--border);
+    text-align: center;
+  }
+  table.matrix th.col-label { text-align: left; width: 150px; }
+  table.matrix th.col-rec {
+    background: var(--rec-bg);
+    color: var(--rec);
+    border-radius: 6px 6px 0 0;
+  }
+  table.matrix th.col-bug {
+    background: var(--bug-bg);
+    color: var(--bug);
+  }
+  table.matrix td {
+    padding: 8px 6px;
+    border-bottom: 1px solid #f1f3f5;
+    text-align: center;
+    vertical-align: middle;
+  }
+  table.matrix td.col-label {
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  table.matrix td.col-label small {
+    display: block;
+    font-weight: 500;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  table.matrix td.col-rec { background: #f7fdf9; }
+  table.matrix td.col-bug { background: #fff9f9; }
+  .icon-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border: 1px dashed #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+    position: relative;
+  }
+  .icon-box svg, .icon-box canvas {
+    width: 48px;
+    height: 48px;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .no-fill-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    color: #9ca3af;
+    background: #f3f4f6;
+    border-radius: 6px;
+    padding: 4px 6px;
+    line-height: 1.2;
+  }
+  .badge-mini {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-left: 4px;
+  }
+  .badge-rec { background: var(--rec-bg); color: var(--rec); }
+  .badge-bug { background: var(--bug-bg); color: var(--bug); }
+  .badge-new { background: #eff6ff; color: #1d4ed8; }
+
+  /* D50 Label Strip Simulator */
+  .d50-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .d50-pair {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: #fafafa;
+  }
+  .d50-pair-title {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink);
+  }
+  .d50-pair-title span { color: var(--muted); font-weight: 500; }
+  .d50-strips {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .d50-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .d50-tag {
+    width: 92px;
+    flex-shrink: 0;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+  }
+  .d50-tag.good { color: var(--rec); }
+  .d50-canvas-wrap {
+    background: #fff;
+    border: 1.5px solid #d1d5db;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    display: inline-flex;
+  }
+  .d50-canvas-wrap canvas {
+    width: 352px;
+    height: 128px;
+    max-width: 100%;
+    height: auto;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  /* Candidate packs shelf */
+  .shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .pack-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: #fcfcfd;
+  }
+  .pack-card.wide { grid-column: span 2; }
+  .pack-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .pack-head h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+  .pack-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .lic-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    white-space: nowrap;
+  }
+  .lic-pill.cc0 { background: var(--rec-bg); color: var(--rec); }
+  .lic-pill.ccby { background: var(--warn-bg); color: var(--warn); }
+
+  .phosphor-compare {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .ph-item {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+  }
+  .ph-row {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .ph-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .ph-slot .icon-box { width: 42px; height: 42px; border-style: solid; border-color: #f3f4f6; }
+  .ph-slot .icon-box svg, .ph-slot .icon-box canvas { width: 32px; height: 32px; }
+  .ph-slot span { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+  .ph-name { font-size: 11px; font-weight: 700; }
+
+  .sample-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sample-tile {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 8px;
+    width: 84px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .sample-tile.wide-tile { width: 106px; }
+  .sample-tile .tile-art {
+    width: 56px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sample-tile.wide-tile .tile-art { width: 88px; height: 42px; }
+  .sample-tile .tile-art svg, .sample-tile .tile-art canvas {
+    width: 44px;
+    height: 44px;
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .sample-tile.wide-tile .tile-art svg, .sample-tile.wide-tile .tile-art canvas {
+    width: 88px;
+    height: 42px;
+  }
+  .sample-tile span {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.15;
+  }
+
+  /* Architecture bar */
+  .arch-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 220px 1fr 140px;
+    align-items: center;
+    gap: 12px;
+    font-size: 12.5px;
+  }
+  .bar-track {
+    background: #f3f4f6;
+    height: 22px;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+  }
+  .bar-seg {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .note-box {
+    margin-top: 12px;
+    background: #f8fafc;
+    border-left: 3.5px solid #111827;
+    padding: 10px 12px;
+    border-radius: 0 8px 8px 0;
+    font-size: 12px;
+    color: #374151;
+  }
+  @media (max-width: 960px) {
+    .d50-grid, .shelf-grid { grid-template-columns: 1fr; }
+    .pack-card.wide { grid-column: span 1; }
+    .phosphor-compare { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Phomemo D50 · Sticker &amp; Stroke-Weight Lab</h1>
+      <p>Real SVGs from <code>src/web/icon-pack.js</code> &amp; <code>src/web/emoji-pack.js</code> + verified open-source thermal pack candidates, tested at 203 DPI (16mm / 128px).</p>
+    </div>
+    <div class="pill-row">
+      <span class="meta-pill">Tabler: <strong>3,955</strong> (21.6% filled)</span>
+      <span class="meta-pill">OpenMoji: <strong>2,039 unique</strong> / 4,292 (52.5% dupes!)</span>
+      <span class="meta-pill">Eager JS: <strong>10.1 MB → ~150 KB</strong></span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <span>Tabler Live Stroke:</span>
+      <input id="tablerSlider" type="range" min="1.25" max="4.0" step="0.25" value="2.75" />
+      <span id="tablerVal" class="val-badge">2.75</span>
+      <div class="preset-btns" id="tablerPresets">
+        <button data-v="1.5">Thin</button>
+        <button data-v="2">Reg</button>
+        <button data-v="2.75" class="active">Bold</button>
+        <button data-v="3.5">Heavy</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <span>OpenMoji Live:</span>
+      <input id="emojiSlider" type="range" min="2.0" max="5.5" step="0.5" value="3.5" />
+      <span id="emojiVal" class="val-badge">3.5</span>
+    </div>
+
+    <button id="thermalToggle" class="toggle-btn" title="Rasterize every icon at 203 DPI 1-bit threshold (matching canvas.js gamma 1.3)">
+      🖨️ 1-Bit 203 DPI Preview: <span id="thermalState">OFF (Vector)</span>
+    </button>
+
+    <button id="padToggle" class="toggle-btn active" title="Pad SVG viewBox dynamically so thick strokes never clip">
+      📐 Dynamic ViewBox Pad: <span id="padState">ON</span>
+    </button>
+
+    <button id="emojiFixToggle" class="toggle-btn active" title="Fix canvas.js blanket svg * stroke rule that bloats unstroked eyes/dots">
+      🩹 Fix OpenMoji Dot Bloat: <span id="emojiFixState">ON</span>
+    </button>
+  </div>
+
+  <!-- SECTION 1: TABLER MATRIX -->
+  <section>
+    <div class="sec-head">
+      <h2>1. Tabler Icons — Dynamic Stroke Weight Matrix (Real SVGs from <code>icon-pack.js</code>)</h2>
+      <span class="sub">78.4% of Tabler icons have NO filled variant (like <code>run</code>, <code>tools</code>, <code>plug</code>, <code>coffee</code>, <code>package</code>). Dynamic Bold (2.75) + padded viewBox upgrades all 3,955 icons instantly.</span>
+    </div>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th class="col-label">Icon (Tabler)</th>
+          <th>Thin (1.5)</th>
+          <th>Current Reg (2.0)</th>
+          <th class="col-rec">Bold (2.75) ★</th>
+          <th>Heavy (3.5)</th>
+          <th>Filled (Native)</th>
+          <th>Live Slider</th>
+        </tr>
+      </thead>
+      <tbody id="tablerBody"></tbody>
+    </table>
+  </section>
+
+  <!-- SECTION 2: OPENMOJI MATRIX -->
+  <section>
+    <div class="sec-head">
+      <h2>2. OpenMoji Stickers — Stroke Weight &amp; Bug Audit (Real SVGs from <code>emoji-pack.js</code>)</h2>
+      <span class="sub">Notice how <code>canvas.js</code>'s current "Filled" CSS hack chord-fills open paths (shorts pockets, runner limbs, mug steam) AND <code>svg *</code> bloats unstroked dots (dog face eyes). Compare against <strong>Fluent Emoji High Contrast</strong>!</span>
+    </div>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th class="col-label">Emoji (OpenMoji)</th>
+          <th>Native (2.0)</th>
+          <th>Current App (3.0)</th>
+          <th class="col-rec">Fixed Bold (3.5) ★</th>
+          <th>Fixed Heavy (4.5)</th>
+          <th class="col-bug">Current "Filled" Bug</th>
+          <th class="col-rec">Fluent HC (MIT) NEW</th>
+        </tr>
+      </thead>
+      <tbody id="emojiBody"></tbody>
+    </table>
+  </section>
+
+  <!-- SECTION 3: 44x16mm PHOMEMO D50 1-BIT THERMAL STRIPS -->
+  <section>
+    <div class="sec-head">
+      <h2>3. True 1-Bit 203 DPI Phomemo D50 Label Strip Test (44×16mm = 352×128 px)</h2>
+      <span class="sub">Always rasterized at exact 128px D50 print height using <code>canvas.js</code> gamma 1.3 + 1-bit threshold (&lt;128). Compare Current vs Recommended Bold Stickers!</span>
+    </div>
+    <div class="d50-grid" id="d50Grid"></div>
+  </section>
+
+  <!-- SECTION 4: NEW STICKER PACK CANDIDATES -->
+  <section>
+    <div class="sec-head">
+      <h2>4. Verified New Sticker Pack Candidates (Monochrome 1-Bit Thermal Picks)</h2>
+      <span class="sub">All licenses, versions, and counts verified via npm registry &amp; source inspection.</span>
+    </div>
+    <div class="shelf-grid">
+      <!-- Phosphor -->
+      <div class="pack-card wide">
+        <div class="pack-head">
+          <div>
+            <h3>Top Pick #1: Phosphor Icons <span class="badge-mini badge-rec">NATIVE OPTICAL BOLD + 100% FILL</span></h3>
+            <div class="pack-meta"><code>@phosphor-icons/core@2.1.1</code> · 1,512 icons × Regular / Bold / Fill · Expanded single-path SVGs · ~320 KB gz (lazy)</div>
+          </div>
+          <span class="lic-pill">MIT</span>
+        </div>
+        <div class="phosphor-compare" id="phosphorGrid"></div>
+      </div>
+
+      <!-- Fluent HC -->
+      <div class="pack-card">
+        <div class="pack-head">
+          <div>
+            <h3>Top Pick #2: Fluent Emoji High Contrast</h3>
+            <div class="pack-meta"><code>@iconify-json/fluent-emoji-high-contrast@1.2.6</code> · 1,595 bold B&amp;W emojis · ~480 KB gz (lazy)</div>
+          </div>
+          <span class="lic-pill">MIT</span>
+        </div>
+        <div class="sample-row" id="fluentGrid"></div>
+      </div>
+
+      <!-- Game Icons -->
+      <div class="pack-card">
+        <div class="pack-head">
+          <div>
+            <h3>Curated Silhouettes: Game Icons</h3>
+            <div class="pack-meta"><code>@iconify-json/game-icons@1.2.4</code> · 4,100+ total (curate ~400 hobby/tool/pet/food) · ~180 KB gz</div>
+          </div>
+          <span class="lic-pill ccby">CC-BY-3.0</span>
+        </div>
+        <div class="sample-row" id="gameGrid"></div>
+      </div>
+
+      <!-- Simple Icons -->
+      <div class="pack-card">
+        <div class="pack-head">
+          <div>
+            <h3>Tech &amp; Cable Logos: Simple Icons</h3>
+            <div class="pack-meta"><code>simple-icons@16.40.0</code> · 3,400+ total (curate ~150 cable/smart-home/gaming) · ~35 KB gz</div>
+          </div>
+          <span class="lic-pill cc0">CC0-1.0</span>
+        </div>
+        <div class="sample-row" id="simpleGrid"></div>
+      </div>
+
+      <!-- Custom Label Maker Essentials -->
+      <div class="pack-card">
+        <div class="pack-head">
+          <div>
+            <h3>Custom Pack: Label Maker Essentials <span class="badge-mini badge-new">EAGER CORE</span></h3>
+            <div class="pack-meta">60–80 purpose-built thermal stamps, cable tags, pantry/shipping icons &amp; pill badges · ~35 KB gz</div>
+          </div>
+          <span class="lic-pill cc0">CC0 / Owned</span>
+        </div>
+        <div class="sample-row" id="essentialsGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: BUNDLE & LAZY LOADING -->
+  <section>
+    <div class="sec-head">
+      <h2>5. Lean Lazy-Loaded Sticker Architecture (98.5% Less Eager JS, ~2× More Unique Stickers)</h2>
+      <span class="sub">Deduplicating OpenMoji alone removes 2,253 byte-identical monochrome copies (1,879 skin-tones + 259 identical flags + 115 color hearts/misc).</span>
+    </div>
+    <div class="arch-bars">
+      <div class="bar-row">
+        <strong>Today (Eager Static Imports)</strong>
+        <div class="bar-track">
+          <div class="bar-seg" style="width:16.8%; background:#374151;">Tabler 1.7MB</div>
+          <div class="bar-seg" style="width:36.4%; background:#6b7280;">OpenMoji Unique 3.7MB</div>
+          <div class="bar-seg" style="width:46.8%; background:#dc2626;">Wasted Monochrome Dupes 4.7MB (2,253 SVGs!)</div>
+        </div>
+        <span><strong>10.1 MB</strong> eager raw</span>
+      </div>
+      <div class="bar-row">
+        <strong>Proposed Eager Core</strong>
+        <div class="bar-track">
+          <div class="bar-seg" style="width:3.5%; background:#059669;" title="150 KB raw">150KB</div>
+        </div>
+        <span><strong style="color:#059669;">~45 KB gz</strong> eager (-98.5%)</span>
+      </div>
+      <div class="bar-row">
+        <strong>Proposed Lazy Packs (On-Demand)</strong>
+        <div class="bar-track">
+          <div class="bar-seg" style="width:16%; background:#2563eb;">Phosphor 320KB</div>
+          <div class="bar-seg" style="width:22%; background:#7c3aed;">Fluent HC 480KB</div>
+          <div class="bar-seg" style="width:21%; background:#0f766e;">Tabler 450KB</div>
+          <div class="bar-seg" style="width:27%; background:#4b5563;">OpenMoji Dedup 620KB</div>
+          <div class="bar-seg" style="width:14%; background:#d97706;">Game+Tech+Med</div>
+        </div>
+        <span><strong>~9,800+</strong> unique stickers</span>
+      </div>
+    </div>
+    <div class="note-box">
+      <strong>Implementation note:</strong> Keep placed elements self-contained in <code>localStorage</code> (storing resolved SVG markup/paths + <code>strokeWidth</code> + <code>packId</code>) so saved labels always render &amp; print offline immediately without waiting for lazy packs. Store a ~150 KB gzipped search index so searching "shorts", "usb-c", "coffee", or "fragile" searches across all 8 packs instantaneously and fetches only the matching pack on demand.
+    </div>
+  </section>
+</div>
+
+<script>
+const DATA = {"tablerSamples":[{"name":"run","category":"Sport","paths":["M12 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","M4 17l5 1l.75 -1.5","M15 21l0 -4l-4 -3l1 -6","M7 12l0 -3l5 -1l3 3l3 1"],"filledPaths":null},{"name":"shirt","category":"E-commerce","paths":["M15 4l6 2v5h-3v8a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-8h-3v-5l6 -2a3 3 0 0 0 6 0"],"filledPaths":["M14.883 3.007l.095 -.007l.112 .004l.113 .017l.113 .03l6 2a1 1 0 0 1 .677 .833l.007 .116v5a1 1 0 0 1 -.883 .993l-.117 .007h-2v7a2 2 0 0 1 -1.85 1.995l-.15 .005h-10a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-7h-2a1 1 0 0 1 -.993 -.883l-.007 -.117v-5a1 1 0 0 1 .576 -.906l.108 -.043l6 -2a1 1 0 0 1 1.316 .949a2 2 0 0 0 3.995 .15l.009 -.24l.017 -.113l.037 -.134l.044 -.103l.05 -.092l.068 -.093l.069 -.08c.056 -.054 .113 -.1 .175 -.14l.096 -.053l.103 -.044l.108 -.032l.112 -.02z"]},{"name":"home","category":"Buildings","paths":["M5 12l-2 0l9 -9l9 9l-2 0","M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7","M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"],"filledPaths":["M12.707 2.293l9 9c.63 .63 .184 1.707 -.707 1.707h-1v6a3 3 0 0 1 -3 3h-1v-7a3 3 0 0 0 -2.824 -2.995l-.176 -.005h-2a3 3 0 0 0 -3 3v7h-1a3 3 0 0 1 -3 -3v-6h-1c-.89 0 -1.337 -1.077 -.707 -1.707l9 -9a1 1 0 0 1 1.414 0m.293 11.707a1 1 0 0 1 1 1v7h-4v-7a1 1 0 0 1 .883 -.993l.117 -.007z"]},{"name":"tools","category":"Design","paths":["M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4","M14.5 5.5l4 4","M12 8l-5 -5l-4 4l5 5","M7 8l-1.5 1.5","M16 12l5 5l-4 4l-5 -5","M16 17l-1.5 1.5"],"filledPaths":null},{"name":"plug","category":"Devices","paths":["M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054","M4 20l3.5 -3.5","M15 4l-3.5 3.5","M20 9l-3.5 3.5"],"filledPaths":null},{"name":"coffee","category":"Food","paths":["M3 14c.83 .642 2.077 1.017 3.5 1c1.423 .017 2.67 -.358 3.5 -1c.83 -.642 2.077 -1.017 3.5 -1c1.423 -.017 2.67 .358 3.5 1","M8 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2","M12 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2","M3 10h14v5a6 6 0 0 1 -6 6h-2a6 6 0 0 1 -6 -6v-5","M16.746 16.726a3 3 0 1 0 .252 -5.555"],"filledPaths":null},{"name":"package","category":"E-commerce","paths":["M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5","M12 12l8 -4.5","M12 12l0 9","M12 12l-8 -4.5","M16 5.25l-8 4.5"],"filledPaths":null},{"name":"cat","category":"Animals","paths":["M20 3v10a8 8 0 1 1 -16 0v-10l3.432 3.432a7.963 7.963 0 0 1 4.568 -1.432c1.769 0 3.403 .574 4.728 1.546l3.272 -3.546","M2 16h5l-4 4","M22 16h-5l4 4","M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","M9 11v.01","M15 11v.01"],"filledPaths":null},{"name":"bolt","category":"Design","paths":["M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"],"filledPaths":["M13 2l.018 .001l.016 .001l.083 .005l.011 .002h.011l.038 .009l.052 .008l.016 .006l.011 .001l.029 .011l.052 .014l.019 .009l.015 .004l.028 .014l.04 .017l.021 .012l.022 .01l.023 .015l.031 .017l.034 .024l.018 .011l.013 .012l.024 .017l.038 .034l.022 .017l.008 .01l.014 .012l.036 .041l.026 .027l.006 .009c.12 .147 .196 .322 .218 .513l.001 .012l.002 .041l.004 .064v6h5a1 1 0 0 1 .868 1.497l-.06 .091l-8 11c-.568 .783 -1.808 .38 -1.808 -.588v-6h-5a1 1 0 0 1 -.868 -1.497l.06 -.091l8 -11l.01 -.013l.018 -.024l.033 -.038l.018 -.022l.009 -.008l.013 -.014l.04 -.036l.028 -.026l.008 -.006a1 1 0 0 1 .402 -.199l.011 -.001l.027 -.005l.074 -.013l.011 -.001l.041 -.002z"]}],"emojiSamples":[{"key":"shorts","name":"shorts","hexcode":"1FA73","category":"Objects","svgContent":"<g id=\"line\"> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M36.6214,42.6711c-2.56,0-3.9347.7605-3.9347,1.8289s-2,6.4131-2,6.4131H16.625V17.9583h40V50.9131H42.5633s-2-5.3445-2-6.413-1.3743-1.8289-3.9347-1.8289Z\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M27.0438,26.328S26.6591,34,18.9562,39.7946\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M45.9562,26.328S46.3409,34,54.0438,39.7946\"/> <line x1=\"17\" x2=\"56\" y1=\"24\" y2=\"24\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.6\" d=\"M34,29c2.0039-1.2821-.0281-3.2706,2-4\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.6\" d=\"M40,30c-1.6822-1.6822-.9719-4.2706-3-5\"/> <circle cx=\"36.5\" cy=\"25.5\" r=\"0.5\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.6\"/> </g>","fluentSvg":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><path fill=\"currentColor\" d=\"M19.382 29.944a3.22 3.22 0 0 0 2.018.714h.003a3 3 0 0 0 .5-.042l6.41-1a3.21 3.21 0 0 0 2.674-3.691L28.133 6.113a2.5 2.5 0 0 0-2.484-2.235H6.35a2.5 2.5 0 0 0-2.479 2.2L1.011 25.93a3.21 3.21 0 0 0 2.645 3.647l6.406 1a3.22 3.22 0 0 0 3.66-2.51l1.566-7.807h1.423l1.547 7.862c.156.718.553 1.36 1.124 1.822m-1.37-11.246a1.9 1.9 0 0 0-1.218-.44l-.005.007h-1.564c-.443.02-.87.17-1.225.435c-.34.28-.574.668-.66 1.1l-1.573 7.855a1.22 1.22 0 0 1-1.388.945l-6.4-1a1.21 1.21 0 0 1-.989-1.373L4.696 14.36A8 8 0 0 0 8.36 8.002h5.294l-1.752 6.448a.55.55 0 0 0 .39.66a.53.53 0 0 0 .69-.38l1.829-6.728h2.378l1.829 6.728a.53.53 0 0 0 .69.38a.55.55 0 0 0 .39-.66l-1.752-6.448h5.274a8 8 0 0 0 3.684 6.351l1.715 11.867v.024a1.21 1.21 0 0 1-1.008 1.395l-6.414 1a1.22 1.22 0 0 1-1.38-.925l-1.549-7.9a1.9 1.9 0 0 0-.656-1.116m9.097-5.692a7 7 0 0 1-2.53-5.004h1.807zm-22.22.003l.72-5.007H7.4a7 7 0 0 1-2.51 5.007m10.336 7.255v-.006h.007z\"/></svg>"},{"key":"runner","name":"person running","hexcode":"1F3C3","category":"People Body","svgContent":"<g id=\"line\"> <circle cx=\"26.9688\" cy=\"13.0938\" r=\"3\" fill=\"none\" stroke=\"#000\" stroke-miterlimit=\"10\" stroke-width=\"2\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M42,36l5.8535,8.3613a11.0249,11.0249,0,0,0,2.8692,2.6553l6.7216,3.9668A2.3633,2.3633,0,0,1,58.667,53.5a1.69,1.69,0,0,1-2.35.74L47.85,50.76a14.1043,14.1043,0,0,1-3.3447-2.0889L37,42\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M30.8477,31.3594s.26.5937.5761,1.32a3.7314,3.7314,0,0,1-.498,3.0078l-4.8516,7.625A8.3233,8.3233,0,0,0,24.9727,47l-.1954,14a1.8486,1.8486,0,0,0,1.6846,2,2.1751,2.1751,0,0,0,1.9541-1.9854l1.3418-11.0292a6.789,6.789,0,0,1,1.6563-3.3995l3.1718-3.1718c.7774-.7774,2.1055-1.99,2.95-2.6944L40.4639,38.28A4.8637,4.8637,0,0,0,42,35h0a9.3085,9.3085,0,0,0-.958-3.7559L36,22\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M36,22c-2-4-4.3594-4.2329-6.0312-3.583A3.859,3.859,0,0,0,27.6,22.251\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M30.9375,22l-1.4189,5.0771A2.7758,2.7758,0,0,1,27,29H20\"/> </g>","fluentSvg":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M10.973 4.53a.13.13 0 0 0-.017.256a.1.1 0 0 0 .051.003c.25-.033.502.027.71.168a.13.13 0 0 0 .19-.028a.13.13 0 0 0-.044-.186a1.28 1.28 0 0 0-.89-.212m.491 2.467a.125.125 0 0 1 .175.15a.675.675 0 0 1-.847.43a.125.125 0 0 1-.022-.232a.12.12 0 0 1 .098-.005a.426.426 0 0 0 .533-.27a.13.13 0 0 1 .063-.073M10.91 5.67h-.014a.4.4 0 0 0 .002.242h.363a.4.4 0 0 0 .019-.123c0-.161-.09-.291-.2-.291a.16.16 0 0 0-.107.044a.1.1 0 0 1 .007.04a.08.08 0 0 1-.07.088\"/><path d=\"M11.705 5.377a.59.59 0 0 0-.776-.013a.3.3 0 0 1 .167-.052a.42.42 0 0 1 .361.461a.6.6 0 0 1-.016.137h.309a.1.1 0 0 0 .05-.01a.14.14 0 0 0 .077-.134a.55.55 0 0 0-.175-.383z\"/><path d=\"m28.646 18.9l2.173 3.185a1.21 1.21 0 0 1 0 1.382l-.052.074l-.064.064a1.5 1.5 0 0 1-.211.176a1.54 1.54 0 0 1-1.091.531c-.182 0-.361-.042-.524-.124l-2.568-1.3L20.9 24.1a3 3 0 0 1-3.014-1.099l-.794-1.092l-.157.218a2.2 2.2 0 0 1-.409.423l-.018.019l-.019.02h-.022q-.12.1-.252.182a2.26 2.26 0 0 1-1.115.294a2.2 2.2 0 0 1-.71-.13l-.032.005l-.033-.011a2 2 0 0 1-.225-.111q-.022-.01-.046-.018q-.028-.008-.054-.022l-.362.275l-3.236 5.673l-.753 1.394a1.477 1.477 0 0 1-2.021.621c-.29-.155-2.852-1.529-3.443-1.909a1.38 1.38 0 0 1-.43-1.616A1.335 1.335 0 0 1 5 26.15h2.408l1.639-4.389a8.5 8.5 0 0 1 1.178-2.518l.075-.108l.1-.085l1.7-1.45l.34-.3a9.7 9.7 0 0 1-.906-2.315l-.2.029q-.62.085-1.246.085a9.18 9.18 0 0 1-5.38-1.73l-.35-.193l-.05-.028l-.047-.033a3 3 0 0 1-.885-.99l-.046-.083l-.03-.09a2.37 2.37 0 0 1 .29-2.076l.021-.03l.023-.029a3.35 3.35 0 0 1 1.1-.9l.032-.017l.034-.011a1.34 1.34 0 0 1 1.088.007a1.4 1.4 0 0 1 .84.195c.413.23.729.6.89 1.044a4.93 4.93 0 0 0 3.83.473q.043-.204.094-.405l.058-.223a2.356 2.356 0 0 1-2.159-2.389l-.023-.02a1.48 1.48 0 0 1-.5-.938l-.008-.061v-.061c.003-.328.117-.645.324-.9V5.61c.047-.064.1-.139.166-.249v-.489c-.002-.332.054-.66.166-.973a2.3 2.3 0 0 1-.146-.871a1.96 1.96 0 0 1 .563-1.463A1.93 1.93 0 0 1 11.347 1h.107c.38-.002.76.05 1.126.155q.089.03.181.039a1 1 0 0 0 .25-.044a4.5 4.5 0 0 1 1.247-.18a2.83 2.83 0 0 1 2.856 1.804c.144.377.206.78.181 1.184a5.6 5.6 0 0 1-.53 2.711l.01.029h.11a1.9 1.9 0 0 1 .815.202l.14-.059a4.05 4.05 0 0 1 2.108-.272a4.07 4.07 0 0 1 1.967.831l1.504 1.176l.763.567l.676.5c.38.251.707.576.96.956l.056.084l.038.094a2.34 2.34 0 0 1-.577 2.168a3.1 3.1 0 0 1-1.15.84l-.036.015l-.037.013a1.34 1.34 0 0 1-1.248-.199h-.154a1.47 1.47 0 0 1-1.332-1.176l-2.015-1.57l-1.063.42l-.24.112a14.8 14.8 0 0 0 1.326 3.025q.236.301.4.647l.652 1.02l1.168 1.993c.239.39.35.844.316 1.3l3.87-.341l.74-.51l.129-.093c.217-.157.478-.241.746-.241a1.62 1.62 0 0 1 1.239.7m-10.492 2.741l2.226-1.411a1.203 1.203 0 0 0 .37-1.63l-.761-1.256l-.007.025l-1.01-1.67a3 3 0 0 0-.089-.202a1 1 0 0 0-.066-.113q-.023-.034-.044-.069l-5.042 2.177v.007l-.971.851l-1.048.9l2.502 2.453c.228.22.529.346.845.357q.072.004.143 0a1.3 1.3 0 0 0 .422-.118l.036-.015a.4.4 0 0 0 .058-.026q.028-.018.05-.043a.3.3 0 0 1 .042-.039q.178-.114.31-.279l.045-.062l.46-.634l-.002-.002l.146-.176a.5.5 0 0 1 .81.053zm.585.813a2 2 0 0 0 1.953.665l5.8-1.3l-.391-1.779l.029-.027l-4.554.401a2.2 2.2 0 0 1-.65.654l-.01.006zm-.512-14.692l-.681.27q.08.111.134.238l.747 1.886l.673-.266h.007a.77.77 0 0 1 .773.104l2.417 1.886c.02.312.118.704.477.728h.52a.47.47 0 0 0 .377.271a.4.4 0 0 0 .123-.021c.3-.127.568-.322.78-.57c.28-.33.52-.87.41-1.14a2.4 2.4 0 0 0-.7-.69l-.7-.52l-.015.018l-2.275-1.772a3.07 3.07 0 0 0-3.067-.422m-8.154-.954a.5.5 0 0 0 .327.122C10.429 8.121 10.613 9 12 9q.063 0 .129.008c.306 0 .61-.052.9-.153l.192.384l.047-.034l.115-.083c.319-.269.703-.45 1.113-.524l.87-.359l-.275-.538a.75.75 0 0 1-.788-.8q0-.277-.017-.5a.754.754 0 0 0-.617-1.261h-.019s0-.95-1.56-.95a3.35 3.35 0 0 1-1.432-.267a2 2 0 0 0-.12.226a1.9 1.9 0 0 0-.138.711v.75q-.153.302-.353.577a.5.5 0 0 0-.137.313a.5.5 0 0 0 .163.308m-4.828 5.716a8.24 8.24 0 0 0 7.072 1.267q-.087-1.215.011-2.429a5.93 5.93 0 0 1-5.56-.577a1.12 1.12 0 0 0-.538-.822a.4.4 0 0 0-.2-.063l-.004.016q-.42.417-.753.908a.26.26 0 0 0-.013.168q.021.066.077.109a.25.25 0 0 0 .112.051q.015.003.03 0q.146-.15.277-.3a.5.5 0 0 1 .061-.085c.1-.109.183-.068.22-.023a.125.125 0 0 1 0 .158l-.074.09l-.009.02a1.3 1.3 0 0 0-.06.584a.126.126 0 0 1-.25.015v-.273a.28.28 0 0 1-.233.057a.5.5 0 0 1-.228-.1a.47.47 0 0 1-.161-.234a.5.5 0 0 1 .024-.341l.01-.02q.267-.396.589-.751a.4.4 0 0 0-.1-.1a.45.45 0 0 0-.2-.069a.4.4 0 0 0-.15.032c-.298.153-.56.368-.77.63a1.37 1.37 0 0 0-.17 1.2c.145.261.347.487.59.66zm3.989 16.045l.076.051l3.558-6.24l.341-.261l-2.23-2.185A7.5 7.5 0 0 0 10 22.07l-1.898 5.08h.088z\"/></g></svg>"},{"key":"dog","name":"dog face","hexcode":"1F436","category":"Animals Nature","svgContent":"<g id=\"line\"> <path d=\"m29.5059,30.1088s-1.8051,1.2424-2.7484.6679c-.9434-.5745-1.2424-1.8051-.6679-2.7484s1.805-1.2424,2.7484-.6679.6679,2.7484.6679,2.7484Z\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m33.1089,37.006h6.1457c.4011,0,.7634.2397.9203.6089l1.1579,2.7245-2.1792,1.1456c-.6156.3236-1.3654-.0645-1.4567-.754\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m34.7606,40.763c-.1132.6268-.7757.9895-1.3647.7471l-2.3132-.952,1.0899-2.9035c.1465-.3901.5195-.6486.9362-.6486\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m30.4364,50.0268s-.7187,8.7934,3.0072,9.9375c2.6459.8125,5.1497.5324,6.0625-.25.875-.75,2.6323-4.4741,1.8267-9.6875\"/> <path d=\"m44.2636,30.1088s1.805,1.2424,2.7484.6679,1.2424-1.8051.6679-2.7484c-.5745-.9434-1.805-1.2424-2.7484-.6679s-.6679,2.7484-.6679,2.7484Z\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m25.6245,42.8393c-.475,3.6024,2.2343,5.7505,4.2847,6.8414,1.1968.6367,2.6508.5182,3.7176-.3181l2.581-2.0233,2.581,2.0233c1.0669.8363,2.5209.9548,3.7176.3181,2.0504-1.0909,4.7597-3.239,4.2847-6.8414\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m19.9509,28.3572c-2.3166,5.1597-.5084,13.0249.119,15.3759.122.4571.0755.9355-.1271,1.3631l-1.9874,4.1937c-.623,1.3146-2.3934,1.5533-3.331.4409-3.1921-3.7871-8.5584-11.3899-6.5486-16.686,7.0625-18.6104,15.8677-18.1429,15.8677-18.1429,2.8453-1.9336,13.1042-6.9375,24.8125.875,0,0,8.6323-1.7175,14.9375,16.9375,1.8036,5.3362-3.4297,12.8668-6.5506,16.6442-.9312,1.127-2.7162.8939-3.3423-.4272l-1.9741-4.1656c-.2026-.4275-.2491-.906-.1271-1.3631.6275-2.3509,2.4356-10.2161.119-15.3759\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m52.6309,46.4628s-3.0781,6.7216-7.8049,8.2712\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m19.437,46.969s3.0781,6.0823,7.8049,7.632\"/> <line x1=\"36.2078\" x2=\"36.2078\" y1=\"47.3393\" y2=\"44.3093\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> </g>","fluentSvg":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M1.156 8.594a5.5 5.5 0 0 1 5.5-5.5h4.05c.772 0 1.409.368 1.806.906h6.945a2.22 2.22 0 0 1 1.805-.906h4.05a5.5 5.5 0 0 1 5.5 5.5v7.045c0 1.198-.841 2.01-1.812 2.207V23a5 5 0 0 1-5 5h-2.016q-.154 0-.295-.044c-.564.483-1.193.92-1.875 1.277c.126-.388.194-.803.194-1.233v-1.255a9 9 0 0 0 1.02-.914c1.338-1.396 2.035-2.997 2.035-3.987c0-1.843-.855-3.004-2.126-3.755c-1.33-.785-3.13-1.12-4.875-1.12c-1.96 0-3.768.375-5.05 1.17C9.785 18.899 9 20.055 9 21.844c0 1.604.883 3.185 2.28 4.398q.342.296.712.553V28c0 .427.067.839.192 1.224a10.5 10.5 0 0 1-1.999-1.29a1 1 0 0 1-.357.066H8a5 5 0 0 1-5-5v-5.148c-.984-.186-1.844-1.002-1.844-2.213zM19.008 28a3.008 3.008 0 0 1-5.42 1.79a2.98 2.98 0 0 1-.596-1.79v-2.05a3 3 0 0 1-.46.034a.5.5 0 0 1 0-1c.381 0 .822-.11 1.245-.337l.746-.558c.523-.528.917-1.297.97-2.33a6 6 0 0 1-.004-.243a.5.5 0 0 1 .5-.5H16a.5.5 0 0 1 .5.5q0 .124-.005.244c.053 1.011.432 1.77.94 2.298l.816.61c.41.213.836.316 1.206.316a.5.5 0 1 1 0 1q-.22 0-.45-.032zM12.542 6.645c.146-.206.252-.424.32-.645h6.245c.068.221.174.439.32.645l7.3 10.295q.127.18.273.322V23a3 3 0 0 1-3 3h-.519c.97-1.355 1.581-2.864 1.581-4.156c0-2.632-1.301-4.41-3.108-5.477c-1.75-1.033-3.948-1.398-5.892-1.398c-2.163 0-4.387.406-6.104 1.47C8.182 17.54 7 19.32 7 21.844C7 23.37 7.54 24.79 8.384 26H8a3 3 0 0 1-3-3v-5.77q.128-.13.242-.29zM13 11a1 1 0 0 0-1 1v1a1 1 0 1 0 2 0v-1a1 1 0 0 0-1-1m6 0a1 1 0 0 0-1 1v1a1 1 0 1 0 2 0v-1a1 1 0 0 0-1-1m-1.855 7h-2.317c-.584 0-1.127.816-.638 1.473c.332.446 1.166 1.338 1.841 1.338s1.467-.892 1.778-1.338c.539-.844-.185-1.461-.664-1.473\" clip-rule=\"evenodd\"/></svg>"},{"key":"coffee","name":"hot beverage","hexcode":"2615","category":"Food Drink","svgContent":"<g id=\"line\"> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m24,47.4166c-3.6825-3.2959-6-8.0856-6-13.4166h36c0,5.331-2.3175,10.1207-6,13.4166\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"2\" d=\"m51,45h4.5c3.0376,0,5.5-2.4624,5.5-5.5s-2.4624-5.5-5.5-5.5h-2.5\"/> <path fill=\"none\" stroke=\"#000\" stroke-miterlimit=\"10\" stroke-width=\"2\" d=\"m16.5086,49.9385h41.8588c.69,0,1.0356.8343.5477,1.3222l-3.4059,3.1559c-.3985.3985-.9389.6223-1.5025.6223H20.73c-.661,0-1.2877-.2941-1.7102-.8025l-2.9687-3.3231c-.322-.3875-.0464-.9748.4574-.9748Z\"/> </g>","fluentSvg":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M14.41 3c3.602 0 6.73 2.03 8.3 5.008A5.983 5.983 0 0 1 29 13.98a5.984 5.984 0 0 1-5.488 5.96c-1.032 4.058-4.719 7.07-9.092 7.07c-5.17 0-9.38-4.21-9.38-9.38v-4.814A9.38 9.38 0 0 1 14.41 3m9.39 9.38v5.25q0 .128-.003.254A3.994 3.994 0 0 0 27 13.98c0-2.03-1.53-3.718-3.507-3.952c.194.752.297 1.54.297 2.352zm-1.12.59c-.303-3.053-3.89-6.88-8.27-6.88c-4.381 0-7.969 3.777-8.27 6.876a8.29 8.29 0 0 0 16.54.004\"/><path d=\"M25.85 20.362C24.96 25.828 20.218 30 14.5 30C8.149 30 3 24.85 3 18.5c0-1.708.372-3.328 1.04-4.786v3.916c0 5.722 4.658 10.38 10.38 10.38c4.6 0 8.513-3.011 9.87-7.166a7 7 0 0 0 1.56-.483\"/></g></svg>"},{"key":"package","name":"package","hexcode":"1F4E6","category":"Objects","svgContent":"<g id=\"line\"> <polygon fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" points=\"61.262 21.168 35.572 6.336 9.882 21.168 9.882 50.832 35.572 65.664 61.262 50.832 61.262 21.168\"/> <line x1=\"35.5724\" x2=\"35.5724\" y1=\"36.0333\" y2=\"65.6642\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <line x1=\"35.6301\" x2=\"9.9401\" y1=\"36.0333\" y2=\"21.2012\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <line x1=\"52.5169\" x2=\"61.2624\" y1=\"26.2504\" y2=\"21.2012\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <line x1=\"35.5724\" x2=\"44.1879\" y1=\"36.0333\" y2=\"31.0591\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m26.884,11.4565l25.6375,14.8018v6.0248c0,.8146-.4346,1.5672-1.14,1.9745l-4.9439,2.8543c-.7158.4133-1.6312.1681-2.0446-.5477-.1314-.2276-.2006-.4857-.2006-.7485v-4.7486l-25.5689-14.8183\"/> <polygon fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" points=\"31.083 38.917 22.785 34.264 22.785 41.706 31.083 46.359 31.083 38.917\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m54.1667,54.6663v-3.0063c0-.4679-.3793-.8472-.8472-.8472-.1487,0-.2948.0391-.4236.1135l-6.073,3.5062c-.6098.3519-.9854,1.0025-.9853,1.7065v3.3361\"/> <path fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"m44.4274,45.9464v.8683c0,.8266.67,1.4967,1.4967,1.4967.2628,0,.5209-.0692.7485-.2006l6.8048-3.76c.7054-.4073,1.14-1.1599,1.14-1.9745v-1.1184c0-.7976-.6466-1.4442-1.4442-1.4442-.2535,0-.5025.0667-.7221.1935l-6.7455,3.7252c-.7909.4567-1.2781,1.3006-1.2781,2.2139Z\"/> </g>","fluentSvg":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M14.5 24.823v1.96c0 .22-.24.35-.43.24l-2.8-1.69a.66.66 0 0 1-.31-.56v-1.96c0-.22.24-.35.43-.24l2.8 1.69c.19.12.31.33.31.56\"/><path d=\"M16.89 1.289h.003l10.921 6.642c.557.343.896.956.896 1.602v12.44c0 .936-.482 1.838-1.314 2.336l-10.543 6.406a1.9 1.9 0 0 1-1.996 0L4.311 24.307A2.73 2.73 0 0 1 3 21.973V9.533c0-.636.332-1.261.908-1.6l10.931-6.65a1.98 1.98 0 0 1 2.052.006m-1.03 1.714L6.083 8.95l3.51 2.145l9.79-5.951zm6.815 4.143l-9.805 5.952l3 1.832l9.905-5.898zM5 21.973c0 .259.137.496.35.625l9.513 5.78V16.659l-3.103-1.895v1.788c0 .24-.26.38-.46.27l-2.68-1.63a.31.31 0 0 1-.14-.26V12.76L5 10.634zm21.36.625l.008-.004a.72.72 0 0 0 .342-.622v-11.17l-9.847 5.865v11.702z\"/></g></svg>"},{"key":"wrench","name":"wrench","hexcode":"1F527","category":"Objects","svgContent":"<g id=\"line\"> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-miterlimit=\"10\" stroke-width=\"2\" d=\"M41,63.9064v-28l1.3665-0.5157c4.0791-1.5392,7.0017-5.1705,7.6335-9.4843v0c0.601-4.2073-0.4505-7.4505-3-10 c0,0-1.3928-1.3928-3.5973-2.435C42.75,13.1629,42,13.6653,42,14.3871l0,7.5193l-2,3h-3h-1h-3l-2-3l0-7.5193 c0-0.7219-0.75-1.2242-1.4026-0.9157C27.3928,14.5136,26,15.9064,26,15.9064c-2.5495,2.5495-3.601,5.7927-3,10 c0.005,0.0351,0.0102,0.0702,0.0154,0.1052c0.6494,4.3283,3.72,7.9082,7.815,9.4534L32,35.9064v28\"/> </g>","fluentSvg":null},{"key":"plug","name":"electric plug","hexcode":"1F50C","category":"Objects","svgContent":"<g id=\"line\"> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-miterlimit=\"10\" stroke-width=\"2\" d=\"M33.013,23.0925V8.2105 c0-1.8264-1.4806-3.307-3.307-3.307h0l0,0c-1.8264,0-3.307,1.4806-3.307,3.307l0,0v14.883\"/> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-miterlimit=\"10\" stroke-width=\"2\" d=\"M49.55,23.0925V8.2105 c0-1.8264-1.4806-3.307-3.307-3.307h0l0,0c-1.8264,0-3.307,1.4806-3.307,3.307l0,0v14.883\"/> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19.435,23.1885v11.48 c0,10.0461,8.1439,18.19,18.19,18.19s18.19-8.144,18.19-18.19v-11.48H19.435z\"/> <polyline fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" points=\"31.011,51.8095 32.665,58.0005 42.586,58.0005 44.24,51.8335\"/> <polyline fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" points=\"33.618,66.0835 33.618,58.0005 41.681,58.0005 41.681,66.0835\"/> </g>","fluentSvg":null},{"key":"grinning","name":"grinning face","hexcode":"1F600","category":"Smileys Emotion","svgContent":"<g id=\"line\"> <circle cx=\"36\" cy=\"36\" r=\"23\" fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M50.595,41.64 c0.012,1.5397-0.2838,3.0662-0.87,4.49c-12.49,3.03-25.43,0.34-27.49-0.13c-0.5588-1.3852-0.8407-2.8664-0.83-4.36h0.11 c0,0,14.8,3.59,28.89,0.07L50.595,41.64z\"/> <path fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M49.7251,46.13 c-1.79,4.27-6.35,7.23-13.69,7.23c-7.41,0-12.03-3.03-13.8-7.36C24.2951,46.47,37.235,49.16,49.7251,46.13z\"/> <path d=\"M30,31c0,1.6568-1.3448,3-3,3c-1.6553,0-3-1.3433-3-3c0-1.6552,1.3447-3,3-3C28.6552,28,30,29.3448,30,31\"/> <path d=\"M48,31c0,1.6568-1.3447,3-3,3s-3-1.3433-3-3c0-1.6552,1.3447-3,3-3S48,29.3448,48,31\"/> </g>","fluentSvg":null}],"externalSvgs":{"phosphor_house_reg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z\"/></svg>","phosphor_house_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M222.14,105.85l-80-80a20,20,0,0,0-28.28,0l-80,80A19.86,19.86,0,0,0,28,120v96a12,12,0,0,0,12,12h64a12,12,0,0,0,12-12V164h24v52a12,12,0,0,0,12,12h64a12,12,0,0,0,12-12V120A19.86,19.86,0,0,0,222.14,105.85ZM204,204H164V152a12,12,0,0,0-12-12H104a12,12,0,0,0-12,12v52H52V121.65l76-76,76,76Z\"/></svg>","phosphor_house_fill":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z\"/></svg>","phosphor_wrench_reg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M226.76,69a8,8,0,0,0-12.84-2.88l-40.3,37.19-17.23-3.7-3.7-17.23,37.19-40.3A8,8,0,0,0,187,29.24,72,72,0,0,0,88,96,72.34,72.34,0,0,0,94,124.94L33.79,177c-.15.12-.29.26-.43.39a32,32,0,0,0,45.26,45.26c.13-.13.27-.28.39-.42L131.06,162A72,72,0,0,0,232,96,71.56,71.56,0,0,0,226.76,69ZM160,152a56.14,56.14,0,0,1-27.07-7,8,8,0,0,0-9.92,1.77L67.11,211.51a16,16,0,0,1-22.62-22.62L109.18,133a8,8,0,0,0,1.77-9.93,56,56,0,0,1,58.36-82.31l-31.2,33.81a8,8,0,0,0-1.94,7.1L141.83,108a8,8,0,0,0,6.14,6.14l26.35,5.66a8,8,0,0,0,7.1-1.94l33.81-31.2A56.06,56.06,0,0,1,160,152Z\"/></svg>","phosphor_wrench_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M230.47,67.5a12,12,0,0,0-19.26-4.32L172.43,99l-12.68-2.72L157,83.57l35.79-38.78a12,12,0,0,0-4.32-19.26A76.07,76.07,0,0,0,88.41,121.64L30.92,174.18a4.68,4.68,0,0,0-.39.38,36,36,0,0,0,50.91,50.91l.38-.39,52.54-57.49A76.05,76.05,0,0,0,230.47,67.5ZM160,148a51.5,51.5,0,0,1-23.35-5.52,12,12,0,0,0-14.26,2.62L64.31,208.66a12,12,0,0,1-17-17l63.55-58.07a12,12,0,0,0,2.62-14.26A51.5,51.5,0,0,1,108,96a52.06,52.06,0,0,1,52-52h.89L135.17,71.87a12,12,0,0,0-2.91,10.65l5.66,26.35a12,12,0,0,0,9.21,9.21l26.35,5.66a12,12,0,0,0,10.65-2.91L212,95.12c0,.3,0,.59,0,.89A52.06,52.06,0,0,1,160,148Z\"/></svg>","phosphor_wrench_fill":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M232,96a72,72,0,0,1-100.94,66L79,222.22c-.12.14-.26.29-.39.42a32,32,0,0,1-45.26-45.26c.14-.13.28-.27.43-.39L94,124.94a72.07,72.07,0,0,1,83.54-98.78,8,8,0,0,1,3.93,13.19L144,80l5.66,26.35L176,112l40.65-37.52a8,8,0,0,1,13.19,3.93A72.6,72.6,0,0,1,232,96Z\"/></svg>","phosphor_coffee_reg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z\"/></svg>","phosphor_coffee_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M212,76H32A12,12,0,0,0,20,88v48a100.24,100.24,0,0,0,26.73,68H32a12,12,0,0,0,0,24H208a12,12,0,0,0,0-24H193.27a100.75,100.75,0,0,0,20-32A44,44,0,0,0,256,128v-8A44.05,44.05,0,0,0,212,76Zm-16,60a76.27,76.27,0,0,1-42,68H86a76.27,76.27,0,0,1-42-68V100H196Zm36-8a20,20,0,0,1-12.57,18.55A97.17,97.17,0,0,0,220,136V101.68A20,20,0,0,1,232,120ZM68,48V24a12,12,0,0,1,24,0V48a12,12,0,0,1-24,0Zm40,0V24a12,12,0,0,1,24,0V48a12,12,0,0,1-24,0Zm40,0V24a12,12,0,0,1,24,0V48a12,12,0,0,1-24,0Z\"/></svg>","phosphor_coffee_fill":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M208,80H32a8,8,0,0,0-8,8v48a96.3,96.3,0,0,0,32.54,72H32a8,8,0,0,0,0,16H208a8,8,0,0,0,0-16H183.46a96.59,96.59,0,0,0,27-40.09A40,40,0,0,0,248,128v-8A40,40,0,0,0,208,80Zm24,48a24,24,0,0,1-17.2,23,95.78,95.78,0,0,0,1.2-15V97.38A24,24,0,0,1,232,120ZM112,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm32,0V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0ZM80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Z\"/></svg>","phosphor_plug_reg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z\"/></svg>","phosphor_plug_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M240.49,63.51a12,12,0,0,0-17,0L192,95,161,64l31.52-31.51a12,12,0,0,0-17-17L144,47,120.49,23.51a12,12,0,1,0-17,17L107,44,56.89,94.14a44,44,0,0,0,0,62.23l12.88,12.88L23.51,215.51a12,12,0,0,0,17,17l46.26-46.26,12.88,12.88a44,44,0,0,0,62.23,0L212,149l3.51,3.52a12,12,0,0,0,17-17L209,112l31.52-31.51A12,12,0,0,0,240.49,63.51Zm-95.6,118.63a20,20,0,0,1-28.29,0L73.86,139.4a20,20,0,0,1,0-28.29L124,61l71,71Z\"/></svg>","phosphor_plug_fill":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M237.66,77.66,203.31,112l26.35,26.34a8,8,0,0,1-11.32,11.32L212,143.31l-53,53a40,40,0,0,1-56.57,0L86.75,180.57,37.66,229.66a8,8,0,0,1-11.32-11.32l49.09-49.09L59.72,153.54a40,40,0,0,1,0-56.57l53-53-6.35-6.34a8,8,0,0,1,11.32-11.32L144,52.69l34.34-34.35a8,8,0,1,1,11.32,11.32L155.31,64,192,100.69l34.34-34.35a8,8,0,0,1,11.32,11.32Z\"/></svg>","phosphor_sneaker_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M232.94,163.06l-28.62-14.31A43.78,43.78,0,0,1,180,109.39V80a12,12,0,0,0-12-12,44.05,44.05,0,0,1-44-44,12,12,0,0,0-19.25-9.56l-77,58.41-.3.23a20,20,0,0,0-1.56,29.69L139.57,216.49a12,12,0,0,0,8.49,3.51H224a20,20,0,0,0,20-20V180.94A19.88,19.88,0,0,0,232.94,163.06ZM220,196H153L46.08,89.05l12.86-9.76,41.2,41.2a12,12,0,0,0,17-17L78.25,64.65l25.24-19.14A68.24,68.24,0,0,0,156,90.94v18.45a67.62,67.62,0,0,0,37.59,60.82L220,183.42ZM55.49,184H32a12,12,0,0,1,0-24H55.49a12,12,0,0,1,0,24Zm48,24a12,12,0,0,1-12,12H48a12,12,0,0,1,0-24H91.49A12,12,0,0,1,103.49,208Z\"/></svg>","phosphor_package_bold":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,178.57,87.73l-72-39.42Zm0,78.83L56,76,81.56,62l72,39.41ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l24-13.13V152a12,12,0,0,0,24,0V109.92l24-13.13v76.65Z\"/></svg>","fluent_hc_shorts":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><path fill=\"currentColor\" d=\"M19.382 29.944a3.22 3.22 0 0 0 2.018.714h.003a3 3 0 0 0 .5-.042l6.41-1a3.21 3.21 0 0 0 2.674-3.691L28.133 6.113a2.5 2.5 0 0 0-2.484-2.235H6.35a2.5 2.5 0 0 0-2.479 2.2L1.011 25.93a3.21 3.21 0 0 0 2.645 3.647l6.406 1a3.22 3.22 0 0 0 3.66-2.51l1.566-7.807h1.423l1.547 7.862c.156.718.553 1.36 1.124 1.822m-1.37-11.246a1.9 1.9 0 0 0-1.218-.44l-.005.007h-1.564c-.443.02-.87.17-1.225.435c-.34.28-.574.668-.66 1.1l-1.573 7.855a1.22 1.22 0 0 1-1.388.945l-6.4-1a1.21 1.21 0 0 1-.989-1.373L4.696 14.36A8 8 0 0 0 8.36 8.002h5.294l-1.752 6.448a.55.55 0 0 0 .39.66a.53.53 0 0 0 .69-.38l1.829-6.728h2.378l1.829 6.728a.53.53 0 0 0 .69.38a.55.55 0 0 0 .39-.66l-1.752-6.448h5.274a8 8 0 0 0 3.684 6.351l1.715 11.867v.024a1.21 1.21 0 0 1-1.008 1.395l-6.414 1a1.22 1.22 0 0 1-1.38-.925l-1.549-7.9a1.9 1.9 0 0 0-.656-1.116m9.097-5.692a7 7 0 0 1-2.53-5.004h1.807zm-22.22.003l.72-5.007H7.4a7 7 0 0 1-2.51 5.007m10.336 7.255v-.006h.007z\"/></svg>","fluent_hc_runner":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M10.973 4.53a.13.13 0 0 0-.017.256a.1.1 0 0 0 .051.003c.25-.033.502.027.71.168a.13.13 0 0 0 .19-.028a.13.13 0 0 0-.044-.186a1.28 1.28 0 0 0-.89-.212m.491 2.467a.125.125 0 0 1 .175.15a.675.675 0 0 1-.847.43a.125.125 0 0 1-.022-.232a.12.12 0 0 1 .098-.005a.426.426 0 0 0 .533-.27a.13.13 0 0 1 .063-.073M10.91 5.67h-.014a.4.4 0 0 0 .002.242h.363a.4.4 0 0 0 .019-.123c0-.161-.09-.291-.2-.291a.16.16 0 0 0-.107.044a.1.1 0 0 1 .007.04a.08.08 0 0 1-.07.088\"/><path d=\"M11.705 5.377a.59.59 0 0 0-.776-.013a.3.3 0 0 1 .167-.052a.42.42 0 0 1 .361.461a.6.6 0 0 1-.016.137h.309a.1.1 0 0 0 .05-.01a.14.14 0 0 0 .077-.134a.55.55 0 0 0-.175-.383z\"/><path d=\"m28.646 18.9l2.173 3.185a1.21 1.21 0 0 1 0 1.382l-.052.074l-.064.064a1.5 1.5 0 0 1-.211.176a1.54 1.54 0 0 1-1.091.531c-.182 0-.361-.042-.524-.124l-2.568-1.3L20.9 24.1a3 3 0 0 1-3.014-1.099l-.794-1.092l-.157.218a2.2 2.2 0 0 1-.409.423l-.018.019l-.019.02h-.022q-.12.1-.252.182a2.26 2.26 0 0 1-1.115.294a2.2 2.2 0 0 1-.71-.13l-.032.005l-.033-.011a2 2 0 0 1-.225-.111q-.022-.01-.046-.018q-.028-.008-.054-.022l-.362.275l-3.236 5.673l-.753 1.394a1.477 1.477 0 0 1-2.021.621c-.29-.155-2.852-1.529-3.443-1.909a1.38 1.38 0 0 1-.43-1.616A1.335 1.335 0 0 1 5 26.15h2.408l1.639-4.389a8.5 8.5 0 0 1 1.178-2.518l.075-.108l.1-.085l1.7-1.45l.34-.3a9.7 9.7 0 0 1-.906-2.315l-.2.029q-.62.085-1.246.085a9.18 9.18 0 0 1-5.38-1.73l-.35-.193l-.05-.028l-.047-.033a3 3 0 0 1-.885-.99l-.046-.083l-.03-.09a2.37 2.37 0 0 1 .29-2.076l.021-.03l.023-.029a3.35 3.35 0 0 1 1.1-.9l.032-.017l.034-.011a1.34 1.34 0 0 1 1.088.007a1.4 1.4 0 0 1 .84.195c.413.23.729.6.89 1.044a4.93 4.93 0 0 0 3.83.473q.043-.204.094-.405l.058-.223a2.356 2.356 0 0 1-2.159-2.389l-.023-.02a1.48 1.48 0 0 1-.5-.938l-.008-.061v-.061c.003-.328.117-.645.324-.9V5.61c.047-.064.1-.139.166-.249v-.489c-.002-.332.054-.66.166-.973a2.3 2.3 0 0 1-.146-.871a1.96 1.96 0 0 1 .563-1.463A1.93 1.93 0 0 1 11.347 1h.107c.38-.002.76.05 1.126.155q.089.03.181.039a1 1 0 0 0 .25-.044a4.5 4.5 0 0 1 1.247-.18a2.83 2.83 0 0 1 2.856 1.804c.144.377.206.78.181 1.184a5.6 5.6 0 0 1-.53 2.711l.01.029h.11a1.9 1.9 0 0 1 .815.202l.14-.059a4.05 4.05 0 0 1 2.108-.272a4.07 4.07 0 0 1 1.967.831l1.504 1.176l.763.567l.676.5c.38.251.707.576.96.956l.056.084l.038.094a2.34 2.34 0 0 1-.577 2.168a3.1 3.1 0 0 1-1.15.84l-.036.015l-.037.013a1.34 1.34 0 0 1-1.248-.199h-.154a1.47 1.47 0 0 1-1.332-1.176l-2.015-1.57l-1.063.42l-.24.112a14.8 14.8 0 0 0 1.326 3.025q.236.301.4.647l.652 1.02l1.168 1.993c.239.39.35.844.316 1.3l3.87-.341l.74-.51l.129-.093c.217-.157.478-.241.746-.241a1.62 1.62 0 0 1 1.239.7m-10.492 2.741l2.226-1.411a1.203 1.203 0 0 0 .37-1.63l-.761-1.256l-.007.025l-1.01-1.67a3 3 0 0 0-.089-.202a1 1 0 0 0-.066-.113q-.023-.034-.044-.069l-5.042 2.177v.007l-.971.851l-1.048.9l2.502 2.453c.228.22.529.346.845.357q.072.004.143 0a1.3 1.3 0 0 0 .422-.118l.036-.015a.4.4 0 0 0 .058-.026q.028-.018.05-.043a.3.3 0 0 1 .042-.039q.178-.114.31-.279l.045-.062l.46-.634l-.002-.002l.146-.176a.5.5 0 0 1 .81.053zm.585.813a2 2 0 0 0 1.953.665l5.8-1.3l-.391-1.779l.029-.027l-4.554.401a2.2 2.2 0 0 1-.65.654l-.01.006zm-.512-14.692l-.681.27q.08.111.134.238l.747 1.886l.673-.266h.007a.77.77 0 0 1 .773.104l2.417 1.886c.02.312.118.704.477.728h.52a.47.47 0 0 0 .377.271a.4.4 0 0 0 .123-.021c.3-.127.568-.322.78-.57c.28-.33.52-.87.41-1.14a2.4 2.4 0 0 0-.7-.69l-.7-.52l-.015.018l-2.275-1.772a3.07 3.07 0 0 0-3.067-.422m-8.154-.954a.5.5 0 0 0 .327.122C10.429 8.121 10.613 9 12 9q.063 0 .129.008c.306 0 .61-.052.9-.153l.192.384l.047-.034l.115-.083c.319-.269.703-.45 1.113-.524l.87-.359l-.275-.538a.75.75 0 0 1-.788-.8q0-.277-.017-.5a.754.754 0 0 0-.617-1.261h-.019s0-.95-1.56-.95a3.35 3.35 0 0 1-1.432-.267a2 2 0 0 0-.12.226a1.9 1.9 0 0 0-.138.711v.75q-.153.302-.353.577a.5.5 0 0 0-.137.313a.5.5 0 0 0 .163.308m-4.828 5.716a8.24 8.24 0 0 0 7.072 1.267q-.087-1.215.011-2.429a5.93 5.93 0 0 1-5.56-.577a1.12 1.12 0 0 0-.538-.822a.4.4 0 0 0-.2-.063l-.004.016q-.42.417-.753.908a.26.26 0 0 0-.013.168q.021.066.077.109a.25.25 0 0 0 .112.051q.015.003.03 0q.146-.15.277-.3a.5.5 0 0 1 .061-.085c.1-.109.183-.068.22-.023a.125.125 0 0 1 0 .158l-.074.09l-.009.02a1.3 1.3 0 0 0-.06.584a.126.126 0 0 1-.25.015v-.273a.28.28 0 0 1-.233.057a.5.5 0 0 1-.228-.1a.47.47 0 0 1-.161-.234a.5.5 0 0 1 .024-.341l.01-.02q.267-.396.589-.751a.4.4 0 0 0-.1-.1a.45.45 0 0 0-.2-.069a.4.4 0 0 0-.15.032c-.298.153-.56.368-.77.63a1.37 1.37 0 0 0-.17 1.2c.145.261.347.487.59.66zm3.989 16.045l.076.051l3.558-6.24l.341-.261l-2.23-2.185A7.5 7.5 0 0 0 10 22.07l-1.898 5.08h.088z\"/></g></svg>","fluent_hc_coffee":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M14.41 3c3.602 0 6.73 2.03 8.3 5.008A5.983 5.983 0 0 1 29 13.98a5.984 5.984 0 0 1-5.488 5.96c-1.032 4.058-4.719 7.07-9.092 7.07c-5.17 0-9.38-4.21-9.38-9.38v-4.814A9.38 9.38 0 0 1 14.41 3m9.39 9.38v5.25q0 .128-.003.254A3.994 3.994 0 0 0 27 13.98c0-2.03-1.53-3.718-3.507-3.952c.194.752.297 1.54.297 2.352zm-1.12.59c-.303-3.053-3.89-6.88-8.27-6.88c-4.381 0-7.969 3.777-8.27 6.876a8.29 8.29 0 0 0 16.54.004\"/><path d=\"M25.85 20.362C24.96 25.828 20.218 30 14.5 30C8.149 30 3 24.85 3 18.5c0-1.708.372-3.328 1.04-4.786v3.916c0 5.722 4.658 10.38 10.38 10.38c4.6 0 8.513-3.011 9.87-7.166a7 7 0 0 0 1.56-.483\"/></g></svg>","fluent_hc_dog":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M1.156 8.594a5.5 5.5 0 0 1 5.5-5.5h4.05c.772 0 1.409.368 1.806.906h6.945a2.22 2.22 0 0 1 1.805-.906h4.05a5.5 5.5 0 0 1 5.5 5.5v7.045c0 1.198-.841 2.01-1.812 2.207V23a5 5 0 0 1-5 5h-2.016q-.154 0-.295-.044c-.564.483-1.193.92-1.875 1.277c.126-.388.194-.803.194-1.233v-1.255a9 9 0 0 0 1.02-.914c1.338-1.396 2.035-2.997 2.035-3.987c0-1.843-.855-3.004-2.126-3.755c-1.33-.785-3.13-1.12-4.875-1.12c-1.96 0-3.768.375-5.05 1.17C9.785 18.899 9 20.055 9 21.844c0 1.604.883 3.185 2.28 4.398q.342.296.712.553V28c0 .427.067.839.192 1.224a10.5 10.5 0 0 1-1.999-1.29a1 1 0 0 1-.357.066H8a5 5 0 0 1-5-5v-5.148c-.984-.186-1.844-1.002-1.844-2.213zM19.008 28a3.008 3.008 0 0 1-5.42 1.79a2.98 2.98 0 0 1-.596-1.79v-2.05a3 3 0 0 1-.46.034a.5.5 0 0 1 0-1c.381 0 .822-.11 1.245-.337l.746-.558c.523-.528.917-1.297.97-2.33a6 6 0 0 1-.004-.243a.5.5 0 0 1 .5-.5H16a.5.5 0 0 1 .5.5q0 .124-.005.244c.053 1.011.432 1.77.94 2.298l.816.61c.41.213.836.316 1.206.316a.5.5 0 1 1 0 1q-.22 0-.45-.032zM12.542 6.645c.146-.206.252-.424.32-.645h6.245c.068.221.174.439.32.645l7.3 10.295q.127.18.273.322V23a3 3 0 0 1-3 3h-.519c.97-1.355 1.581-2.864 1.581-4.156c0-2.632-1.301-4.41-3.108-5.477c-1.75-1.033-3.948-1.398-5.892-1.398c-2.163 0-4.387.406-6.104 1.47C8.182 17.54 7 19.32 7 21.844C7 23.37 7.54 24.79 8.384 26H8a3 3 0 0 1-3-3v-5.77q.128-.13.242-.29zM13 11a1 1 0 0 0-1 1v1a1 1 0 1 0 2 0v-1a1 1 0 0 0-1-1m6 0a1 1 0 0 0-1 1v1a1 1 0 1 0 2 0v-1a1 1 0 0 0-1-1m-1.855 7h-2.317c-.584 0-1.127.816-.638 1.473c.332.446 1.166 1.338 1.841 1.338s1.467-.892 1.778-1.338c.539-.844-.185-1.461-.664-1.473\" clip-rule=\"evenodd\"/></svg>","fluent_hc_package":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 32 32\"><g fill=\"currentColor\"><path d=\"M14.5 24.823v1.96c0 .22-.24.35-.43.24l-2.8-1.69a.66.66 0 0 1-.31-.56v-1.96c0-.22.24-.35.43-.24l2.8 1.69c.19.12.31.33.31.56\"/><path d=\"M16.89 1.289h.003l10.921 6.642c.557.343.896.956.896 1.602v12.44c0 .936-.482 1.838-1.314 2.336l-10.543 6.406a1.9 1.9 0 0 1-1.996 0L4.311 24.307A2.73 2.73 0 0 1 3 21.973V9.533c0-.636.332-1.261.908-1.6l10.931-6.65a1.98 1.98 0 0 1 2.052.006m-1.03 1.714L6.083 8.95l3.51 2.145l9.79-5.951zm6.815 4.143l-9.805 5.952l3 1.832l9.905-5.898zM5 21.973c0 .259.137.496.35.625l9.513 5.78V16.659l-3.103-1.895v1.788c0 .24-.26.38-.46.27l-2.68-1.63a.31.31 0 0 1-.14-.26V12.76L5 10.634zm21.36.625l.008-.004a.72.72 0 0 0 .342-.622v-11.17l-9.847 5.865v11.702z\"/></g></svg>","game_wrench":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M151 16c-14.774 0-30 15.226-30 30v105c0 14.774 11.946 26.718 26.718 26.718H181V334.28h-33.282c-14.773 0-26.718 11.946-26.718 26.718v105c0 14.774 15.227 30 30 30h30v-90l75-45l75 45v90h30c14.774 0 30-15.226 30-30v-105c0-14.773-11.946-26.718-26.718-26.718H331V177.718h33.282C379.056 177.718 391 165.772 391 151V46c0-14.773-15.226-30-30-30h-30v90l-75 45l-75-45V16z\"/></svg>","game_paw":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"m258.53 16.727l-7.553 10.367s-14.79 20.28-29.64 44.75c-7.424 12.236-14.9 25.517-20.622 38.108c-5.722 12.588-9.965 24.188-9.965 35.076c0 37.323 30.458 67.783 67.78 67.783c37.327 0 67.784-30.46 67.784-67.782c0-10.888-4.242-22.488-9.964-35.076c-5.723-12.59-13.162-25.872-20.586-38.108c-14.85-24.47-29.676-44.75-29.676-44.75zm0 32.778c4.848 6.853 10.65 14.592 21.245 32.05c7.185 11.838 14.33 24.617 19.565 36.133c5.235 11.518 8.285 22.092 8.285 27.34c0 14.03-5.816 26.627-15.172 35.553a36.4 36.4 0 0 0 2.662-13.698c0-20.197-36.57-70.364-36.57-70.364s-36.572 50.167-36.572 70.364c0 4.86.955 9.492 2.675 13.734c-9.377-8.928-15.21-21.54-15.21-35.588c0-5.248 3.087-15.822 8.322-27.34c5.234-11.516 12.38-24.295 19.564-36.133c10.594-17.457 16.36-25.195 21.207-32.05zM60.66 79.365l-3.285 12.374s-6.49 24.27-11.496 52.45c-2.503 14.09-4.652 29.19-5.44 42.998c-.786 13.807-.538 26.13 3.395 36.28c13.484 34.803 52.873 52.214 87.676 38.73c34.803-13.486 52.21-52.913 38.728-87.713c-3.933-10.153-12.09-19.383-21.974-29.055c-9.884-9.67-21.653-19.38-32.996-28.105C92.578 99.875 71.463 86.3 71.463 86.3l-10.805-6.936zm394.725 0L444.578 86.3s-21.114 13.574-43.8 31.025c-11.344 8.726-23.114 18.434-33 28.105c-9.883 9.672-18.002 18.902-21.936 29.055c-13.483 34.8 3.888 74.227 38.69 87.713c34.804 13.484 74.23-3.927 87.714-38.73c3.934-10.15 4.145-22.473 3.358-36.28s-2.935-28.907-5.438-42.998c-5.006-28.18-11.498-52.45-11.498-52.45l-3.285-12.376zm-11.826 30.55c2.042 8.137 4.64 17.446 8.213 37.56c2.42 13.636 4.46 28.142 5.18 40.772s-.255 23.576-2.15 28.47c-5.067 13.076-15.038 22.716-26.98 27.66a36.5 36.5 0 0 0 7.412-11.788c7.298-18.834-8.68-78.824-8.68-78.824s-52.227 33.564-59.523 52.395a36.4 36.4 0 0 0-2.467 13.725c-5.504-11.706-6.38-25.56-1.31-38.648c1.897-4.893 8.553-13.598 17.595-22.445c9.042-8.85 20.34-18.203 31.316-26.647c16.206-12.465 24.41-17.6 31.393-22.23zm-371.035.037c6.997 4.64 15.17 9.745 31.355 22.193c10.977 8.444 22.276 17.798 31.318 26.647c9.042 8.847 15.696 17.552 17.592 22.445c5.068 13.082 4.197 26.932-1.3 38.635c.063-4.557-.722-9.2-2.47-13.71c-7.295-18.832-59.523-52.396-59.523-52.396s-15.975 59.99-8.678 78.823a36.5 36.5 0 0 0 7.415 11.79c-11.945-4.942-21.92-14.583-26.988-27.663c-1.896-4.894-2.872-15.84-2.152-28.47s2.797-27.137 5.22-40.772c3.568-20.096 6.167-29.375 8.212-37.523zm184.294 122.39c-43.658 0-79.31 28.473-87.347 66.686c-22.89 8.593-43.324 19.73-57.71 34.275c-15.516 15.688-25.112 34.84-25.112 55.518c0 30.856 20.97 57.578 52.124 75.997s73.17 29.38 119.322 29.38s87.99-10.95 118.994-29.38s51.832-45.18 51.832-75.996c0-20.867-9.736-40.188-25.48-55.99c-14.613-14.672-35.395-25.875-58.692-34.423c-8.38-37.994-44.513-66.066-87.932-66.066zm0 18.686c37.094 0 66.64 24.44 71.178 54.936l.838 5.656l5.44 1.832c23.44 7.892 42.783 19.37 55.92 32.557c13.136 13.187 20.04 27.7 20.04 42.817c0 14.93-6.83 29.376-19.52 42.178c3.65-7.606 5.618-15.66 5.618-24.004c0-25.25-31.607-64.705-89.514-79.745q.259-2.356.26-4.774c0-25.574-22.076-46.31-49.308-46.31c-27.233 0-49.31 20.736-49.31 46.31c0 1.543.085 3.065.24 4.568c-58.223 14.926-89.483 54.81-89.483 79.953h-.002c0 8.25 1.937 16.215 5.533 23.743c-12.622-12.743-19.41-27.096-19.41-41.916c0-14.955 6.777-29.303 19.71-42.38C137.982 333.37 157.032 321.95 180.09 314l5.402-1.868l.805-5.694c4.324-30.847 33.236-55.41 70.52-55.41z\"/></svg>","game_camping":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"m361.155 91.245l-18 .193l.42 38.98c-45.773 13.285-108.533 19.738-166.474 23.573c35.097 96.284 99.357 173.77 157.845 257.13c20.718-19.655 51.11-31.983 83.46-36.01c-20.8-18.109-36.634-27.966-58.833-70.438c31.27 37.085 52.579 48.467 77.623 62.006c3.263-13.094 8.938-24.638 18.721-32.674c8.667-7.12 20.026-10.654 33.53-10.344c-46.874-59.763-101.67-117.054-127.83-189.435l-.462-42.98zM163.25 102.92l-17.998.244s.25 18.34.56 36.97c.156 9.316.325 18.703.489 25.929c.06 2.636.117 4.58.174 6.542c-34.378 83.733-69.154 160.993-123.92 233.442c33.635-1.387 66.326-1.203 98.552-.041C143.37 343.389 144.453 271.151 156.734 204c11.417 68.562 10.566 139.445 33.483 205.83c42.962 3.082 85.69 7.198 129.35 10.926c-55.67-79.151-118.213-155.037-155.118-249.365c-.05-1.782-.1-3.396-.152-5.737c-.162-7.156-.333-16.523-.488-25.82c-.31-18.594-.559-36.914-.559-36.914\"/></svg>","game_guitar":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"m491.938 18.813l-17.72 2.375l-89.374 11.968l-6.22.844l-1.562 6.094l-18.5 72.156l-136.187 137.28c-2.094-4.4-4.324-8.708-6.875-12.843c-7.317-11.86-18.338-22.357-34.844-25.687c-6.457-1.303-12.664-1.702-18.53-1.28c-17.602 1.26-32.182 9.775-41.69 22.5c-10.95 14.654-15.87 34.054-15.31 54.405c-36.16 4.516-66.336 31.382-80.657 64.313c-15.608 35.885-11.856 80.956 24.655 111.156c43.28 35.8 88.28 31.622 119.875 11.22c28.593-18.467 47.778-48.14 50.813-74.752c18.615-2.81 38.424-9.03 56.375-17.968c20.474-10.195 38.536-23.433 48.406-40.063l7.625-12.874l-14.908-1.22c-34.56-2.818-53.76-12.87-66.406-26.217l146-147.22l18.938 1.375l6.156.438l2.813-5.5l6.125-11.907l25.03 11.906L464 132.438l-24.53-11.656l7.655-14.874l25.844 12.28l8.03-16.874l-25.313-12.03L464 73.155L491.03 86l8.033-16.875L472.53 56.53l11.22-21.81zm-124.532 111l13.22 13.093l-200.22 201.875a61 61 0 0 0-5.062-5.717a61 61 0 0 0-8.47-7zm-235.47 210.093c10.914-.046 21.837 4.094 30.25 12.438a42.57 42.57 0 0 1 .25 60.406a42.57 42.57 0 0 1-60.405.25a42.575 42.575 0 0 1-.25-60.406c8.345-8.415 19.245-12.64 30.157-12.688z\"/></svg>","game_coffee_beans":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M203.043 26.648c-8.893.062-17.672 1.326-26.193 3.873c-8.454 2.53-16.242 6.197-23.31 10.867c7.722 19.622 27.435 44.53 50.27 65.793c23.842 22.202 51.18 41.065 68.835 49.572l.207.1l.203.103c16.224 8.335 27.71 21.453 34.34 35.924c4.27 9.318 6.757 19.078 8.207 29c13-10.14 26.704-18.26 40.636-24.153c-1.06-18.31-5.088-37.51-12.424-56.735c-15.386-40.32-42.26-72.78-72.695-92.576c-21.875-14.228-45.35-21.926-68.077-21.768zm-76.408 42.305c-5.113 7.934-9.306 16.78-12.492 26.387c-10.64 32.074-9.777 72.308 5.61 112.63c9.312 24.403 22.837 45.92 38.81 63.5c15.736 4.708 31.3 11.982 45.92 21.852c11.296 7.627 21.362 16.357 30.085 25.852c2.847.692 5.695 1.282 8.54 1.746c5.42-14.138 12.455-28.204 21.124-41.85a239 239 0 0 1 17.21-23.757c.072-5.192.03-10.223-.217-15.026c-.67-12.99-2.75-24.1-6.56-32.414c-3.808-8.314-8.77-14.122-18.06-18.894l.41.202c-22.878-11.025-51.447-31.172-77.74-55.655c-20.9-19.46-40.288-41.258-52.64-64.574zm279.752 135.725c-13.507.11-27.796 3.247-42.252 9.248c-30.84 12.802-61.806 38.75-84.71 74.797c-11.717 18.442-20.137 37.67-25.372 56.523c20.55 34.478 25.597 74.082 10.793 107.342a76 76 0 0 0 7.986 9.613c21.644-18.674 46.588-34.143 64.316-50.028c9.69-8.68 17.027-17.275 21.104-25.46c4.077-8.187 5.48-15.697 3.36-25.923l-.124-.595l-.082-.6c-8.053-58.294 6.075-92.552 26.664-113.51c16.556-16.85 33.036-25.725 44.405-37.442c-8.214-2.73-16.972-4.04-26.088-3.965m56.746 23.953c-16.63 20.67-37.133 30.217-49.383 42.686c-14.076 14.328-23.793 31.575-16.715 83.104c3.408 17.52.413 34.346-6.558 48.342c-7.097 14.247-17.71 25.832-29.305 36.222c-17.613 15.782-37.93 29.296-54.926 42.48c19.275 5.007 41.22 2.584 63.565-6.693c30.84-12.8 61.808-38.75 84.71-74.797c22.905-36.048 33.24-75.107 31.728-108.463c-1.156-25.51-9.035-47.368-23.115-62.88zm-66.098 125.79c-.06-.315-.108-.628-.174-.943l.208 1.193a7 7 0 0 0-.033-.25zm-280.223-71.424c-18.383-.166-35.7 3.865-50.275 11.807c.1.003.187.01.287.013c8.63.305 19.464-.713 31.938.99c12.473 1.704 27.085 7.368 38.154 19.893c11.07 12.524 18.66 30.28 23.947 55.78l.125.594l.082.602c2.453 17.792 13.786 28.085 33.434 37.722c16.764 8.223 38.287 14.095 58.717 20.073c9.15-41-12.56-91.006-58.81-122.23c-24.938-16.836-52.274-25.015-77.597-25.244zm-81.078 41.447c-25.27 43.53-5.004 107.405 50.106 144.612c54.225 36.61 119.786 32.276 151.34-5.7c-18.436-5.254-39.336-11.22-58.53-20.634c-24.75-12.14-48.34-32.54-53.1-64.222c-4.533-21.7-10.59-33.28-15.61-38.96c-5.04-5.707-8.97-7.095-16.05-8.06c-7.08-.968-16.81-.277-28.333-.683c-8.98-.316-19.516-1.605-29.823-6.352zm89.817 54.055c.022.1.044.192.065.293l-.207-1.196c.042.304.097.6.143.904z\"/></svg>","game_toolbox":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 512 512\"><path fill=\"currentColor\" d=\"M94.09 57L33 209.7V327h174V217h-87c-23.75 0-41-23-41-49s17.25-49 41-49h50.7l-24.8-62zm272.01 0L305 209.7V489h174V209.7L417.9 57zm25.9 62c23.8 0 41 23 41 49s-17.2 49-41 49s-41-23-41-49s17.2-49 41-49m-272 18c-11.6 0-23 12.8-23 31s11.4 31 23 31h169.9l24.8-62zm272 0c-11.6 0-23 12.8-23 31s11.4 31 23 31s23-12.8 23-31s-11.4-31-23-31M33 345v144h254V345z\"/></svg>","simple_bluetooth":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 0C6.76 0 3.148 2.49 3.148 12S6.76 24 12 24s8.852-2.49 8.852-12S17.24 0 12 0m-.777 1.682l6.214 6.215L13.335 12l4.104 4.104l-6.215 6.214v-8.193l-3.418 3.42l-1.243-1.244L10.853 12l-4.29-4.3l1.243-1.245l3.418 3.42zm1.748 4.244v3.969l1.984-1.985zm0 8.181v3.967l1.984-1.984z\"/></svg>","simple_apple":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04c-2.04.027-3.91 1.183-4.961 3.014c-2.117 3.675-.546 9.103 1.519 12.09c1.013 1.454 2.208 3.09 3.792 3.039c1.52-.065 2.09-.987 3.935-.987c1.831 0 2.35.987 3.96.948c1.637-.026 2.676-1.48 3.676-2.948c1.156-1.688 1.636-3.325 1.662-3.415c-.039-.013-3.182-1.221-3.22-4.857c-.026-3.04 2.48-4.494 2.597-4.559c-1.429-2.09-3.623-2.324-4.39-2.376c-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83c-1.207.052-2.662.805-3.532 1.818c-.78.896-1.454 2.338-1.273 3.714c1.338.104 2.715-.688 3.559-1.701\"/></svg>","simple_nintendo":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.176 24h3.674c3.376 0 6.15-2.774 6.15-6.15V6.15C24 2.775 21.226 0 17.85 0H14.1c-.074 0-.15.074-.15.15v23.7c-.001.076.075.15.226.15m4.574-13.199c1.351 0 2.399 1.125 2.399 2.398c0 1.352-1.125 2.4-2.399 2.4c-1.35 0-2.4-1.049-2.4-2.4c-.075-1.349 1.05-2.398 2.4-2.398M11.4 0H6.15C2.775 0 0 2.775 0 6.15v11.7C0 21.226 2.775 24 6.15 24h5.25c.074 0 .15-.074.15-.149V.15c.001-.076-.075-.15-.15-.15M9.676 22.051H6.15a4.194 4.194 0 0 1-4.201-4.201V6.15A4.194 4.194 0 0 1 6.15 1.949H9.6zM3.75 7.199c0 1.275.975 2.25 2.25 2.25s2.25-.975 2.25-2.25c0-1.273-.975-2.25-2.25-2.25s-2.25.977-2.25 2.25\"/></svg>","simple_raspberrypi":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m19.896 10.896l-.173-.303c.007-2.174-1.002-3.06-2.179-3.734c.356-.094.724-.172.825-.619c.611-.156.74-.44.8-.74c.16-.106.696-.406.64-.92c.3-.207.467-.473.382-.85c.322-.35.407-.641.27-.909c.387-.48.215-.73.05-.982c.29-.525.034-1.088-.776-.994c-.322-.473-1.024-.366-1.133-.364c-.121-.152-.281-.282-.775-.219c-.32-.285-.677-.236-1.046-.096c-.438-.34-.727-.068-1.058.036c-.53-.171-.652.063-.912.158c-.578-.12-.754.141-1.03.418l-.323-.006c-.872.506-1.305 1.536-1.459 2.066c-.153-.53-.586-1.56-1.457-2.066l-.323.006C9.942.501 9.766.239 9.19.36C8.927.265 8.806.03 8.276.202C8.059.134 7.86-.007 7.624 0a.7.7 0 0 0-.405.166c-.37-.14-.727-.189-1.046.096c-.494-.063-.654.068-.776.22c-.108-.003-.81-.11-1.133.363c-.81-.094-1.065.47-.776.994c-.165.252-.336.502.05.982c-.136.268-.051.558.27.91c-.084.376.083.642.383.849c-.056.515.48.814.639.92c.061.3.19.584.801.74c.1.448.469.525.825.619c-1.177.673-2.186 1.56-2.18 3.735l-.172.302c-1.349.809-2.562 3.406-.664 5.517c.124.661.332 1.136.517 1.661c.277 2.117 2.084 3.108 2.56 3.226c.699.524 1.443 1.02 2.45 1.37c.948.963 1.976 1.33 3.01 1.33h.046c1.034 0 2.062-.367 3.01-1.33c1.007-.35 1.751-.847 2.45-1.37c.476-.118 2.284-1.109 2.56-3.226c.186-.525.394-1 .517-1.66c1.899-2.112.685-4.71-.664-5.518m-1.04-.371c-.07.876-4.635-3.05-3.846-3.181c2.139-.356 3.919.896 3.847 3.18m-2.015 4.365c-1.148.74-2.802.262-3.695-1.069s-.686-3.01.462-3.75s2.803-.263 3.696 1.068c.892 1.33.686 3.01-.463 3.75M13.66 1.372c.04.197.084.321.135.358c.254-.272.462-.55.788-.813c.001.154-.077.321.117.443a2.3 2.3 0 0 1 .727-.624c-.152.26-.026.34.055.448c.24-.206.468-.414.91-.576c-.12.148-.29.292-.11.461c.247-.154.496-.309 1.083-.418c-.132.147-.406.295-.24.442Q17.59.915 18.158.84c-.182.15-.334.296-.184.412c.332-.102.79-.24 1.237-.121l-.283.285c-.032.038.662.03 1.12.036c-.167.232-.338.456-.437.855c.045.046.272.02.486 0c-.22.462-.6.578-.69.776c.135.101.32.075.524.006c-.158.325-.49.548-.751.812c.066.047.182.075.456.043a4.2 4.2 0 0 1-.88.703c.06.07.272.068.467.072c-.313.307-.717.466-1.095.667c.188.13.323.1.467.097c-.267.22-.722.335-1.144.467c.08.125.16.159.332.194c-.447.247-1.087.134-1.268.26c.044.125.167.206.314.274c-.72.041-2.688-.027-3.065-1.516c.737-.81 2.081-1.76 4.394-2.934c-1.8.602-3.423 1.405-4.782 2.51c-1.598-.744-.496-2.62.283-3.365m-1.613 5.372c1.133-.012 2.536.832 2.53 1.629c-.005.702-.985 1.271-2.52 1.26c-1.505-.017-2.518-.715-2.514-1.395c.002-.56 1.228-1.527 2.504-1.494m-5.764-.6c.172-.036.252-.07.332-.195c-.422-.132-.877-.247-1.145-.466c.145.001.28.031.468-.097c-.378-.201-.782-.36-1.095-.667c.195-.005.406-.002.467-.073a4.2 4.2 0 0 1-.88-.703c.274.032.39.004.456-.043c-.262-.264-.593-.487-.751-.812c.203.069.389.095.523-.006c-.089-.198-.47-.314-.69-.776c.215.02.442.046.487 0c-.1-.399-.27-.623-.437-.855c.458-.007 1.152.002 1.12-.036l-.283-.285c.447-.119.905.019 1.237.121c.15-.116-.002-.263-.184-.412q.569.076 1.034.254C7.106.946 6.833.798 6.7.651c.587.11.836.264 1.083.418c.18-.17.01-.313-.111-.46c.443.161.67.37.911.575c.081-.108.207-.187.055-.448c.315.178.552.389.727.624c.194-.122.116-.289.117-.442c.326.261.534.54.788.812c.05-.037.095-.161.135-.358c.78.745 1.88 2.621.283 3.365C9.33 3.633 7.707 2.83 5.909 2.228c2.312 1.174 3.656 2.124 4.392 2.933c-.377 1.49-2.345 1.558-3.065 1.516c.147-.068.27-.149.314-.273c-.18-.126-.821-.013-1.268-.26m2.817 1.133c.788.13-3.777 4.056-3.847 3.18C5.18 8.174 6.96 6.922 9.1 7.278m-4.847 8.756c-1.109-.879-1.466-3.453.59-4.61c1.24-.327.419 5.052-.59 4.61m4.266 4.6c-.626.371-2.145.218-3.225-1.31c-.729-1.282-.635-2.587-.123-2.97c.765-.46 1.946.16 2.856 1.2c.792.94 1.153 2.592.492 3.08m-1.242-5.61c-1.148-.74-1.355-2.42-.462-3.75s2.547-1.81 3.695-1.068c1.148.74 1.355 2.42.463 3.75c-.893 1.331-2.547 1.81-3.695 1.069m4.795 8.229c-1.376.058-2.726-1.11-2.708-1.516c-.02-.594 1.676-1.058 2.782-1.03c1.113-.049 2.607.352 2.61.884c.018.517-1.355 1.684-2.684 1.662m2.759-5.858c.008 1.39-1.226 2.522-2.757 2.53c-1.53.007-2.777-1.114-2.785-2.504v-.026c-.008-1.39 1.226-2.523 2.756-2.53s2.778 1.113 2.786 2.503zm3.855 2.003c-1.186 1.62-2.792 1.684-3.39 1.232c-.625-.58-.148-2.385.71-3.374c.98-1.092 2.03-1.804 2.76-1.248c.492.483.78 2.301-.08 3.39m1.072-3.43c-1.009.44-1.83-4.938-.59-4.61c2.057 1.157 1.7 3.73.59 4.61m-.026-8.328h.299v-.53h.299c.15 0 .205.062.226.205c.015.108.011.239.048.325h.298c-.053-.076-.052-.236-.057-.321c-.01-.138-.051-.28-.198-.318v-.004c.15-.06.215-.18.215-.34c0-.206-.154-.375-.397-.375h-.732zm.299-1.126h.327c.133 0 .205.058.205.188c0 .137-.072.194-.205.194h-.327zm-1.034.464a1.27 1.27 0 1 0 2.54 0a1.27 1.27 0 0 0-2.54 0m2.328 0a1.058 1.058 0 1 1-2.116 0a1.058 1.058 0 0 1 2.116 0\"/></svg>","simple_playstation":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991c.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152c0-3.237-1.126-4.675-4.438-5.827c-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818c-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661c1.848.601 2.04 1.472 1.576 2.072c-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32c.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826c.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073c-1.939.331-3.996.196-6.038-.479z\"/></svg>","simple_sonos":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m12.988 12.36l-2.813-2.634v4.429h.837V11.7l2.813 2.633V9.905h-.837zM6.464 9.665A2.3 2.3 0 0 0 4.13 12c0 1.257 1.077 2.334 2.334 2.334A2.3 2.3 0 0 0 8.798 12a2.3 2.3 0 0 0-2.334-2.334m0 3.83A1.48 1.48 0 0 1 4.968 12c0-.838.658-1.496 1.496-1.496S7.96 11.162 7.96 12s-.658 1.496-1.496 1.496M2.694 12c-.24-.18-.54-.3-.958-.419c-.838-.24-.838-.479-.838-.598c0-.24.299-.48.718-.48c.36 0 .658.18.778.24l.06.06l.658-.479l-.06-.06s-.538-.598-1.436-.598c-.419 0-.838.12-1.137.359c-.3.24-.479.598-.479.958s.18.718.479.957c.24.18.538.3.957.42c.838.239.838.478.838.598c0 .239-.299.478-.718.478c-.359 0-.658-.18-.778-.239l-.06-.06l-.658.479l.06.06s.538.598 1.436.598c.42 0 .838-.12 1.137-.359c.3-.24.48-.598.48-.957c0-.36-.18-.659-.48-.958m14.843-2.334A2.3 2.3 0 0 0 15.202 12a2.337 2.337 0 0 0 2.334 2.334A2.3 2.3 0 0 0 19.87 12a2.337 2.337 0 0 0-2.334-2.334m0 3.83A1.48 1.48 0 0 1 16.04 12c0-.838.658-1.496 1.496-1.496s1.496.658 1.496 1.496s-.718 1.496-1.496 1.496m3.77-1.556c.24.18.54.3.958.42c.838.239.838.478.838.598c0 .239-.299.478-.718.478c-.36 0-.658-.18-.778-.239h-.06l-.658.479l.06.06s.538.598 1.436.598c.419 0 .838-.12 1.137-.359s.479-.598.479-.958s-.18-.718-.479-.957c-.24-.18-.538-.3-.957-.42c-.838-.239-.838-.478-.838-.598c0-.239.299-.478.718-.478c.359 0 .658.18.778.239l.06.06l.658-.479l-.06-.06s-.538-.598-1.436-.598c-.42 0-.838.12-1.137.359c-.3.24-.48.598-.48.957c-.059.36.12.659.48.898\"/></svg>","simple_steam":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658a3.4 3.4 0 0 1 1.912-.59q.094.001.188.006l2.861-4.142V8.91a4.53 4.53 0 0 1 4.524-4.524c2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911l.004.159a3.39 3.39 0 0 1-3.39 3.396a3.41 3.41 0 0 1-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0M7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25a2.551 2.551 0 0 0 3.337-3.324a2.547 2.547 0 0 0-3.255-1.413l1.523.63a1.878 1.878 0 0 1-1.445 3.467zm11.415-9.303a3.02 3.02 0 0 0-3.015-3.015a3.015 3.015 0 1 0 3.015 3.015m-5.273-.005a2.264 2.264 0 1 1 4.531 0a2.267 2.267 0 0 1-2.266 2.265a2.264 2.264 0 0 1-2.265-2.265\"/></svg>"},"labelEssentials":[{"name":"FRAGILE Stamp","tag":"shipping","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 44\"><rect x=\"3\" y=\"4\" width=\"90\" height=\"36\" rx=\"5\" fill=\"none\" stroke=\"#000\" stroke-width=\"4\"/><rect x=\"8\" y=\"9\" width=\"80\" height=\"26\" rx=\"2.5\" fill=\"#000\"/><text x=\"48\" y=\"27.5\" text-anchor=\"middle\" font-family=\"Inter, Arial Black, sans-serif\" font-weight=\"900\" font-size=\"14.5\" letter-spacing=\"1.2\" fill=\"#fff\">FRAGILE</text></svg>"},{"name":"URGENT Pill","tag":"office","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 44\"><rect x=\"3\" y=\"5\" width=\"90\" height=\"34\" rx=\"17\" fill=\"#000\"/><circle cx=\"18\" cy=\"22\" r=\"5\" fill=\"#fff\"/><text x=\"56\" y=\"27.5\" text-anchor=\"middle\" font-family=\"Inter, Arial Black, sans-serif\" font-weight=\"900\" font-size=\"14\" letter-spacing=\"1\" fill=\"#fff\">URGENT</text></svg>"},{"name":"USB-C Cable","tag":"cable","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect x=\"10\" y=\"18\" width=\"44\" height=\"28\" rx=\"14\" fill=\"none\" stroke=\"#000\" stroke-width=\"6\"/><rect x=\"20\" y=\"28\" width=\"24\" height=\"8\" rx=\"4\" fill=\"#000\"/><text x=\"32\" y=\"59\" text-anchor=\"middle\" font-family=\"Inter, Arial, sans-serif\" font-weight=\"900\" font-size=\"12\" fill=\"#000\">USB-C</text></svg>"},{"name":"HDMI Cable","tag":"cable","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path d=\"M10 18h44v16l-8 8H18l-8-8V18z\" fill=\"none\" stroke=\"#000\" stroke-width=\"5.5\" stroke-linejoin=\"round\"/><rect x=\"19\" y=\"26\" width=\"26\" height=\"6\" rx=\"2\" fill=\"#000\"/><text x=\"32\" y=\"59\" text-anchor=\"middle\" font-family=\"Inter, Arial, sans-serif\" font-weight=\"900\" font-size=\"12.5\" fill=\"#000\">HDMI</text></svg>"},{"name":"Keep Dry","tag":"shipping","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path d=\"M32 10C17 10 8 20 8 31h48C56 20 47 10 32 10z\" fill=\"#000\"/><path d=\"M32 30v19a6 6 0 0 1-12 0\" fill=\"none\" stroke=\"#000\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"11\" r=\"2.8\" fill=\"#000\"/><circle cx=\"48\" cy=\"11\" r=\"2.8\" fill=\"#000\"/><circle cx=\"32\" cy=\"5.5\" r=\"2.8\" fill=\"#000\"/></svg>"},{"name":"Freezer Safe","tag":"pantry","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><g stroke=\"#000\" stroke-width=\"5\" stroke-linecap=\"round\"><line x1=\"32\" y1=\"6\" x2=\"32\" y2=\"58\"/><line x1=\"9.5\" y1=\"19\" x2=\"54.5\" y2=\"45\"/><line x1=\"54.5\" y1=\"19\" x2=\"9.5\" y2=\"45\"/><polyline points=\"24,13 32,20 40,13\" fill=\"none\"/><polyline points=\"24,51 32,44 40,51\" fill=\"none\"/></g></svg>"},{"name":"Recycle Bold","tag":"home","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path d=\"M25 14l7-9 7 9M12 40l-4-11 11-2M46 49l11-2-4-11\" fill=\"none\" stroke=\"#000\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M32 8l13 21M10 32l14 22h24M51 44l-8 10\" fill=\"none\" stroke=\"#000\" stroke-width=\"5.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"},{"name":"EXP Date Box","tag":"pantry","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 44\"><rect x=\"3\" y=\"4\" width=\"90\" height=\"36\" rx=\"6\" fill=\"none\" stroke=\"#000\" stroke-width=\"4\"/><path d=\"M3 10a6 6 0 0 1 6-6h28v36H9a6 6 0 0 1-6-6V10z\" fill=\"#000\"/><text x=\"20\" y=\"27\" text-anchor=\"middle\" font-family=\"Inter, Arial Black, sans-serif\" font-weight=\"900\" font-size=\"13\" fill=\"#fff\">EXP</text><line x1=\"45\" y1=\"29\" x2=\"84\" y2=\"29\" stroke=\"#000\" stroke-width=\"3\" stroke-dasharray=\"6 4\"/></svg>"},{"name":"Power / AC","tag":"cable","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><circle cx=\"32\" cy=\"32\" r=\"25\" fill=\"#000\"/><polygon points=\"35,10 18,35 31,35 28,54 46,28 33,28\" fill=\"#fff\"/></svg>"},{"name":"Warning Tri","tag":"safety","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path d=\"M32 7L58 54H6L32 7z\" fill=\"none\" stroke=\"#000\" stroke-width=\"6\" stroke-linejoin=\"round\"/><line x1=\"32\" y1=\"23\" x2=\"32\" y2=\"38\" stroke=\"#000\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"47\" r=\"3.6\" fill=\"#000\"/></svg>"},{"name":"Spicy Chili","tag":"pantry","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path d=\"M44 14c4 10 2 24-8 33-9 8-22 10-27 8 5-4 10-9 13-16 4-8 5-17 12-23 3-2 7-3 10-2z\" fill=\"#000\"/><path d=\"M40 15c1-5 5-8 10-9\" fill=\"none\" stroke=\"#000\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>"},{"name":"Check Badge","tag":"office","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect x=\"6\" y=\"6\" width=\"52\" height=\"52\" rx=\"12\" fill=\"#000\"/><polyline points=\"18,33 28,43 47,21\" fill=\"none\" stroke=\"#fff\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"}]};
+
+// State
+let state = {
+  tablerStroke: 2.75,
+  emojiStroke: 3.5,
+  thermal: false,
+  padViewBox: true,
+  fixEmoji: true,
+};
+
+// SVG Builders
+function buildTablerSvg(icon, strokeWidth, style = 'outline', padOn = true) {
+  if (style === 'filled' && icon.filledPaths) {
+    const paths = icon.filledPaths.map(d => '<path d="' + d + '"/>').join('');
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#000" stroke="none">' + paths + '</svg>';
+  }
+  const pad = padOn ? Math.max(0, (strokeWidth - 1.5) / 2) : 0;
+  const vb = (-pad).toFixed(2) + ' ' + (-pad).toFixed(2) + ' ' + (24 + pad * 2).toFixed(2) + ' ' + (24 + pad * 2).toFixed(2);
+  const paths = icon.paths.map(d => '<path d="' + d + '"/>').join('');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" fill="none" stroke="#000" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+}
+
+let svgUid = 0;
+function buildOpenMojiSvg(em, strokeWidth, mode = 'fixed', padOn = true) {
+  const uid = 'om_' + (++svgUid);
+  const pad = padOn ? Math.max(0, (strokeWidth - 2) * 1.2) : 0;
+  const vb = (-pad).toFixed(2) + ' ' + (-pad).toFixed(2) + ' ' + (72 + pad * 2).toFixed(2) + ' ' + (72 + pad * 2).toFixed(2);
+  let styleBlock = '';
+  if (mode === 'bug-filled') {
+    // Exact current canvas.js:1463-1466 logic (scoped to this SVG id so it doesn't corrupt sibling SVGs on the page!)
+    styleBlock = '<style>#' + uid + ' * { stroke-width: 3.5 !important; stroke: #000000 !important; } #' + uid + ' *[fill="none"] { fill: #000000 !important; } #' + uid + ' *:not([fill]) { fill: #000000; }</style>';
+  } else if (mode === 'current-bug') {
+    // Exact current canvas.js outline logic (bloats unstroked eyes/dots, scoped to this SVG id)
+    styleBlock = '<style>#' + uid + ' * { stroke-width: ' + strokeWidth + ' !important; stroke: #000000 !important; }</style>';
+  } else if (mode === 'native') {
+    styleBlock = '';
+  } else {
+    // FIXED selector: only thicken stroked elements, preserve unstroked filled dots/eyes!
+    styleBlock = '<style>' +
+      '#' + uid + ' [stroke]:not([stroke="none"]) { stroke-width: ' + strokeWidth + ' !important; stroke: #000000 !important; stroke-linecap: round; stroke-linejoin: round; } ' +
+      '#' + uid + ' g[stroke]:not([stroke="none"]) * { stroke-width: ' + strokeWidth + ' !important; stroke: #000000 !important; } ' +
+      '#' + uid + ' [stroke="none"], #' + uid + ' path:not([stroke]), #' + uid + ' circle:not([stroke]), #' + uid + ' ellipse:not([stroke]), #' + uid + ' rect:not([stroke]), #' + uid + ' polygon:not([stroke]) { stroke: none !important; }' +
+      '</style>';
+  }
+  return '<svg id="' + uid + '" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '">' + styleBlock + em.svgContent + '</svg>';
+}
+
+// Rasterize SVG into 1-bit 203 DPI Canvas (matching canvas.js gamma=1.3 & threshold<128)
+function svgToThermalCanvas(svgStr, pxW, pxH) {
+  const canvas = document.createElement('canvas');
+  canvas.width = pxW;
+  canvas.height = pxH;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, pxW, pxH);
+
+  // Ensure explicit width/height on SVG for crisp rasterization
+  let sized = svgStr.replace(/<svg([^>]*)>/, (m, attrs) => {
+    const clean = attrs.replace(/s(width|height)="[^"]*"/g, '');
+    return '<svg' + clean + ' width="' + pxW + '" height="' + pxH + '">';
+  });
+  const blob = new Blob([sized], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pxW, pxH);
+    ctx.drawImage(img, 0, 0, pxW, pxH);
+    URL.revokeObjectURL(url);
+    const id = ctx.getImageData(0, 0, pxW, pxH);
+    const d = id.data;
+    const gammaInv = 1.0 / 1.3;
+    for (let i = 0; i < d.length; i += 4) {
+      let gray = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      const a = d[i+3];
+      if (a < 255) gray = gray * (a / 255) + 255 * (1 - a / 255);
+      gray = 255 * Math.pow(gray / 255, gammaInv);
+      const bw = gray < 128 ? 0 : 255;
+      d[i] = d[i+1] = d[i+2] = bw;
+      d[i+3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+  };
+  img.src = url;
+  return canvas;
+}
+
+function renderArtInto(container, svgStr, pxW = 80, pxH = 80) {
+  container.innerHTML = '';
+  if (state.thermal) {
+    container.appendChild(svgToThermalCanvas(svgStr, pxW, pxH));
+  } else {
+    container.innerHTML = svgStr;
+  }
+}
+
+function renderTablerMatrix() {
+  const tbody = document.getElementById('tablerBody');
+  tbody.innerHTML = '';
+  for (const ic of DATA.tablerSamples) {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'col-label';
+    tdName.innerHTML = ic.name + '<small>' + ic.category + (ic.filledPaths ? ' · has filled' : ' · outline only') + '</small>';
+    tr.appendChild(tdName);
+
+    const cols = [
+      { w: 1.5, style: 'outline', cls: '' },
+      { w: 2.0, style: 'outline', cls: '' },
+      { w: 2.75, style: 'outline', cls: 'col-rec' },
+      { w: 3.5, style: 'outline', cls: '' },
+      { w: 2.0, style: 'filled', cls: '' },
+      { w: state.tablerStroke, style: 'outline', cls: '' },
+    ];
+    for (const c of cols) {
+      const td = document.createElement('td');
+      if (c.cls) td.className = c.cls;
+      if (c.style === 'filled' && !ic.filledPaths) {
+        td.innerHTML = '<span class="no-fill-tag">No filled<br/>variant</span>';
+      } else {
+        const box = document.createElement('div');
+        box.className = 'icon-box';
+        renderArtInto(box, buildTablerSvg(ic, c.w, c.style, state.padViewBox), 72, 72);
+        td.appendChild(box);
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+function renderEmojiMatrix() {
+  const tbody = document.getElementById('emojiBody');
+  tbody.innerHTML = '';
+  for (const em of DATA.emojiSamples) {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'col-label';
+    tdName.innerHTML = em.name + '<small>' + em.hexcode + ' · ' + em.category + '</small>';
+    tr.appendChild(tdName);
+
+    const modeForFixed = state.fixEmoji ? 'fixed' : 'current-bug';
+    const cols = [
+      { svg: buildOpenMojiSvg(em, 2.0, 'native', false), cls: '' },
+      { svg: buildOpenMojiSvg(em, 3.0, 'current-bug', false), cls: '' },
+      { svg: buildOpenMojiSvg(em, state.emojiStroke, modeForFixed, state.padViewBox), cls: 'col-rec' },
+      { svg: buildOpenMojiSvg(em, 4.5, modeForFixed, state.padViewBox), cls: '' },
+      { svg: buildOpenMojiSvg(em, 3.5, 'bug-filled', false), cls: 'col-bug' },
+      { svg: em.fluentSvg, cls: 'col-rec' },
+    ];
+    for (const c of cols) {
+      const td = document.createElement('td');
+      if (c.cls) td.className = c.cls;
+      if (!c.svg) {
+        td.innerHTML = '<span class="no-fill-tag">Available in<br/>full pack</span>';
+      } else {
+        const box = document.createElement('div');
+        box.className = 'icon-box';
+        renderArtInto(box, c.svg, 80, 80);
+        td.appendChild(box);
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+// Render 44x16mm D50 real 1-bit strip (352x128 px)
+function drawD50Strip(svgStr, titleText, subText, iconSize = 86, isWideIcon = false) {
+  const W = 352, H = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  const drawRest = (img) => {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H);
+    // Subtle outer cut guide not printed, keep pure white label
+    const iw = isWideIcon ? 112 : iconSize;
+    const ih = isWideIcon ? 52 : iconSize;
+    const ix = 18;
+    const iy = Math.round((H - ih) / 2);
+    if (img) ctx.drawImage(img, ix, iy, iw, ih);
+
+    const tx = ix + iw + 14;
+    const maxTextW = W - tx - 14;
+    ctx.fillStyle = '#000';
+    ctx.font = '900 30px Inter, -apple-system, Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(titleText, tx, subText ? 48 : 64, maxTextW);
+    if (subText) {
+      ctx.font = '700 17px Inter, -apple-system, Arial, sans-serif';
+      ctx.fillText(subText, tx, 84, maxTextW);
+    }
+
+    // Apply exact canvas.js gamma 1.3 + 1-bit threshold
+    const id = ctx.getImageData(0, 0, W, H);
+    const d = id.data;
+    const gammaInv = 1.0 / 1.3;
+    for (let i = 0; i < d.length; i += 4) {
+      let gray = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      gray = 255 * Math.pow(gray / 255, gammaInv);
+      const bw = gray < 128 ? 0 : 255;
+      d[i] = d[i+1] = d[i+2] = bw;
+      d[i+3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+  };
+
+  let sized = svgStr.replace(/<svg([^>]*)>/, (m, attrs) => {
+    const clean = attrs.replace(/s(width|height)="[^"]*"/g, '');
+    return '<svg' + clean + ' width="256" height="256">';
+  });
+  const blob = new Blob([sized], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => { drawRest(img); URL.revokeObjectURL(url); };
+  img.src = url;
+  return canvas;
+}
+
+function renderD50Strips() {
+  const grid = document.getElementById('d50Grid');
+  grid.innerHTML = '';
+
+  const runIcon = DATA.tablerSamples.find(i => i.name === 'run');
+  const plugIcon = DATA.tablerSamples.find(i => i.name === 'plug');
+  const coffeeIcon = DATA.tablerSamples.find(i => i.name === 'coffee');
+  const shortsEm = DATA.emojiSamples.find(e => e.key === 'shorts');
+
+  const pairs = [
+    {
+      title: 'Drawer Label · Running Gear (Tabler outline-only)',
+      sub: '44×16mm @ 203 DPI',
+      beforeLabel: 'Current (2.0)',
+      beforeSvg: buildTablerSvg(runIcon, 2.0, 'outline', false),
+      afterLabel: 'Bold (3.0) ★',
+      afterSvg: buildTablerSvg(runIcon, 3.0, 'outline', true),
+      t1: 'RUNNING', t2: 'SHORTS & GEAR'
+    },
+    {
+      title: 'Closet Bin · Shorts (OpenMoji vs Fluent High Contrast)',
+      sub: '44×16mm @ 203 DPI',
+      beforeLabel: 'Current OpenMoji',
+      beforeSvg: buildOpenMojiSvg(shortsEm, 3.0, 'current-bug', false),
+      afterLabel: 'Fluent HC ★',
+      afterSvg: DATA.externalSvgs.fluent_hc_shorts,
+      t1: 'GYM SHORTS', t2: 'TOP DRAWER'
+    },
+    {
+      title: 'Cable Tag · Charger (Tabler 2.0 vs Phosphor Bold)',
+      sub: '44×16mm @ 203 DPI',
+      beforeLabel: 'Tabler Reg (2.0)',
+      beforeSvg: buildTablerSvg(plugIcon, 2.0, 'outline', false),
+      afterLabel: 'Phosphor Bold ★',
+      afterSvg: DATA.externalSvgs.phosphor_plug_bold,
+      t1: 'USB-C 100W', t2: 'MACBOOK PRO'
+    },
+    {
+      title: 'Shipping / Pantry · Stamp Badge (Custom Essentials)',
+      sub: '44×16mm @ 203 DPI',
+      beforeLabel: 'Tabler Reg (2.0)',
+      beforeSvg: buildTablerSvg(coffeeIcon, 2.0, 'outline', false),
+      afterLabel: 'Essentials ★',
+      afterSvg: DATA.labelEssentials[0].svg,
+      t1: 'GLASSWARE', t2: 'HANDLE WITH CARE',
+      afterWide: true,
+      beforeT1: 'ESPRESSO', beforeT2: 'DARK ROAST'
+    },
+  ];
+
+  for (const p of pairs) {
+    const card = document.createElement('div');
+    card.className = 'd50-pair';
+    card.innerHTML = '<div class="d50-pair-title">' + p.title + '<span>' + p.sub + '</span></div>';
+    const strips = document.createElement('div');
+    strips.className = 'd50-strips';
+
+    const r1 = document.createElement('div');
+    r1.className = 'd50-row';
+    r1.innerHTML = '<div class="d50-tag">' + p.beforeLabel + '</div><div class="d50-canvas-wrap"></div>';
+    r1.querySelector('.d50-canvas-wrap').appendChild(drawD50Strip(p.beforeSvg, p.beforeT1 || p.t1, p.beforeT2 || p.t2, 86, false));
+
+    const r2 = document.createElement('div');
+    r2.className = 'd50-row';
+    r2.innerHTML = '<div class="d50-tag good">' + p.afterLabel + '</div><div class="d50-canvas-wrap"></div>';
+    r2.querySelector('.d50-canvas-wrap').appendChild(drawD50Strip(p.afterSvg, p.t1, p.t2, 86, !!p.afterWide));
+
+    strips.appendChild(r1);
+    strips.appendChild(r2);
+    card.appendChild(strips);
+    grid.appendChild(card);
+  }
+}
+
+function renderCandidateShelves() {
+  // 1. Phosphor Regular vs Bold vs Fill
+  const phGrid = document.getElementById('phosphorGrid');
+  phGrid.innerHTML = '';
+  const phItems = [
+    { label: 'house', reg: 'phosphor_house_reg', bold: 'phosphor_house_bold', fill: 'phosphor_house_fill' },
+    { label: 'wrench', reg: 'phosphor_wrench_reg', bold: 'phosphor_wrench_bold', fill: 'phosphor_wrench_fill' },
+    { label: 'coffee', reg: 'phosphor_coffee_reg', bold: 'phosphor_coffee_bold', fill: 'phosphor_coffee_fill' },
+    { label: 'plug', reg: 'phosphor_plug_reg', bold: 'phosphor_plug_bold', fill: 'phosphor_plug_fill' },
+  ];
+  for (const item of phItems) {
+    const el = document.createElement('div');
+    el.className = 'ph-item';
+    const row = document.createElement('div');
+    row.className = 'ph-row';
+    for (const [lbl, k] of [['Reg', item.reg], ['Bold ★', item.bold], ['Fill', item.fill]]) {
+      const slot = document.createElement('div');
+      slot.className = 'ph-slot';
+      const box = document.createElement('div');
+      box.className = 'icon-box';
+      renderArtInto(box, DATA.externalSvgs[k], 64, 64);
+      const sp = document.createElement('span');
+      sp.textContent = lbl;
+      slot.appendChild(box);
+      slot.appendChild(sp);
+      row.appendChild(slot);
+    }
+    const nm = document.createElement('div');
+    nm.className = 'ph-name';
+    nm.textContent = item.label;
+    el.appendChild(row);
+    el.appendChild(nm);
+    phGrid.appendChild(el);
+  }
+
+  // Helper for simple sample shelves
+  function fillShelf(id, items) {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    for (const it of items) {
+      const tile = document.createElement('div');
+      tile.className = 'sample-tile' + (it.wide ? ' wide-tile' : '');
+      const art = document.createElement('div');
+      art.className = 'tile-art';
+      renderArtInto(art, it.svg, it.wide ? 120 : 72, it.wide ? 56 : 72);
+      const sp = document.createElement('span');
+      sp.textContent = it.label;
+      tile.appendChild(art);
+      tile.appendChild(sp);
+      el.appendChild(tile);
+    }
+  }
+
+  fillShelf('fluentGrid', [
+    { label: 'shorts', svg: DATA.externalSvgs.fluent_hc_shorts },
+    { label: 'running', svg: DATA.externalSvgs.fluent_hc_runner },
+    { label: 'coffee', svg: DATA.externalSvgs.fluent_hc_coffee },
+    { label: 'dog face', svg: DATA.externalSvgs.fluent_hc_dog },
+    { label: 'package', svg: DATA.externalSvgs.fluent_hc_package },
+  ]);
+
+  fillShelf('gameGrid', [
+    { label: 'wrench', svg: DATA.externalSvgs.game_wrench },
+    { label: 'toolbox', svg: DATA.externalSvgs.game_toolbox },
+    { label: 'paw print', svg: DATA.externalSvgs.game_paw },
+    { label: 'camping', svg: DATA.externalSvgs.game_camping },
+    { label: 'guitar', svg: DATA.externalSvgs.game_guitar },
+    { label: 'coffee beans', svg: DATA.externalSvgs.game_coffee_beans },
+  ]);
+
+  fillShelf('simpleGrid', [
+    { label: 'Bluetooth', svg: DATA.externalSvgs.simple_bluetooth },
+    { label: 'Apple', svg: DATA.externalSvgs.simple_apple },
+    { label: 'Switch', svg: DATA.externalSvgs.simple_nintendo },
+    { label: 'PlayStation', svg: DATA.externalSvgs.simple_playstation },
+    { label: 'Raspberry Pi', svg: DATA.externalSvgs.simple_raspberrypi },
+    { label: 'Sonos', svg: DATA.externalSvgs.simple_sonos },
+    { label: 'Steam', svg: DATA.externalSvgs.simple_steam },
+  ]);
+
+  fillShelf('essentialsGrid', DATA.labelEssentials.map(x => ({
+    label: x.name,
+    svg: x.svg,
+    wide: x.svg.includes('viewBox="0 0 96 44"')
+  })));
+}
+
+function renderAll() {
+  renderTablerMatrix();
+  renderEmojiMatrix();
+  renderCandidateShelves();
+}
+
+// Wire controls
+document.getElementById('tablerSlider').addEventListener('input', (e) => {
+  state.tablerStroke = parseFloat(e.target.value);
+  document.getElementById('tablerVal').textContent = state.tablerStroke.toFixed(2).replace(/\.00$/, '.0');
+  document.querySelectorAll('#tablerPresets button').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.v) === state.tablerStroke));
+  renderTablerMatrix();
+});
+
+document.querySelectorAll('#tablerPresets button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const v = parseFloat(btn.dataset.v);
+    state.tablerStroke = v;
+    document.getElementById('tablerSlider').value = v;
+    document.getElementById('tablerVal').textContent = v.toFixed(2).replace(/\.00$/, '.0');
+    document.querySelectorAll('#tablerPresets button').forEach(b => b.classList.toggle('active', b === btn));
+    renderTablerMatrix();
+  });
+});
+
+document.getElementById('emojiSlider').addEventListener('input', (e) => {
+  state.emojiStroke = parseFloat(e.target.value);
+  document.getElementById('emojiVal').textContent = state.emojiStroke.toFixed(1);
+  renderEmojiMatrix();
+});
+
+document.getElementById('thermalToggle').addEventListener('click', (e) => {
+  state.thermal = !state.thermal;
+  e.currentTarget.classList.toggle('active', state.thermal);
+  document.getElementById('thermalState').textContent = state.thermal ? 'ON (1-Bit 203 DPI)' : 'OFF (Vector)';
+  renderAll();
+});
+
+document.getElementById('padToggle').addEventListener('click', (e) => {
+  state.padViewBox = !state.padViewBox;
+  e.currentTarget.classList.toggle('active', state.padViewBox);
+  document.getElementById('padState').textContent = state.padViewBox ? 'ON' : 'OFF';
+  renderTablerMatrix();
+  renderEmojiMatrix();
+});
+
+document.getElementById('emojiFixToggle').addEventListener('click', (e) => {
+  state.fixEmoji = !state.fixEmoji;
+  e.currentTarget.classList.toggle('active', state.fixEmoji);
+  document.getElementById('emojiFixState').textContent = state.fixEmoji ? 'ON' : 'OFF (Buggy)';
+  renderEmojiMatrix();
+});
+
+// Initial render
+renderAll();
+renderD50Strips();
+</script>
+</body>
+</html>

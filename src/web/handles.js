@@ -63,6 +63,28 @@ export function getHandlePositions(element) {
   return positions;
 }
 
+const ALL_RESIZE_HANDLES = [
+  HandleType.NW, HandleType.N, HandleType.NE,
+  HandleType.E, HandleType.SE, HandleType.S,
+  HandleType.SW, HandleType.W,
+];
+
+const TEXT_RESIZE_HANDLES = [
+  HandleType.NW, HandleType.NE, HandleType.SE, HandleType.SW,
+  HandleType.E, HandleType.W,
+];
+
+/**
+ * Get the active resize handles for an element.
+ * Text elements hide N and S handles (Canva/Figma-style: corners scale font, E/W adjust wrap width).
+ */
+export function getActiveResizeHandles(element) {
+  if (element?.type === 'text') {
+    return TEXT_RESIZE_HANDLES;
+  }
+  return ALL_RESIZE_HANDLES;
+}
+
 /**
  * Check if point is on a handle
  * Returns the handle type or null
@@ -87,12 +109,8 @@ export function getHandleAtPoint(px, py, element, isTouch = false) {
     return HandleType.ROTATE;
   }
 
-  // Check resize handles
-  const resizeHandles = [
-    HandleType.NW, HandleType.N, HandleType.NE,
-    HandleType.E, HandleType.SE, HandleType.S,
-    HandleType.SW, HandleType.W,
-  ];
+  // Check active resize handles for this element type
+  const resizeHandles = getActiveResizeHandles(element);
 
   for (const type of resizeHandles) {
     const pos = positions[type];
@@ -139,14 +157,29 @@ export function drawHandles(ctx, element) {
   ctx.strokeStyle = '#3b82f6';
   ctx.lineWidth = 1.5;
 
-  const resizeHandles = [
-    HandleType.NW, HandleType.N, HandleType.NE,
-    HandleType.E, HandleType.SE, HandleType.S,
-    HandleType.SW, HandleType.W,
-  ];
+  const resizeHandles = getActiveResizeHandles(element);
 
   for (const type of resizeHandles) {
     const pos = positions[type];
+    if (element?.type === 'text' && (type === HandleType.E || type === HandleType.W)) {
+      // Draw Canva/Figma-style vertical wrap-width pill handle along element's edge
+      const pillW = 5;
+      const pillH = Math.min(16, Math.max(10, height * 0.5));
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate((rotation * Math.PI) / 180);
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 2.5);
+      } else {
+        ctx.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+
     ctx.beginPath();
     ctx.rect(
       pos.x - HANDLE_SIZE / 2,

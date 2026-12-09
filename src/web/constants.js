@@ -8,7 +8,7 @@
 // =============================================================================
 export const ZOOM = {
   MIN: 0.25,
-  MAX: 3,
+  MAX: 6,
   STEP: 0.25,
   DEFAULT: 1,
 };
@@ -18,7 +18,7 @@ export const ZOOM = {
 // =============================================================================
 export const TEXT = {
   MIN_FONT_SIZE: 6,
-  MAX_FONT_SIZE: 200,
+  MAX_FONT_SIZE: 1000,
   DEFAULT_FONT_SIZE: 24,
 };
 
@@ -44,7 +44,7 @@ export const ELEMENT = {
 // =============================================================================
 export const LABEL = {
   MIN_WIDTH: 10,
-  MAX_WIDTH: 100,
+  MAX_WIDTH: 300,
   MIN_HEIGHT: 10,
   MAX_HEIGHT: 200,
 };
@@ -173,8 +173,11 @@ export const M_SERIES_ROUND_LABELS = {
 // D30/D110: 12-15mm, D50: 16/20/24mm
 // User designs in landscape, printer rotates output
 export const D_SERIES_LABEL_SIZES = {
-  // D50 labels (16/20/24mm heights) — most common, listed first
+  // D50 labels (16mm max print height) — 44x16 default + continuous roll lengths listed first
   '44x16': { width: 44, height: 16 },
+  '60x16': { width: 60, height: 16 },
+  '80x16': { width: 80, height: 16 },
+  '100x16': { width: 100, height: 16 },
   '40x16': { width: 40, height: 16 },
   '30x16': { width: 30, height: 16 },
   '60x20': { width: 60, height: 20 },
@@ -248,6 +251,7 @@ export const DEFAULTS = {
     noWrap: false,
     clipOverflow: false,
     autoScale: false,
+    textSizingMode: 'auto',
   },
   image: {
     lockAspectRatio: true,

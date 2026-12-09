@@ -1,0 +1,26 @@
+{
+  "id": "font-specimen-wall",
+  "title": "24 Curated Title Fonts — Specimen Wall",
+  "description": "Interactive 24-font Phomemo D50 specimen wall across 4 expressive buckets (Tall & Condensed, Short & Fat, Funny & Playful, Curious & Odd) with live custom label typing, 1-bit 203 DPI thermal preview toggle, and shortlist starring.",
+  "content": {
+    "kind": "html",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/font-specimen-wall-v01.html"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "Interactive 24-font specimen wall verified and ready for review.",
+    "updatedAt": 0
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T19:00:21.533Z",
+  "updatedAt": "2026-12-09T19:00:21.533Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": false,
+    "updatedAt": 0
+  }
+}

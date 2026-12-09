@@ -123,9 +123,11 @@ export function persistCurrentLabel(state, options = {}) {
   const existing = labels[docId] || null;
   const now = Date.now();
 
+  const hasCustomName = Boolean(existing?.isCustomName && existing?.name);
   const doc = {
     id: docId,
-    name: generateLabelName(state.elements),
+    name: hasCustomName ? existing.name : generateLabelName(state.elements),
+    isCustomName: hasCustomName,
     createdAt: existing?.createdAt || now,
     updatedAt: now,
     lastPrintedAt: reason === 'print' ? now : (existing?.lastPrintedAt || null),
@@ -254,6 +256,7 @@ export function renameLabel(docId, newName) {
   }
 
   doc.name = newName;
+  doc.isCustomName = true;
   doc.updatedAt = Date.now();
   labels[docId] = doc;
 
@@ -294,6 +297,7 @@ export function importLabelDoc(docData) {
   const doc = {
     id: newId,
     name: docData.name || 'Imported Label',
+    isCustomName: Boolean(docData.isCustomName),
     createdAt: now,
     updatedAt: now,
     lastPrintedAt: null,

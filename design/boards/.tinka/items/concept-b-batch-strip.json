@@ -1,0 +1,25 @@
+{
+  "id": "concept-b-batch-strip",
+  "title": "Concept B: Batch Strip",
+  "description": "Left vertical labeled tool rail + focused top bar + collapsible bottom Session Label Filmstrip with + Duplicate Current card.",
+  "content": {
+    "kind": "html",
+    "resource": {
+      "rootId": "assets",
+      "path": "editor-ux-concepts/concept-b-batch-strip-v02.html"
+    }
+  },
+  "build": {
+    "state": "ready",
+    "message": "v02 polished and verified visually at 1280x800 and on board overview."
+  },
+  "schemaVersion": 2,
+  "createdAt": "2026-12-09T18:49:37.075Z",
+  "updatedAt": "2026-12-09T19:06:33.903Z",
+  "revisions": [],
+  "review": {
+    "note": "",
+    "star": true,
+    "updatedAt": 1796843193903
+  }
+}

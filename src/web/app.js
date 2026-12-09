@@ -7,7 +7,7 @@
 import './lib-setup.js';
 import './styles.css';
 
-import { CanvasRenderer } from './canvas.js';
+import { CanvasRenderer, measureTextBox } from './canvas.js';
 import { BLETransport } from './ble.js';
 import { USBTransport } from './usb.js';
 import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js';
@@ -20,6 +20,7 @@ import {
   createShapeElement,
   createIconElement,
   createEmojiElement,
+  getTextSizingMode,
   updateElement,
   deleteElement,
   moveUp,
@@ -44,20 +45,32 @@ import {
   removeElementsInHigherZones,
 } from './elements.js';
 import {
-  getAllIcons,
-  getIconsByCategory,
-  getCategories,
-  searchIcons,
-  getIconSvg,
-  hasFilledVariant,
-} from './icon-pack.js';
+  STICKER_PACKS,
+  STROKE_WEIGHT_PRESETS,
+  loadPack,
+  getCachedPack,
+  searchAllStickers,
+  resolveSticker,
+  getStickerSvg,
+  getStickerMarkupForStorage,
+  normalizePackId,
+  getStrokePresetsForPack,
+  stickerSupportsFill,
+  stickerSupportsStrokeWidth,
+} from './sticker-loader.js';
 import {
-  getAllEmojis,
-  getEmojisByCategory,
-  getEmojiCategories,
-  searchEmojis,
-  getEmojiSvg,
-} from './emoji-pack.js';
+  FONT_CATEGORIES,
+  getAllFonts,
+  getFontsByCategory,
+  findFontByFamily,
+  extractPrimaryFontFamily,
+  getCustomGoogleFonts,
+  removeCustomGoogleFont,
+  validateAndInstallGoogleFont,
+  preloadCuratedPreviewFonts,
+  ensureFontLoaded,
+  ensureAllElementFontsLoaded,
+} from './fonts-catalog.js';
 import {
   HandleType,
   getHandleAtPoint,
@@ -138,6 +151,7 @@ import {
   getErrorMessage,
 } from './utils/errors.js';
 import {
+  clamp,
   validateFontSize,
   validateImageScale,
   validateWidth,
@@ -202,6 +216,8 @@ const state = {
     feed: 32,         // Feed after print in dots (8 dots = 1mm)
     printerModel: 'auto',  // 'auto', 'narrow-48', 'mini-54', 'wide-72', 'mid-76', 'wide-81', 'd-series'
   },
+  lastPrintFailed: false,
+  lastPrintError: null,
   // Template state
   templateFields: [],     // Detected field names from elements
   templateData: [],       // Array of data records for batch printing
@@ -210,6 +226,7 @@ const state = {
   // Inline text editing state
   editingTextId: null,    // ID of text element being inline-edited
   editingOriginalText: null,
+  editingOriginalSnapshot: null,
   // Undo/Redo history
   history: [],            // Array of previous element states
   historyIndex: -1,       // Current position in history (-1 = no history)
@@ -445,8 +462,14 @@ const fontWeightCache = new Map();
 
 /**
  * Get available font weights for a font family (cached).
+ * Prefers known catalog / custom Google Font weight metadata so newly loaded
+ * web fonts immediately present accurate weights.
  */
 function getAvailableFontWeights(fontFamily) {
+  const known = findFontByFamily(fontFamily);
+  if (known && Array.isArray(known.weights) && known.weights.length > 0) {
+    return known.weights;
+  }
   if (fontWeightCache.has(fontFamily)) {
     return fontWeightCache.get(fontFamily);
   }
@@ -492,66 +515,283 @@ function updateFontWeightDropdown(fontFamily, currentWeight) {
   }
 }
 
+// Font picker filter state
+let activeFontCategory = 'All';
+let fontSearchQuery = '';
+
+const FONT_CATEGORY_SHORT_LABELS = {
+  'All': 'All',
+  'Tall & Condensed': 'Tall',
+  'Short & Fat': 'Fat',
+  'Funny & Playful': 'Playful',
+  'Curious & Odd': 'Odd',
+  'Clean Sans': 'Sans',
+  'Classic Serif': 'Serif',
+  'Monospace': 'Mono',
+  'My Google Fonts': 'My Fonts',
+  'System': 'System',
+  'System Fonts': 'Local',
+};
+
 /**
- * Build and populate the custom font picker dropdown
+ * Build category filter pills above the font list.
+ */
+function buildFontCategoryPills() {
+  const container = $('#font-category-pills');
+  if (!container) return;
+
+  const grouped = getFontsByCategory();
+  const categories = ['All', ...grouped.map(g => g.category)];
+  if (state.localFonts.length > 0) {
+    categories.push('System Fonts');
+  }
+  if (!categories.includes(activeFontCategory)) {
+    activeFontCategory = 'All';
+  }
+
+  container.innerHTML = '';
+  for (const cat of categories) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.fontCat = cat;
+    btn.className = `font-cat-pill${cat === activeFontCategory ? ' active' : ''}`;
+    btn.textContent = FONT_CATEGORY_SHORT_LABELS[cat] || cat;
+    btn.title = cat;
+    btn.addEventListener('click', () => {
+      activeFontCategory = cat;
+      buildFontCategoryPills();
+      buildFontPickerDropdown();
+    });
+    container.appendChild(btn);
+  }
+}
+
+/**
+ * Build and populate the curated + custom + system font picker list.
  */
 function buildFontPickerDropdown() {
   const container = $('#font-list-inline');
   if (!container) return;
 
+  buildFontCategoryPills();
   container.innerHTML = '';
 
-  const fontGroups = [
-    { label: 'Sans-Serif', fonts: [
-      { name: 'Inter', value: 'Inter, sans-serif' },
-      { name: 'Roboto', value: 'Roboto, sans-serif' },
-      { name: 'Open Sans', value: 'Open Sans, sans-serif' },
-      { name: 'Lato', value: 'Lato, sans-serif' },
-      { name: 'Montserrat', value: 'Montserrat, sans-serif' },
-      { name: 'Oswald', value: 'Oswald, sans-serif' },
-      { name: 'Arial', value: 'Arial, sans-serif' },
-      { name: 'Helvetica', value: 'Helvetica, sans-serif' },
-    ]},
-    { label: 'Serif', fonts: [
-      { name: 'Playfair Display', value: 'Playfair Display, serif' },
-      { name: 'Merriweather', value: 'Merriweather, serif' },
-      { name: 'Georgia', value: 'Georgia, serif' },
-      { name: 'Times New Roman', value: 'Times New Roman, serif' },
-    ]},
-    { label: 'Monospace', fonts: [
-      { name: 'Roboto Mono', value: 'Roboto Mono, monospace' },
-      { name: 'Source Code Pro', value: 'Source Code Pro, monospace' },
-      { name: 'Courier New', value: 'Courier New, monospace' },
-    ]},
-    { label: 'Display', fonts: [
-      { name: 'Impact', value: 'Impact, sans-serif' },
-      { name: 'Comic Sans', value: 'Comic Sans MS, cursive' },
-    ]},
-  ];
+  const grouped = getFontsByCategory();
+  const fontGroups = grouped.map(g => ({
+    label: g.category,
+    fonts: g.fonts.map(f => ({
+      name: f.family,
+      value: f.cssValue,
+      vibe: f.vibe || '',
+      source: f.source,
+    })),
+  }));
 
-  // Add system fonts group if available
+  // Add Chrome Local Fonts group if loaded
   if (state.localFonts.length > 0) {
     fontGroups.push({
       label: 'System Fonts',
-      fonts: state.localFonts.map(f => ({ name: f.family, value: f.family })),
+      fonts: state.localFonts.map(f => ({
+        name: f.family,
+        value: f.family,
+        vibe: 'Local system font',
+        source: 'local',
+      })),
     });
   }
 
+  const query = fontSearchQuery.trim().toLowerCase();
+  const selectedEl = getSelected();
+  const activeFamilyLow = selectedEl?.type === 'text'
+    ? extractPrimaryFontFamily(selectedEl.fontFamily || 'Inter, sans-serif').toLowerCase()
+    : '';
+
+  let renderedCount = 0;
+
   for (const group of fontGroups) {
+    if (!query && activeFontCategory !== 'All' && group.label !== activeFontCategory) {
+      continue;
+    }
+
+    const matchingFonts = query
+      ? group.fonts.filter(f =>
+          f.name.toLowerCase().includes(query) ||
+          f.vibe.toLowerCase().includes(query) ||
+          group.label.toLowerCase().includes(query)
+        )
+      : group.fonts;
+
+    if (matchingFonts.length === 0) continue;
+
     const header = document.createElement('div');
-    header.className = 'px-2 pb-0.5 pt-1.5 text-[9px] font-semibold uppercase tracking-wider text-gray-400';
+    header.className = 'px-2.5 pb-0.5 pt-2 text-[9.5px] font-bold uppercase tracking-wider text-gray-400 bg-gray-50/70 border-b border-gray-100 sticky top-0';
     header.textContent = group.label;
     container.appendChild(header);
 
-    for (const font of group.fonts) {
+    for (const font of matchingFonts) {
+      const isSelected = activeFamilyLow && font.name.toLowerCase() === activeFamilyLow;
+      const row = document.createElement('div');
+      row.className = 'flex items-center group border-b border-gray-50 last:border-b-0';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.value = font.value;
+      btn.dataset.family = font.name;
       btn.style.fontFamily = font.value;
-      btn.textContent = font.name;
-      btn.className = 'font-item w-full px-2 py-1.5 text-left text-lg hover:bg-gray-100 cursor-pointer block truncate';
-      container.appendChild(btn);
+      btn.title = font.vibe ? `${font.name} — ${font.vibe}` : font.name;
+      btn.className = `font-item flex-1 min-w-0 px-2.5 py-1.5 text-left text-[17px] leading-snug hover:bg-gray-100 cursor-pointer flex items-center justify-between gap-2${isSelected ? ' font-picker-selected' : ''}`;
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'truncate';
+      nameSpan.textContent = font.name;
+      btn.appendChild(nameSpan);
+
+      const metaSpan = document.createElement('span');
+      metaSpan.className = 'text-[9.5px] text-gray-400 font-sans font-medium flex-shrink-0 truncate max-w-[78px]';
+      metaSpan.textContent = FONT_CATEGORY_SHORT_LABELS[group.label] || group.label;
+      btn.appendChild(metaSpan);
+
+      row.appendChild(btn);
+
+      if (font.source === 'google-custom') {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'remove-custom-font-btn px-2 py-1.5 text-xs text-gray-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0';
+        removeBtn.dataset.family = font.name;
+        removeBtn.title = `Remove ${font.name}`;
+        removeBtn.setAttribute('aria-label', `Remove ${font.name}`);
+        removeBtn.textContent = '×';
+        row.appendChild(removeBtn);
+      }
+
+      container.appendChild(row);
+      renderedCount++;
     }
+  }
+
+  if (renderedCount === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'px-3 py-6 text-center text-xs text-gray-400';
+    empty.innerHTML = 'No matching fonts.<br>Try <strong>+ Add Google Font</strong> above!';
+    container.appendChild(empty);
+  }
+}
+
+/**
+ * Open the "+ Add Google Font" modal.
+ */
+function openGoogleFontModal() {
+  const modal = $('#google-font-modal');
+  const input = $('#google-font-input');
+  const errEl = $('#google-font-error');
+  if (!modal) return;
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  if (input) input.value = '';
+  modal.classList.remove('hidden');
+  setTimeout(() => input?.focus(), 50);
+}
+
+/**
+ * Close the "+ Add Google Font" modal.
+ */
+function closeGoogleFontModal() {
+  $('#google-font-modal')?.classList.add('hidden');
+}
+
+/**
+ * Validate, install, and apply a custom Google Font from modal input.
+ */
+async function submitGoogleFontModal() {
+  const input = $('#google-font-input');
+  const submitBtn = $('#google-font-submit');
+  const errEl = $('#google-font-error');
+  if (!input || !submitBtn) return;
+
+  const rawValue = input.value.trim();
+  if (!rawValue) {
+    if (errEl) {
+      errEl.textContent = 'Enter a Google Font name or paste a fonts.google.com URL.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  const origLabel = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Checking…';
+  if (errEl) errEl.classList.add('hidden');
+
+  try {
+    const result = await validateAndInstallGoogleFont(rawValue);
+    if (!result.ok || !result.font) {
+      if (errEl) {
+        errEl.textContent = result.error || 'Could not load that Google Font.';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Clear search so user sees the newly added font immediately
+    fontSearchQuery = '';
+    const searchInput = $('#font-search-input');
+    if (searchInput) searchInput.value = '';
+    activeFontCategory = 'All';
+    buildFontPickerDropdown();
+
+    // Apply immediately if a text element is selected
+    const selected = getSelected();
+    if (selected?.type === 'text') {
+      const weights = result.font.weights || [400];
+      const currentW = normalizeFontWeight(selected.fontWeight);
+      const nextWeight = weights.includes(currentW) ? currentW : (result.font.defaultWeight || weights[0]);
+      modifyElement(selected.id, { fontFamily: result.font.cssValue, fontWeight: nextWeight });
+      await applyLoadedFontMetrics(selected.id, result.font.cssValue, nextWeight, selected.fontStyle || 'normal');
+    }
+
+    closeGoogleFontModal();
+    showToast(
+      result.alreadyInstalled
+        ? `"${result.font.family}" is already installed`
+        : `Added "${result.font.family}" to My Google Fonts`,
+      'success'
+    );
+    setStatus(`Font "${result.font.family}" ready`);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = origLabel;
+  }
+}
+
+/**
+ * Ensure a chosen web font has loaded, then re-measure auto-sized text bounds
+ * and re-render so canvas text boxes hug the actual webfont glyph metrics.
+ */
+async function applyLoadedFontMetrics(elementId, fontFamily, fontWeight = 400, fontStyle = 'normal') {
+  try {
+    await ensureFontLoaded(fontFamily, {
+      weight: normalizeFontWeight(fontWeight),
+      style: fontStyle === 'italic' ? 'italic' : 'normal',
+    });
+    const el = state.elements.find(item => item.id === elementId);
+    if (!el || el.type !== 'text') return;
+    if (getTextSizingMode(el) === 'auto' && !el.autoScale) {
+      const bounds = computeAutoSizedTextBounds(el, el);
+      state.elements = updateElement(state.elements, elementId, bounds);
+    }
+    state.renderer.clearCache(elementId);
+    render();
+    if (state.selectedIds[0] === elementId) {
+      updatePropertiesPanel();
+    }
+    if (state.editingTextId === elementId) {
+      const updated = state.elements.find(item => item.id === elementId);
+      if (updated) syncInlineEditorLayout(updated);
+    }
+  } catch (err) {
+    console.warn('[Fonts] Load wait failed:', err);
   }
 }
 
@@ -666,8 +906,12 @@ function scheduleAutoSave() {
     _autoSaveTimer = null;
     if (!state.currentDocId || state.elements.length === 0) return;
     try {
-      persistCurrentLabel(state, { reason: 'manual' });
+      const saved = persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
       setString(KEYS.LAST_ACTIVE_DOC, state.currentDocId);
+      if (saved && !state.currentDesignName) {
+        updateMobileLabelName();
+      }
+      renderSessionFilmstrip();
     } catch (e) {
       console.warn('[AutoSave] Failed:', e);
     }
@@ -780,10 +1024,20 @@ function redo() {
  * Update undo/redo button states
  */
 function updateUndoRedoButtons() {
+  const canUndo = state.historyIndex >= 0;
+  const canRedo = state.historyIndex < state.history.length - 2;
   const undoBtn = $('#undo-btn');
   const redoBtn = $('#redo-btn');
-  if (undoBtn) undoBtn.disabled = state.historyIndex < 0;
-  if (redoBtn) redoBtn.disabled = state.historyIndex >= state.history.length - 2;
+  const railUndoBtn = $('#rail-undo-btn');
+  const railRedoBtn = $('#rail-redo-btn');
+  const mobileUndoBtn = $('#mobile-undo-btn');
+  const mobileRedoBtn = $('#mobile-redo-btn');
+  if (undoBtn) undoBtn.disabled = !canUndo;
+  if (redoBtn) redoBtn.disabled = !canRedo;
+  if (railUndoBtn) railUndoBtn.disabled = !canUndo;
+  if (railRedoBtn) railRedoBtn.disabled = !canRedo;
+  if (mobileUndoBtn) mobileUndoBtn.disabled = !canUndo;
+  if (mobileRedoBtn) mobileRedoBtn.disabled = !canRedo;
 }
 
 /**
@@ -971,12 +1225,21 @@ function updatePrinterInfoUI(deviceName, printerModel) {
 }
 
 /**
- * Update the mobile label name display
+ * Update the desktop and mobile label name displays
  */
 function updateMobileLabelName() {
+  let displayName = state.currentDesignName;
+  if (!displayName) {
+    const firstText = state.elements.find(el => el.type === 'text' && el.text?.trim());
+    displayName = firstText ? firstText.text.trim().slice(0, 32) : 'Untitled Label';
+  }
   const mobileLabelName = $('#mobile-label-name');
   if (mobileLabelName) {
-    mobileLabelName.textContent = state.currentDesignName || 'Untitled Label';
+    mobileLabelName.textContent = displayName;
+  }
+  const desktopTitleInput = $('#editor-doc-title');
+  if (desktopTitleInput && document.activeElement !== desktopTitleInput) {
+    desktopTitleInput.value = displayName;
   }
 }
 
@@ -1029,6 +1292,15 @@ function updatePrinterInfoFromQuery(field, value, allInfo) {
       break;
     case 'power':
       $('#pi-power').textContent = value !== null ? `${value}` : '--';
+      break;
+    case 'print':
+      if (value === -1) {
+        const errMsg = 'Print failed on printer (D50 max height is 16mm)';
+        state.lastPrintFailed = true;
+        state.lastPrintError = errMsg;
+        setStatus(errMsg);
+        showError(errMsg, ErrorLevel.ERROR);
+      }
       break;
   }
 }
@@ -1087,7 +1359,8 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
   for (const [key, size] of Object.entries(rectSizes)) {
     const option = document.createElement('option');
     option.value = key;
-    option.textContent = `${size.width}x${size.height}mm`;
+    const nonD50Suffix = (rectSizes === D_SERIES_LABEL_SIZES && size.height > 16) ? ' (>16mm, non-D50)' : '';
+    option.textContent = `${size.width}x${size.height}mm${nonD50Suffix}`;
     select.appendChild(option);
   }
 
@@ -1224,7 +1497,8 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
   for (const [key, size] of Object.entries(rectSizes)) {
     const option = document.createElement('option');
     option.value = key;
-    option.textContent = `${size.width}x${size.height}mm`;
+    const nonD50Suffix = (rectSizes === D_SERIES_LABEL_SIZES && size.height > 16) ? ' (>16mm, non-D50)' : '';
+    option.textContent = `${size.width}x${size.height}mm${nonD50Suffix}`;
     mobileSelect.appendChild(option);
   }
 
@@ -1385,6 +1659,35 @@ function adjustLabelLength(delta) {
 }
 
 /**
+ * Sync the inline D50 length pills (top bar + empty-state quick size buttons)
+ * with the current label size.
+ */
+function syncD50LengthPills() {
+  const { width, height, round } = state.labelSize;
+  const currentKey = round ? `${width}mm Round` : `${width}x${height}`;
+  const presetKeys = new Set(['44x16', '60x16', '80x16', '100x16']);
+  const activeKey = presetKeys.has(currentKey) ? currentKey : 'custom';
+
+  $$('#d50-length-pills .d50-len-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.size === activeKey);
+  });
+
+  const customPill = $('#d50-len-custom');
+  if (customPill) {
+    customPill.textContent = activeKey === 'custom'
+      ? (round ? `${width}mm ○` : `${width}×${height}`)
+      : 'Custom…';
+  }
+
+  $$('.quick-size-btn').forEach(btn => {
+    const isMatch = btn.dataset.size === currentKey;
+    btn.classList.toggle('border-blue-500', isMatch);
+    btn.classList.toggle('bg-blue-50', isMatch);
+    btn.classList.toggle('text-blue-700', isMatch);
+  });
+}
+
+/**
  * Update print size display
  */
 function updatePrintSize() {
@@ -1394,7 +1697,10 @@ function updatePrintSize() {
   } else {
     $('#print-size').textContent = `${width} x ${height} mm`;
   }
+  syncD50LengthPills();
 }
+
+let zoomRafId = null;
 
 /**
  * Update zoom level display and re-render at new resolution
@@ -1404,6 +1710,27 @@ function updateZoom() {
   // Set zoom on renderer for high-resolution rendering (prevents pixelation)
   state.renderer.setZoom(state.zoom);
   render();
+  if (state.editingTextId) {
+    const editingEl = state.elements.find(el => el.id === state.editingTextId);
+    if (editingEl) syncInlineEditorLayout(editingEl);
+  }
+}
+
+/**
+ * RAF-throttled zoom render for smooth trackpad pinch-to-zoom
+ */
+function scheduleZoomRender() {
+  $('#zoom-level').textContent = `${Math.round(state.zoom * 100)}%`;
+  if (zoomRafId !== null) return;
+  zoomRafId = requestAnimationFrame(() => {
+    zoomRafId = null;
+    state.renderer.setZoom(state.zoom);
+    render();
+    if (state.editingTextId) {
+      const editingEl = state.elements.find(el => el.id === state.editingTextId);
+      if (editingEl) syncInlineEditorLayout(editingEl);
+    }
+  });
 }
 
 /**
@@ -1432,38 +1759,41 @@ function zoomReset() {
 }
 
 /**
- * Zoom to fit label within visible canvas area
- * Calculates optimal zoom level so the entire label is visible
+ * Smart fit-to-workspace zoom so small labels (e.g. 44x16mm) scale up comfortably
+ * and large labels scale down cleanly within #canvas-workspace.
  */
-function zoomToFit() {
-  // Get the canvas area container (parent of canvas-container)
-  const canvasArea = $('#canvas-container')?.parentElement;
+function fitCanvasToWorkspace(options = {}) {
+  const { maxZoom = ZOOM.MAX } = options;
+  const canvasArea = $('#canvas-workspace') || $('#canvas-container')?.parentElement;
   if (!canvasArea) return;
 
-  // Get available space (with some padding)
   const padding = 48; // px padding on each side
-  const availableWidth = canvasArea.clientWidth - padding * 2;
-  const availableHeight = canvasArea.clientHeight - padding * 2;
+  const availableWidth = Math.max(100, canvasArea.clientWidth - padding * 2);
+  const availableHeight = Math.max(100, canvasArea.clientHeight - padding * 2);
 
-  // Get label dimensions in pixels (from renderer)
   const dims = state.renderer.getDimensions();
   if (!dims.width || !dims.height) return;
 
-  // Calculate zoom to fit both dimensions
-  const zoomX = availableWidth / dims.width;
-  const zoomY = availableHeight / dims.height;
+  // Target ~80% of available workspace so label + selection handles breathe cleanly
+  const zoomX = (availableWidth * 0.8) / dims.width;
+  const zoomY = (availableHeight * 0.8) / dims.height;
   let fitZoom = Math.min(zoomX, zoomY);
 
-  // Clamp to valid zoom range
-  fitZoom = Math.max(ZOOM.MIN, Math.min(ZOOM.MAX, fitZoom));
-
-  // Round to nearest step for cleaner display
+  // Snap to ZOOM.STEP for clean parity with zoom buttons
   fitZoom = Math.round(fitZoom / ZOOM.STEP) * ZOOM.STEP;
-  fitZoom = Math.max(ZOOM.MIN, Math.min(ZOOM.MAX, fitZoom));
+  fitZoom = clamp(fitZoom, ZOOM.MIN, Math.min(ZOOM.MAX, maxZoom));
 
   state.zoom = fitZoom;
   updateZoom();
   resetPanOffset();
+}
+
+/**
+ * Zoom to fit label within visible canvas area
+ * Calculates optimal zoom level so the entire label is visible
+ */
+function zoomToFit() {
+  fitCanvasToWorkspace();
 }
 
 /**
@@ -2306,6 +2636,10 @@ async function handlePrintSinglePreview() {
       ? state.renderer.getRasterDataRaw(mergedElements, ditherMode)
       : state.renderer.getRasterData(mergedElements, printerWidth, 203, ditherMode, printerAlignment);
 
+    // Reset BLE print failure tracking before transmitting
+    state.lastPrintFailed = false;
+    state.lastPrintError = null;
+
     // Print
     await print(state.transport, rasterData, {
       isBLE: state.connectionType === 'ble',
@@ -2317,6 +2651,12 @@ async function handlePrintSinglePreview() {
         btn.textContent = `Printing... ${progress}%`;
       },
     });
+
+    if (state.lastPrintFailed) {
+      setStatus(state.lastPrintError || 'Print failed on printer (D50 max height is 16mm)');
+      btn.textContent = originalText;
+      return;
+    }
 
     setStatus('Label printed!');
     btn.textContent = originalText;
@@ -2455,7 +2795,7 @@ function showShapeDropdown() {
   const dropdown = $('#tools-dropdown');
   const trigger = $('#add-tools-btn');
   if (!dropdown) return;
-  ['#new-label-dropdown', '#export-dropdown', '#elements-dropdown'].forEach((selector) => {
+  ['#new-label-dropdown', '#export-dropdown', '#elements-dropdown', '#codes-dropdown'].forEach((selector) => {
     hideFloatingMenu(selector);
   });
   dropdown.classList.remove('hidden');
@@ -2484,11 +2824,22 @@ function positionFloatingMenu(trigger, menu) {
   const offsetY = originRect.top;
 
   const menuWidth = menu.offsetWidth;
-  const gutter = 4;
+  const menuHeight = menu.offsetHeight;
+  const gutter = 6;
+
+  // If triggered from the Left Vertical Tool Rail, fly out to the right of the rail
+  if (trigger.closest('#tool-rail')) {
+    const left = Math.min(triggerRect.right + 8, Math.max(gutter, window.innerWidth - menuWidth - gutter));
+    const top = Math.min(Math.max(gutter, triggerRect.top), Math.max(gutter, window.innerHeight - menuHeight - gutter));
+    menu.style.top = `${Math.round(top - offsetY)}px`;
+    menu.style.left = `${Math.round(left - offsetX)}px`;
+    return;
+  }
+
   const maxLeft = Math.max(gutter, window.innerWidth - menuWidth - gutter);
   const left = Math.min(Math.max(gutter, triggerRect.left), maxLeft);
 
-  menu.style.top = `${Math.round(triggerRect.bottom - offsetY)}px`;
+  menu.style.top = `${Math.round(triggerRect.bottom + 4 - offsetY)}px`;
   menu.style.left = `${Math.round(left - offsetX)}px`;
 }
 
@@ -2712,6 +3063,352 @@ function deselect() {
   render();
 }
 
+const TEXT_TYPOGRAPHY_KEYS = [
+  'text',
+  'fontSize',
+  'fontFamily',
+  'fontWeight',
+  'fontStyle',
+  'lineHeight',
+  'noWrap',
+  'textSizingMode',
+];
+
+/**
+ * Compute new element bounds while keeping an arbitrary local anchor point
+ * fixed in world/canvas coordinates (handles rotation cleanly).
+ */
+function computeAnchoredBounds(origEl, newWidth, newHeight, anchorLocalX, anchorLocalY) {
+  const rad = ((origEl.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const origCx = origEl.x + origEl.width / 2;
+  const origCy = origEl.y + origEl.height / 2;
+  const anchorWorldX = origCx + anchorLocalX * cos - anchorLocalY * sin;
+  const anchorWorldY = origCy + anchorLocalX * sin + anchorLocalY * cos;
+
+  const signX = origEl.width > 0 ? anchorLocalX / (origEl.width / 2) : 0;
+  const signY = origEl.height > 0 ? anchorLocalY / (origEl.height / 2) : 0;
+  const newAnchorLocalX = signX * (newWidth / 2);
+  const newAnchorLocalY = signY * (newHeight / 2);
+
+  const newCx = anchorWorldX - (newAnchorLocalX * cos - newAnchorLocalY * sin);
+  const newCy = anchorWorldY - (newAnchorLocalX * sin + newAnchorLocalY * cos);
+
+  return {
+    x: newCx - newWidth / 2,
+    y: newCy - newHeight / 2,
+    width: newWidth,
+    height: newHeight,
+  };
+}
+
+/**
+ * Compute auto-fitted bounds for a text element based on its textSizingMode.
+ */
+function computeAutoSizedTextBounds(nextEl, origEl) {
+  if (!state.renderer?.ctx || nextEl.type !== 'text' || nextEl.autoScale) {
+    return null;
+  }
+
+  const mode = getTextSizingMode(nextEl);
+  const measured = measureTextBox(state.renderer.ctx, nextEl, { mode });
+
+  if (mode === 'fixed-width') {
+    const newWidth = Math.max(20, nextEl.width);
+    return computeAnchoredBounds(origEl, newWidth, measured.height, 0, -origEl.height / 2);
+  }
+
+  // 'auto' mode: anchor horizontally based on text alignment, vertically at top edge
+  const anchorX = nextEl.align === 'right'
+    ? origEl.width / 2
+    : (nextEl.align === 'center' ? 0 : -origEl.width / 2);
+  return computeAnchoredBounds(origEl, measured.width, measured.height, anchorX, -origEl.height / 2);
+}
+
+/**
+ * Figma/Canva-style handle resize for text elements:
+ * - E / W handles switch to persistent 'fixed-width' wrap mode and auto-fit height
+ * - Corner handles (NW, NE, SE, SW) scale fontSize proportionally (up to TEXT.MAX_FONT_SIZE)
+ *   while keeping the opposite corner cleanly anchored even when rotated.
+ */
+function resizeTextElementWithHandle(origEl, handleType, dx, dy) {
+  const rad = ((origEl.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const localDx = dx * cos + dy * sin;
+  const localDy = -dx * sin + dy * cos;
+
+  // E / W handles: wrap width adjustment
+  if (handleType === HandleType.E || handleType === HandleType.W) {
+    const newWidth = Math.max(24, handleType === HandleType.E ? origEl.width + localDx : origEl.width - localDx);
+    const measured = measureTextBox(
+      state.renderer.ctx,
+      { ...origEl, width: newWidth, textSizingMode: 'fixed-width' },
+      { mode: 'fixed-width', maxWidth: newWidth }
+    );
+    const anchorLocalX = handleType === HandleType.E ? -origEl.width / 2 : origEl.width / 2;
+    const anchorLocalY = -origEl.height / 2;
+    const bounds = computeAnchoredBounds(origEl, newWidth, measured.height, anchorLocalX, anchorLocalY);
+    return {
+      ...bounds,
+      textSizingMode: 'fixed-width',
+    };
+  }
+
+  // Corner handles: proportional font scaling
+  let targetW = origEl.width;
+  let targetH = origEl.height;
+  let anchorLocalX = 0;
+  let anchorLocalY = 0;
+
+  switch (handleType) {
+    case HandleType.SE:
+      targetW = origEl.width + localDx;
+      targetH = origEl.height + localDy;
+      anchorLocalX = -origEl.width / 2;
+      anchorLocalY = -origEl.height / 2;
+      break;
+    case HandleType.NW:
+      targetW = origEl.width - localDx;
+      targetH = origEl.height - localDy;
+      anchorLocalX = origEl.width / 2;
+      anchorLocalY = origEl.height / 2;
+      break;
+    case HandleType.NE:
+      targetW = origEl.width + localDx;
+      targetH = origEl.height - localDy;
+      anchorLocalX = -origEl.width / 2;
+      anchorLocalY = origEl.height / 2;
+      break;
+    case HandleType.SW:
+      targetW = origEl.width - localDx;
+      targetH = origEl.height + localDy;
+      anchorLocalX = origEl.width / 2;
+      anchorLocalY = -origEl.height / 2;
+      break;
+    default:
+      return null;
+  }
+
+  const safeW = Math.max(origEl.width, 1);
+  const safeH = Math.max(origEl.height, 1);
+  const relDx = Math.abs(localDx) / safeW;
+  const relDy = Math.abs(localDy) / safeH;
+  const rawScale = Math.max(0.05, relDx >= relDy ? (targetW / safeW) : (targetH / safeH));
+
+  const origFontSize = origEl.fontSize || TEXT.DEFAULT_FONT_SIZE;
+  const newFontSize = clamp(Math.round(origFontSize * rawScale), TEXT.MIN_FONT_SIZE, TEXT.MAX_FONT_SIZE);
+  const actualScale = newFontSize / Math.max(origFontSize, 1);
+
+  const mode = getTextSizingMode(origEl);
+  if (mode === 'fixed-width') {
+    const newWidth = Math.max(24, origEl.width * actualScale);
+    const measured = measureTextBox(
+      state.renderer.ctx,
+      { ...origEl, fontSize: newFontSize, width: newWidth, textSizingMode: 'fixed-width' },
+      { mode: 'fixed-width', maxWidth: newWidth, fontSize: newFontSize }
+    );
+    const bounds = computeAnchoredBounds(origEl, newWidth, measured.height, anchorLocalX, anchorLocalY);
+    return {
+      ...bounds,
+      fontSize: newFontSize,
+      textSizingMode: 'fixed-width',
+    };
+  }
+
+  const measured = measureTextBox(
+    state.renderer.ctx,
+    { ...origEl, fontSize: newFontSize, textSizingMode: 'auto' },
+    { mode: 'auto', fontSize: newFontSize }
+  );
+  const bounds = computeAnchoredBounds(origEl, measured.width, measured.height, anchorLocalX, anchorLocalY);
+  return {
+    ...bounds,
+    fontSize: newFontSize,
+    textSizingMode: 'auto',
+  };
+}
+
+/**
+ * Reset a text element back to auto-fit sizing (triggered by double-clicking E or W handle).
+ * Hugs unwrapped text when it fits within the physical label width, or wraps cleanly to
+ * the physical label width when longer.
+ */
+function resetTextElementAutoSize(element, handleType) {
+  if (!element || element.type !== 'text' || !state.renderer?.ctx) return;
+
+  saveHistory();
+  const labelDims = state.renderer.getSingleLabelDimensions();
+  const labelWidth = labelDims.width;
+  const measured = measureTextBox(state.renderer.ctx, element, {
+    mode: 'auto',
+    maxWidth: labelWidth,
+  });
+
+  let bounds;
+  if (measured.clampedToMaxWidth) {
+    if (!element.rotation) {
+      bounds = {
+        x: 0,
+        y: element.y,
+        width: measured.width,
+        height: measured.height,
+      };
+    } else {
+      bounds = computeAnchoredBounds(element, measured.width, measured.height, 0, -element.height / 2);
+    }
+  } else {
+    const anchorX = handleType === HandleType.W ? element.width / 2 : -element.width / 2;
+    bounds = computeAnchoredBounds(element, measured.width, measured.height, anchorX, -element.height / 2);
+  }
+
+  modifyElement(element.id, {
+    ...bounds,
+    textSizingMode: 'auto',
+  }, { skipAutoSize: true });
+
+  setStatus('Text box fit to content');
+}
+
+/**
+ * Shared single-element resize handler used by mouse, pointer, and touch interactions.
+ */
+function applySingleElementResize(resizeEl, handleType, dx, dy, shiftKey = false) {
+  if (resizeEl.type === 'text' && !resizeEl.autoScale) {
+    const textChanges = resizeTextElementWithHandle(resizeEl, handleType, dx, dy);
+    if (textChanges) {
+      modifyElement(resizeEl.id, textChanges, {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+        skipAutoSize: true,
+      });
+      // Keep font size input in sync live during corner drags
+      if (textChanges.fontSize !== undefined && $('#prop-font-size')) {
+        $('#prop-font-size').value = textChanges.fontSize;
+      }
+      return;
+    }
+  }
+
+  const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
+  const preserveAspect = isLockedType ? !shiftKey : shiftKey;
+  const newBounds = calculateResize(resizeEl, handleType, dx, dy, preserveAspect);
+  modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
+    updatePanel: false,
+    autoSave: false,
+    autoClone: false,
+    skipAutoSize: true,
+  });
+}
+
+/**
+ * Shared group resize handler used by mouse, pointer, and touch interactions.
+ * Scales text elements' fontSize proportionally on corner drags and wraps on E/W side drags.
+ */
+function applyGroupResize(dragStartElements, dragStartBounds, handleType, dx, dy, shiftKey = false) {
+  const { scaleX, scaleY } = calculateGroupResize(
+    dragStartBounds,
+    handleType,
+    dx, dy,
+    shiftKey
+  );
+
+  const isHorizontalSide = handleType === HandleType.E || handleType === HandleType.W;
+  const isVerticalSide = handleType === HandleType.N || handleType === HandleType.S;
+  const isCorner = !isHorizontalSide && !isVerticalSide;
+
+  const scaledElements = dragStartElements.map(origEl => {
+    const elCx = origEl.x + origEl.width / 2;
+    const elCy = origEl.y + origEl.height / 2;
+    const centerX = dragStartBounds.cx;
+    const centerY = dragStartBounds.cy;
+
+    const effectiveScaleX = isVerticalSide ? 1 : scaleX;
+    const effectiveScaleY = isHorizontalSide ? 1 : scaleY;
+
+    const newCx = centerX + (elCx - centerX) * effectiveScaleX;
+    const newCy = centerY + (elCy - centerY) * effectiveScaleY;
+
+    if (origEl.type === 'text' && !origEl.autoScale && state.renderer?.ctx) {
+      if (isCorner) {
+        const fontScale = Math.max(0.05, Math.sqrt(effectiveScaleX * effectiveScaleY));
+        const origFontSize = origEl.fontSize || TEXT.DEFAULT_FONT_SIZE;
+        const newFontSize = clamp(Math.round(origFontSize * fontScale), TEXT.MIN_FONT_SIZE, TEXT.MAX_FONT_SIZE);
+        const actualScale = newFontSize / Math.max(origFontSize, 1);
+        const mode = getTextSizingMode(origEl);
+        if (mode === 'fixed-width') {
+          const newWidth = Math.max(24, origEl.width * actualScale);
+          const measured = measureTextBox(
+            state.renderer.ctx,
+            { ...origEl, fontSize: newFontSize, width: newWidth, textSizingMode: 'fixed-width' },
+            { mode: 'fixed-width', maxWidth: newWidth, fontSize: newFontSize }
+          );
+          return {
+            ...origEl,
+            x: newCx - newWidth / 2,
+            y: newCy - measured.height / 2,
+            width: newWidth,
+            height: measured.height,
+            fontSize: newFontSize,
+          };
+        }
+        const measured = measureTextBox(
+          state.renderer.ctx,
+          { ...origEl, fontSize: newFontSize, textSizingMode: 'auto' },
+          { mode: 'auto', fontSize: newFontSize }
+        );
+        return {
+          ...origEl,
+          x: newCx - measured.width / 2,
+          y: newCy - measured.height / 2,
+          width: measured.width,
+          height: measured.height,
+          fontSize: newFontSize,
+        };
+      }
+
+      if (isHorizontalSide) {
+        const newWidth = Math.max(24, origEl.width * effectiveScaleX);
+        const measured = measureTextBox(
+          state.renderer.ctx,
+          { ...origEl, width: newWidth, textSizingMode: 'fixed-width' },
+          { mode: 'fixed-width', maxWidth: newWidth }
+        );
+        return {
+          ...origEl,
+          x: newCx - newWidth / 2,
+          y: newCy - measured.height / 2,
+          width: newWidth,
+          height: measured.height,
+          textSizingMode: 'fixed-width',
+        };
+      }
+    }
+
+    const newWidth = Math.max(origEl.width * effectiveScaleX, ELEMENT.MIN_WIDTH);
+    const newHeight = Math.max(origEl.height * effectiveScaleY, ELEMENT.MIN_HEIGHT);
+
+    return {
+      ...origEl,
+      x: newCx - newWidth / 2,
+      y: newCy - newHeight / 2,
+      width: newWidth,
+      height: newHeight,
+    };
+  });
+
+  state.elements = state.elements.map(el => {
+    const scaled = scaledElements.find(s => s.id === el.id);
+    return scaled || el;
+  });
+
+  dragStartElements.forEach(el => state.renderer.clearCache(el.id));
+  render();
+}
+
 /**
  * Update element and re-render
  */
@@ -2721,13 +3418,41 @@ function modifyElement(id, changes, options = {}) {
     autoSave = true,
     autoClone = true,
     renderCanvas = true,
+    skipAutoSize = false,
   } = options;
 
-  state.elements = updateElement(state.elements, id, changes);
+  const prevEl = state.elements.find(el => el.id === id);
+  let finalChanges = { ...changes };
+
+  if (prevEl?.type === 'text' && !skipAutoSize && state.renderer?.ctx) {
+    const keys = Object.keys(changes);
+    const hasExplicitWidth = 'width' in changes;
+    const hasExplicitHeight = 'height' in changes;
+    const hasTypographyChange = keys.some(k => TEXT_TYPOGRAPHY_KEYS.includes(k));
+
+    if (hasExplicitWidth && !hasExplicitHeight && !prevEl.autoScale && !('textSizingMode' in changes)) {
+      // Manual width edit from properties panel switches to fixed-width wrap mode & fits height
+      const nextEl = { ...prevEl, ...finalChanges, textSizingMode: 'fixed-width' };
+      const measured = measureTextBox(state.renderer.ctx, nextEl, {
+        mode: 'fixed-width',
+        maxWidth: nextEl.width,
+      });
+      finalChanges.textSizingMode = 'fixed-width';
+      finalChanges.height = measured.height;
+    } else if (hasTypographyChange && !(hasExplicitWidth && hasExplicitHeight)) {
+      const nextEl = { ...prevEl, ...finalChanges };
+      const autoBounds = computeAutoSizedTextBounds(nextEl, prevEl);
+      if (autoBounds) {
+        finalChanges = { ...finalChanges, ...autoBounds };
+      }
+    }
+  }
+
+  state.elements = updateElement(state.elements, id, finalChanges);
 
   // Only clear cache if content or size changed (not just position/rotation)
-  const contentKeys = ['width', 'height', 'text', 'fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'textDecoration', 'background', 'noWrap', 'clipOverflow', 'autoScale', 'verticalAlign', 'imageData', 'barcodeData', 'barcodeFormat', 'qrData', 'brightness', 'contrast', 'dither', 'showText', 'textFontSize', 'textBold'];
-  const changedKeys = Object.keys(changes);
+  const contentKeys = ['width', 'height', 'text', 'fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'textDecoration', 'background', 'noWrap', 'clipOverflow', 'autoScale', 'verticalAlign', 'lineHeight', 'textSizingMode', 'imageData', 'barcodeData', 'barcodeFormat', 'qrData', 'brightness', 'contrast', 'dither', 'showText', 'textFontSize', 'textBold'];
+  const changedKeys = Object.keys(finalChanges);
   const needsCacheClear = changedKeys.some(key => contentKeys.includes(key));
   if (needsCacheClear) {
     state.renderer.clearCache(id, { keepImage: !changedKeys.includes('imageData') });
@@ -2747,12 +3472,67 @@ function modifyElement(id, changes, options = {}) {
   if (renderCanvas) {
     render();
   }
+  if (state.editingTextId === id) {
+    const updatedEl = state.elements.find(el => el.id === id);
+    if (updatedEl) syncInlineEditorLayout(updatedEl);
+  }
   if (updatePanel) {
     updatePropertiesPanel();
   }
   if (autoSave) {
     scheduleAutoSave();
   }
+}
+
+/**
+ * Sync the floating #inline-text-editor overlay position, size, and typography
+ * to match the underlying text element (including multi-label zone offset and center-origin rotation).
+ */
+function syncInlineEditorLayout(element) {
+  if (!element || element.type !== 'text') return;
+  const editor = $('#inline-text-editor');
+  const canvas = $('#preview-canvas');
+  if (!editor || !canvas || !state.renderer) return;
+
+  const canvasRect = canvas.getBoundingClientRect();
+  const zoom = state.renderer.zoom;
+  const adjusted = getElementWithCanvasPos(element);
+  const baseLabelOffsetX = state.renderer.baseLabelOffsetX;
+  const baseLabelOffsetY = state.renderer.baseLabelOffsetY;
+  const mode = getTextSizingMode(element);
+
+  // Small extra width buffer in auto mode prevents caret/border from prematurely wrapping or clipping
+  const extraW = mode === 'auto' ? Math.max(12, 8 * zoom) : 4;
+  let left = canvasRect.left + (baseLabelOffsetX + adjusted.x) * zoom;
+  if (element.align === 'center') {
+    left -= extraW / 2;
+  } else if (element.align === 'right') {
+    left -= extraW;
+  }
+  const top = canvasRect.top + (baseLabelOffsetY + adjusted.y) * zoom;
+  const width = Math.max(24, adjusted.width * zoom + extraW);
+  const height = Math.max(20, adjusted.height * zoom + 4);
+
+  const singleLineFlow = (mode === 'auto' || element.noWrap);
+
+  Object.assign(editor.style, {
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    transform: `rotate(${element.rotation || 0}deg)`,
+    transformOrigin: 'center center',
+    fontFamily: element.fontFamily || 'Inter, sans-serif',
+    fontSize: `${(element.fontSize || 24) * zoom}px`,
+    fontWeight: normalizeFontWeight(element.fontWeight),
+    fontStyle: element.fontStyle || 'normal',
+    textAlign: element.align || 'left',
+    color: element.color === 'white' ? '#fff' : '#000',
+    lineHeight: String(element.lineHeight ?? 1.2),
+    whiteSpace: singleLineFlow ? 'pre' : 'pre-wrap',
+    overflowWrap: singleLineFlow ? 'normal' : 'break-word',
+    overflow: 'visible',
+  });
 }
 
 /**
@@ -2763,39 +3543,20 @@ function startInlineEdit(elementId) {
   const element = state.elements.find(e => e.id === elementId);
   if (!element || element.type !== 'text') return;
 
-  // Keep the original text so commit can create one undo checkpoint.
+  // Keep the original text & geometry so commit/cancel creates a clean undo checkpoint.
   state.editingTextId = elementId;
   state.editingOriginalText = element.text;
+  state.editingOriginalSnapshot = {
+    text: element.text,
+    x: element.x,
+    y: element.y,
+    width: element.width,
+    height: element.height,
+    textSizingMode: element.textSizingMode,
+  };
 
   const editor = $('#inline-text-editor');
-  const canvas = $('#preview-canvas');
-  const canvasRect = canvas.getBoundingClientRect();
-  const zoom = state.renderer.zoom;
-
-  // Canvas CSS size is scaled by zoom, so scale element coordinates too
-  const baseLabelOffsetX = state.renderer.baseLabelOffsetX;
-  const baseLabelOffsetY = state.renderer.baseLabelOffsetY;
-  const left = canvasRect.left + (baseLabelOffsetX + element.x) * zoom;
-  const top = canvasRect.top + (baseLabelOffsetY + element.y) * zoom;
-  const width = element.width * zoom;
-  const height = element.height * zoom;
-
-  // Apply styles to match the element (scaled by zoom)
-  Object.assign(editor.style, {
-    left: `${left}px`,
-    top: `${top}px`,
-    width: `${width}px`,
-    height: `${height}px`,
-    transform: `rotate(${element.rotation || 0}deg)`,
-    transformOrigin: 'top left',
-    fontFamily: element.fontFamily || 'Inter, sans-serif',
-    fontSize: `${(element.fontSize || 24) * zoom}px`,
-    fontWeight: normalizeFontWeight(element.fontWeight),
-    fontStyle: element.fontStyle || 'normal',
-    textAlign: element.align || 'left',
-    color: element.color === 'white' ? '#fff' : '#000',
-    lineHeight: String(element.lineHeight ?? 1.2),
-  });
+  syncInlineEditorLayout(element);
 
   // Set content and show
   editor.value = element.text || '';
@@ -2813,6 +3574,7 @@ function stopInlineEdit(save = true) {
 
   const editingId = state.editingTextId;
   const originalText = state.editingOriginalText || '';
+  const originalSnapshot = state.editingOriginalSnapshot;
   const editor = $('#inline-text-editor');
   const nextText = save ? editor.value : originalText;
   const changedFromOriginal = nextText !== originalText;
@@ -2820,23 +3582,44 @@ function stopInlineEdit(save = true) {
 
   if (save && changedFromOriginal) {
     const beforeEdit = cloneElementsForHistory(state.elements).map(el =>
-      el.id === editingId ? { ...el, text: originalText } : el
+      el.id === editingId
+        ? { ...el, ...(originalSnapshot || { text: originalText }) }
+        : el
     );
     pushHistorySnapshot(beforeEdit);
   }
 
-  if (currentElement && currentElement.text !== nextText) {
+  if (!save && originalSnapshot && currentElement) {
+    modifyElement(editingId, originalSnapshot, {
+      updatePanel: false,
+      autoSave: false,
+      autoClone: false,
+      skipAutoSize: true,
+    });
+  } else if (currentElement && currentElement.text !== nextText) {
     modifyElement(editingId, { text: nextText }, {
       updatePanel: false,
       autoSave: false,
       autoClone: false,
     });
+  } else if (currentElement && save) {
+    // Ensure box tightly matches committed text even if no diff since last input event
+    const autoBounds = computeAutoSizedTextBounds(currentElement, currentElement);
+    if (autoBounds && (Math.abs(autoBounds.width - currentElement.width) > 0.5 || Math.abs(autoBounds.height - currentElement.height) > 0.5)) {
+      modifyElement(editingId, autoBounds, {
+        updatePanel: false,
+        autoSave: false,
+        autoClone: false,
+        skipAutoSize: true,
+      });
+    }
   }
 
   editor.classList.add('hidden');
   editor.blur();
   state.editingTextId = null;
   state.editingOriginalText = null;
+  state.editingOriginalSnapshot = null;
 
   autoCloneIfEnabled();
   updatePropertiesPanel();
@@ -2947,12 +3730,17 @@ function updatePropertiesPanel() {
 
   // Handle multi-selection or no selection
   if (!element) {
-    if (selectedCount > 1) {
-      // Multiple elements selected
-      $('#props-empty').innerHTML = `<span class="text-gray-500">${selectedCount} elements selected</span>`;
-    } else {
-      $('#props-empty').innerHTML = '<span class="text-gray-400">Select an element to edit</span>';
+    const emptyMsg = $('#props-empty-message');
+    const quickstart = $('#props-empty-quickstart');
+    if (emptyMsg) {
+      emptyMsg.textContent = selectedCount > 1
+        ? `${selectedCount} elements selected — use Raise, Lower, Group, or Delete.`
+        : 'Click an element to select it, or start with a quick layout below.';
     }
+    if (quickstart) {
+      quickstart.classList.toggle('hidden', selectedCount > 1);
+    }
+    syncD50LengthPills();
     $('#props-empty').classList.remove('hidden');
     $('#props-content').classList.add('hidden');
     return;
@@ -2986,11 +3774,14 @@ function updatePropertiesPanel() {
   switch (element.type) {
     case 'text':
       $('#props-text').classList.remove('hidden');
+      preloadCuratedPreviewFonts();
       if ($('#prop-text-content')) $('#prop-text-content').value = element.text || '';
       {
         const fontVal = element.fontFamily || 'Inter, sans-serif';
+        const activeFamilyLow = extractPrimaryFontFamily(fontVal).toLowerCase();
         $('#font-list-inline')?.querySelectorAll('button[data-value]').forEach(b => {
-          b.classList.toggle('font-picker-selected', b.dataset.value === fontVal);
+          const itemFamilyLow = (b.dataset.family || extractPrimaryFontFamily(b.dataset.value || '')).toLowerCase();
+          b.classList.toggle('font-picker-selected', itemFamilyLow === activeFamilyLow);
         });
         // Scroll selected item into view
         const selectedFont = $('#font-list-inline')?.querySelector('.font-picker-selected');
@@ -3087,31 +3878,9 @@ function updatePropertiesPanel() {
 
     case 'icon':
     case 'emoji': {
-      // Both icon and emoji elements share the unified inline picker panel
+      // Unified Sticker Properties + Line Weight/Style Controls + Swap Browser
       $('#props-icon').classList.remove('hidden');
-      // Determine the current style from whichever element type
-      const currentItemStyle = element.type === 'emoji'
-        ? (element.emojiStyle || 'outline')
-        : (element.iconStyle || 'outline');
-      // Update style toggle buttons
-      $$('.icon-style-btn').forEach(btn => {
-        const isActive = btn.dataset.style === currentItemStyle;
-        btn.className = isActive
-          ? 'icon-style-btn px-2 py-1 text-[11px] font-medium bg-gray-900 text-white'
-          : 'icon-style-btn px-2 py-1 text-[11px] font-medium bg-white text-gray-600 hover:bg-gray-50';
-      });
-      // For icons: disable filled button if no filled variant
-      const filledBtn = $('#prop-icon-style-toggle')?.querySelector('[data-style="filled"]');
-      if (filledBtn) {
-        if (element.type === 'icon' && !element.iconFilledPaths) {
-          filledBtn.classList.add('opacity-40', 'cursor-not-allowed');
-        } else {
-          filledBtn.classList.remove('opacity-40', 'cursor-not-allowed');
-        }
-      }
-      // Populate inline picker (unified icons + emojis)
-      buildInlineIconCategoryTabs();
-      populateInlineIconGrid(getInlineFilteredIcons());
+      updateStickerPropertiesUI(element);
       break;
     }
   }
@@ -3243,14 +4012,14 @@ function saveCustomLabelSize() {
     return;
   }
 
-  // Warn if dimensions don't match any preset for the current printer type
+  // Warn if dimensions exceed D50 / D-series maximum printable height (16mm)
   const connDeviceName = state.transport?.getDeviceName?.() || '';
   const connModel = state.printSettings.printerModel;
   if (isDSeriesPrinter(connDeviceName, connModel)) {
     const labelHeight = isRound ? w : h;
-    const maxPresetHeight = 24; // Largest D-series label width (D50)
-    if (labelHeight > maxPresetHeight) {
-      if (!confirm(`Warning: Height ${labelHeight}mm exceeds D-series maximum (~${maxPresetHeight}mm).\nThe printer may silently ignore prints with this size.\n\nSave anyway?`)) return;
+    const maxD50Height = 16; // D50 hardware max print height is 16mm (0xB8 failure above 16mm)
+    if (labelHeight > maxD50Height) {
+      if (!confirm(`Warning: Height ${labelHeight}mm exceeds D50 maximum printable height (${maxD50Height}mm).\nThe printer will reject prints taller than ${maxD50Height}mm.\n\nSave anyway?`)) return;
     }
   }
 
@@ -4048,69 +4817,12 @@ function handleCanvasMouseMove(e) {
 
       case 'resize':
         // Single element resize
-        const resizeEl = state.dragStartElements[0];
-        // For images/icons/emojis with lockAspectRatio, preserve aspect by default (Shift to unlock)
-        // For other elements, Shift preserves aspect
-        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
-        const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
-        const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
-        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
-          updatePanel: false,
-          autoSave: false,
-          autoClone: false,
-        });
+        applySingleElementResize(state.dragStartElements[0], state.dragHandle, dx, dy, e.shiftKey);
         break;
 
       case 'group-resize':
         // Multi-element resize - scale from original positions
-        const { scaleX, scaleY } = calculateGroupResize(
-          state.dragStartBounds,
-          state.dragHandle,
-          dx, dy,
-          e.shiftKey
-        );
-
-        // Determine if this is a side handle (only one dimension changes)
-        const isHorizontalSide = state.dragHandle === HandleType.E || state.dragHandle === HandleType.W;
-        const isVerticalSide = state.dragHandle === HandleType.N || state.dragHandle === HandleType.S;
-
-        // Apply scale to original elements, not current state
-        const scaledElements = state.dragStartElements.map(origEl => {
-          const elCx = origEl.x + origEl.width / 2;
-          const elCy = origEl.y + origEl.height / 2;
-          const centerX = state.dragStartBounds.cx;
-          const centerY = state.dragStartBounds.cy;
-
-          // For side handles, only scale in one direction
-          const effectiveScaleX = isVerticalSide ? 1 : scaleX;
-          const effectiveScaleY = isHorizontalSide ? 1 : scaleY;
-
-          // Scale position relative to group center
-          const newCx = centerX + (elCx - centerX) * effectiveScaleX;
-          const newCy = centerY + (elCy - centerY) * effectiveScaleY;
-
-          // Scale size - for side handles, only change one dimension
-          const newWidth = Math.max(origEl.width * effectiveScaleX, ELEMENT.MIN_WIDTH);
-          const newHeight = Math.max(origEl.height * effectiveScaleY, ELEMENT.MIN_HEIGHT);
-
-          return {
-            ...origEl,
-            x: newCx - newWidth / 2,
-            y: newCy - newHeight / 2,
-            width: newWidth,
-            height: newHeight,
-          };
-        });
-
-        // Update elements in state
-        state.elements = state.elements.map(el => {
-          const scaled = scaledElements.find(s => s.id === el.id);
-          return scaled || el;
-        });
-
-        // Clear caches for resized elements
-        state.dragStartElements.forEach(el => state.renderer.clearCache(el.id));
-        render();
+        applyGroupResize(state.dragStartElements, state.dragStartBounds, state.dragHandle, dx, dy, e.shiftKey);
         break;
 
       case 'rotate':
@@ -4713,60 +5425,12 @@ function handleCanvasPointerMove(e) {
       }
 
       case 'resize': {
-        const resizeEl = state.dragStartElements[0];
-        const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
-        const preserveAspect = isLockedType ? !e.shiftKey : e.shiftKey;
-        const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, preserveAspect);
-        modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
-          updatePanel: false,
-          autoSave: false,
-          autoClone: false,
-        });
+        applySingleElementResize(state.dragStartElements[0], state.dragHandle, dx, dy, e.shiftKey);
         break;
       }
 
       case 'group-resize': {
-        const { scaleX, scaleY } = calculateGroupResize(
-          state.dragStartBounds,
-          state.dragHandle,
-          dx, dy,
-          e.shiftKey
-        );
-
-        const isHorizontalSide = state.dragHandle === HandleType.E || state.dragHandle === HandleType.W;
-        const isVerticalSide = state.dragHandle === HandleType.N || state.dragHandle === HandleType.S;
-
-        const scaledElements = state.dragStartElements.map(origEl => {
-          const elCx = origEl.x + origEl.width / 2;
-          const elCy = origEl.y + origEl.height / 2;
-          const centerX = state.dragStartBounds.cx;
-          const centerY = state.dragStartBounds.cy;
-
-          const effectiveScaleX = isVerticalSide ? 1 : scaleX;
-          const effectiveScaleY = isHorizontalSide ? 1 : scaleY;
-
-          const newCx = centerX + (elCx - centerX) * effectiveScaleX;
-          const newCy = centerY + (elCy - centerY) * effectiveScaleY;
-
-          const newWidth = Math.max(origEl.width * effectiveScaleX, ELEMENT.MIN_WIDTH);
-          const newHeight = Math.max(origEl.height * effectiveScaleY, ELEMENT.MIN_HEIGHT);
-
-          return {
-            ...origEl,
-            x: newCx - newWidth / 2,
-            y: newCy - newHeight / 2,
-            width: newWidth,
-            height: newHeight,
-          };
-        });
-
-        state.elements = state.elements.map(el => {
-          const scaled = scaledElements.find(s => s.id === el.id);
-          return scaled || el;
-        });
-
-        state.dragStartElements.forEach(el => state.renderer.clearCache(el.id));
-        render();
+        applyGroupResize(state.dragStartElements, state.dragStartBounds, state.dragHandle, dx, dy, e.shiftKey);
         break;
       }
 
@@ -5153,59 +5817,12 @@ function handleCanvasTouchMove(e) {
     }
 
     case 'resize': {
-      const resizeEl = state.dragStartElements[0];
-      const isLockedType = (resizeEl.type === 'image' || resizeEl.type === 'icon' || resizeEl.type === 'emoji') && resizeEl.lockAspectRatio !== false;
-      const newBounds = calculateResize(resizeEl, state.dragHandle, dx, dy, isLockedType);
-      modifyElement(resizeEl.id, constrainSize({ ...resizeEl, ...newBounds }), {
-        updatePanel: false,
-        autoSave: false,
-        autoClone: false,
-      });
+      applySingleElementResize(state.dragStartElements[0], state.dragHandle, dx, dy, false);
       break;
     }
 
     case 'group-resize': {
-      const { scaleX, scaleY } = calculateGroupResize(
-        state.dragStartBounds,
-        state.dragHandle,
-        dx, dy,
-        false
-      );
-
-      const isHorizontalSide = state.dragHandle === HandleType.E || state.dragHandle === HandleType.W;
-      const isVerticalSide = state.dragHandle === HandleType.N || state.dragHandle === HandleType.S;
-
-      const scaledElements = state.dragStartElements.map(origEl => {
-        const elCx = origEl.x + origEl.width / 2;
-        const elCy = origEl.y + origEl.height / 2;
-        const centerX = state.dragStartBounds.cx;
-        const centerY = state.dragStartBounds.cy;
-
-        const effectiveScaleX = isVerticalSide ? 1 : scaleX;
-        const effectiveScaleY = isHorizontalSide ? 1 : scaleY;
-
-        const newCx = centerX + (elCx - centerX) * effectiveScaleX;
-        const newCy = centerY + (elCy - centerY) * effectiveScaleY;
-
-        const newWidth = Math.max(origEl.width * effectiveScaleX, ELEMENT.MIN_WIDTH);
-        const newHeight = Math.max(origEl.height * effectiveScaleY, ELEMENT.MIN_HEIGHT);
-
-        return {
-          ...origEl,
-          x: newCx - newWidth / 2,
-          y: newCy - newHeight / 2,
-          width: newWidth,
-          height: newHeight,
-        };
-      });
-
-      state.elements = state.elements.map(el => {
-        const scaled = scaledElements.find(s => s.id === el.id);
-        return scaled || el;
-      });
-
-      state.dragStartElements.forEach(el => state.renderer.clearCache(el.id));
-      render();
+      applyGroupResize(state.dragStartElements, state.dragStartBounds, state.dragHandle, dx, dy, false);
       break;
     }
 
@@ -5325,12 +5942,14 @@ function addTextElement() {
   saveHistory();
   const dims = state.renderer.getSingleLabelDimensions();
   const element = createTextElement('New Text', {
-    x: dims.width / 2 - 75,
-    y: dims.height / 2 - 20,
-    width: 150,
-    height: 40,
     zone: state.activeZone,
+    textSizingMode: 'auto',
   });
+  const measured = measureTextBox(state.renderer.ctx, element, { mode: 'auto' });
+  element.width = measured.width;
+  element.height = measured.height;
+  element.x = dims.width / 2 - element.width / 2;
+  element.y = dims.height / 2 - element.height / 2;
   state.elements.push(element);
   autoCloneIfEnabled();
   selectElement(element.id);
@@ -5451,498 +6070,801 @@ function addShapeElement(shapeType = 'rectangle') {
 }
 
 // =========================================================================
-// Icon Picker
+// Lazy-Loaded Multi-Pack Stickers & Graphics System
+// (Left Drawer + Mobile Modal Picker + Right Inspector Weight/Style + Swap)
 // =========================================================================
 
-let iconPickerCategory = 'All';
-let inlineIconCategory = 'All';
-let iconPickerStyle = 'outline'; // 'outline' or 'filled'
+const STICKER_PAGE_LIMIT = 180;
+
+// Unified sticker favorites stored as "packId:id" (with seamless legacy migration)
+let stickerFavorites = (() => {
+  const existing = getJSON(KEYS.STICKER_FAVORITES || 'phomymo_sticker_favorites', null);
+  if (Array.isArray(existing)) return existing;
+  const legacyIcons = getJSON(KEYS.ICON_FAVORITES, []);
+  const legacyEmojis = getJSON(KEYS.EMOJI_FAVORITES, []);
+  const migrated = [
+    ...(Array.isArray(legacyIcons) ? legacyIcons.map(id => `tabler:${id}`) : []),
+    ...(Array.isArray(legacyEmojis) ? legacyEmojis.map(id => `openmoji:${id}`) : []),
+  ];
+  return [...new Set(migrated)];
+})();
+
+let drawerActivePack = 'essentials';
+let drawerActiveCategory = 'All';
+let drawerSearchQuery = '';
+let drawerVisibleLimit = STICKER_PAGE_LIMIT;
+let drawerDebounceTimer = null;
+let drawerRequestSeq = 0;
+
+let modalActivePack = 'essentials';
+let modalActiveCategory = 'All';
+let modalSearchQuery = '';
+let modalVisibleLimit = STICKER_PAGE_LIMIT;
 let iconPickerDebounceTimer = null;
-let iconFavorites = getJSON(KEYS.ICON_FAVORITES, []);
-let emojiFavorites = getJSON(KEYS.EMOJI_FAVORITES, []);
+let modalRequestSeq = 0;
 
-// ---- Unified symbol helpers (icons + emojis merged) ----
+let inlineActivePack = 'essentials';
+let inlineVisibleLimit = 90;
+let inlineIconDebounceTimer = null;
+let inlineRequestSeq = 0;
 
-function getAllSymbols() {
-  return [...getAllIcons(), ...getAllEmojis()];
-}
+const PACK_PILL_LABELS = {
+  essentials: 'Essentials',
+  phosphor: 'Phosphor',
+  'fluent-emoji': 'Fluent Emoji',
+  tabler: 'Tabler',
+  openmoji: 'OpenMoji',
+  'game-icons': 'Hobbies',
+  'tech-brands': 'Tech',
+  health: 'Health',
+};
 
-function getSymbolCategories() {
-  const iconCats = getCategories();
-  const emojiCats = getEmojiCategories();
-  // Deduplicate while preserving order (icon cats first, then emoji cats)
-  const seen = new Set(iconCats);
-  const merged = [...iconCats];
-  for (const c of emojiCats) {
-    if (!seen.has(c)) {
-      seen.add(c);
-      merged.push(c);
-    }
+function stickerFavKey(stickerOrPack, id) {
+  if (typeof stickerOrPack === 'object' && stickerOrPack !== null) {
+    const pid = normalizePackId(stickerOrPack.packId || 'tabler');
+    const sid = stickerOrPack.id || stickerOrPack.hexcode || stickerOrPack.name;
+    return `${pid}:${sid}`;
   }
-  return merged;
+  return `${normalizePackId(stickerOrPack)}:${id}`;
 }
 
-function searchSymbols(query) {
-  return [...searchIcons(query), ...searchEmojis(query)];
+function isStickerFavorite(sticker) {
+  return stickerFavorites.includes(stickerFavKey(sticker));
 }
 
-function getSymbolsByCategory(cat) {
-  return [...getIconsByCategory(cat), ...getEmojisByCategory(cat)];
+function saveStickerFavorites() {
+  setJSON(KEYS.STICKER_FAVORITES || 'phomymo_sticker_favorites', stickerFavorites);
 }
 
-function isSymbolFavorite(item) {
-  return item.svgContent ? isEmojiFavorite(item.name) : isIconFavorite(item.name);
-}
-
-function toggleSymbolFavorite(item) {
-  if (item.svgContent) {
-    toggleEmojiFavorite(item.name);
+function toggleStickerFavorite(sticker) {
+  const key = stickerFavKey(sticker);
+  if (stickerFavorites.includes(key)) {
+    stickerFavorites = stickerFavorites.filter(k => k !== key);
   } else {
-    toggleIconFavorite(item.name);
+    stickerFavorites = [key, ...stickerFavorites];
+  }
+  saveStickerFavorites();
+  refreshStickerDrawer();
+  if (!$('#icon-picker-dialog')?.classList.contains('hidden')) {
+    refreshModalStickerPicker();
   }
 }
 
-function isIconFavorite(iconName) {
-  return iconFavorites.includes(iconName);
+function getDefaultStyleAndStroke(packId) {
+  const norm = normalizePackId(packId);
+  if (norm === 'tabler') return { style: 'outline', strokeWidth: STROKE_WEIGHT_PRESETS.tabler.bold };
+  if (norm === 'openmoji') return { style: 'bold', strokeWidth: STROKE_WEIGHT_PRESETS.openmoji.bold };
+  if (norm === 'phosphor') return { style: 'bold', strokeWidth: null };
+  if (norm === 'health') return { style: 'filled', strokeWidth: null };
+  return { style: 'bold', strokeWidth: null };
 }
 
-function saveIconFavorites() {
-  setJSON(KEYS.ICON_FAVORITES, iconFavorites);
+function renderStickerPreviewSvg(sticker, size = 30, overrides = {}) {
+  const packId = normalizePackId(sticker.packId || 'tabler');
+  const defaults = getDefaultStyleAndStroke(packId);
+  return getStickerSvg(sticker, {
+    size,
+    color: '#111827',
+    style: overrides.style ?? defaults.style,
+    strokeWidth: overrides.strokeWidth !== undefined ? overrides.strokeWidth : defaults.strokeWidth,
+  });
 }
 
-function toggleIconFavorite(iconName) {
-  if (isIconFavorite(iconName)) {
-    iconFavorites = iconFavorites.filter(n => n !== iconName);
-  } else {
-    iconFavorites.push(iconName);
+async function resolveFavoriteStickers(query = '') {
+  const resolved = await Promise.all(
+    stickerFavorites.map(async (key) => {
+      const idx = key.indexOf(':');
+      if (idx <= 0) return null;
+      const pid = key.slice(0, idx);
+      const sid = key.slice(idx + 1);
+      return resolveSticker(pid, sid);
+    })
+  );
+  let list = resolved.filter(Boolean);
+  const q = query.trim().toLowerCase();
+  if (q) {
+    list = list.filter(s =>
+      (s.name || '').toLowerCase().includes(q) ||
+      (s.id || '').toLowerCase().includes(q) ||
+      (s.tags || '').toLowerCase().includes(q)
+    );
   }
-  saveIconFavorites();
-  buildIconCategoryTabs();
-  populateIconGrid(getFilteredIcons());
-}
-
-function isEmojiFavorite(emojiName) {
-  return emojiFavorites.includes(emojiName);
-}
-
-function saveEmojiFavorites() {
-  setJSON(KEYS.EMOJI_FAVORITES, emojiFavorites);
-}
-
-function toggleEmojiFavorite(emojiName) {
-  if (isEmojiFavorite(emojiName)) {
-    emojiFavorites = emojiFavorites.filter(n => n !== emojiName);
-  } else {
-    emojiFavorites.push(emojiName);
-  }
-  saveEmojiFavorites();
-  buildIconCategoryTabs();
-  populateIconGrid(getFilteredIcons());
-}
-
-function isPickerFavorite(name, isEmoji) {
-  return isEmoji ? isEmojiFavorite(name) : isIconFavorite(name);
-}
-
-function togglePickerFavorite(name, isEmoji) {
-  if (isEmoji) {
-    toggleEmojiFavorite(name);
-  } else {
-    toggleIconFavorite(name);
-  }
-}
-
-function getFilteredIcons() {
-  const searchInput = $('#icon-picker-search');
-  const query = searchInput ? searchInput.value.trim() : '';
-
-  let items;
-  if (iconPickerCategory === 'Favorites') {
-    items = getAllSymbols().filter(item => isSymbolFavorite(item));
-    if (query) {
-      const lowerQuery = query.toLowerCase();
-      items = items.filter(item => item.name.toLowerCase().includes(lowerQuery));
-    }
-  } else if (query) {
-    items = searchSymbols(query);
-    if (iconPickerCategory !== 'All') {
-      items = items.filter(item => item.category === iconPickerCategory);
-    }
-  } else if (iconPickerCategory === 'All') {
-    items = getAllSymbols();
-  } else {
-    items = getSymbolsByCategory(iconPickerCategory);
-  }
-  return items;
+  return list;
 }
 
 /**
- * Show the icon picker dialog
+ * Toggle the desktop collapsible Stickers & Graphics left drawer.
+ */
+function toggleStickerDrawer(forceOpen = null) {
+  if (isMobileViewport()) {
+    showIconPicker();
+    return;
+  }
+  const drawer = $('#sticker-drawer');
+  const railBtn = $('#add-icon');
+  if (!drawer) {
+    showIconPicker();
+    return;
+  }
+  const willOpen = forceOpen === null ? drawer.classList.contains('hidden') : Boolean(forceOpen);
+  drawer.classList.toggle('hidden', !willOpen);
+  railBtn?.classList.toggle('active', willOpen);
+  if (willOpen) {
+    renderStickerDrawerPacks();
+    refreshStickerDrawer();
+    setTimeout(() => $('#sticker-drawer-search')?.focus(), 50);
+  }
+}
+
+function closeStickerDrawer() {
+  $('#sticker-drawer')?.classList.add('hidden');
+  $('#add-icon')?.classList.remove('active');
+}
+
+function renderStickerDrawerPacks() {
+  const container = $('#sticker-drawer-packs');
+  if (!container) return;
+
+  const pills = [
+    ...STICKER_PACKS.map(p => ({ id: p.id, label: PACK_PILL_LABELS[p.id] || p.shortLabel || p.label })),
+    { id: 'favorites', label: `★ Favs${stickerFavorites.length ? ` (${stickerFavorites.length})` : ''}` },
+  ];
+
+  container.innerHTML = pills.map(p => {
+    const active = p.id === drawerActivePack && !drawerSearchQuery.trim();
+    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}">${p.label}</button>`;
+  }).join('');
+
+  container.querySelectorAll('.pack-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      drawerActivePack = btn.dataset.pack;
+      drawerActiveCategory = 'All';
+      drawerVisibleLimit = STICKER_PAGE_LIMIT;
+      if (drawerSearchQuery) {
+        drawerSearchQuery = '';
+        const input = $('#sticker-drawer-search');
+        if (input) input.value = '';
+      }
+      renderStickerDrawerPacks();
+      refreshStickerDrawer();
+    });
+  });
+}
+
+async function refreshStickerDrawer() {
+  const grid = $('#sticker-drawer-grid');
+  const catsContainer = $('#sticker-drawer-categories');
+  const countEl = $('#sticker-drawer-count');
+  if (!grid) return;
+
+  const reqId = ++drawerRequestSeq;
+  const query = drawerSearchQuery.trim();
+
+  grid.innerHTML = '<div class="text-xs text-gray-400 text-center py-8">Loading stickers…</div>';
+
+  try {
+    let items = [];
+    let categories = [];
+
+    if (query) {
+      if (catsContainer) catsContainer.innerHTML = '';
+      const results = await searchAllStickers(query, { limit: 120, preloadPacks: true });
+      if (reqId !== drawerRequestSeq) return;
+      items = results.map(r => r.sticker).filter(Boolean);
+    } else if (drawerActivePack === 'favorites') {
+      if (catsContainer) catsContainer.innerHTML = '';
+      items = await resolveFavoriteStickers('');
+      if (reqId !== drawerRequestSeq) return;
+    } else {
+      const pack = await loadPack(drawerActivePack);
+      if (reqId !== drawerRequestSeq) return;
+      categories = Array.isArray(pack.categories) ? pack.categories : [...pack.byCategory.keys()];
+      if (drawerActiveCategory !== 'All' && !categories.includes(drawerActiveCategory)) {
+        drawerActiveCategory = 'All';
+      }
+      items = drawerActiveCategory === 'All'
+        ? pack.items
+        : (pack.byCategory.get(drawerActiveCategory) || []);
+    }
+
+    if (countEl) {
+      countEl.textContent = items.length ? `(${items.length.toLocaleString()})` : '';
+    }
+
+    // Render category chips when browsing a single pack with multiple categories
+    if (catsContainer) {
+      if (!query && categories.length > 1) {
+        const allCats = ['All', ...categories];
+        catsContainer.innerHTML = allCats.map(cat => {
+          const active = cat === drawerActiveCategory;
+          const cls = active
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-gray-100 text-gray-600 border-transparent hover:bg-gray-200';
+          return `<button type="button" class="drawer-cat-chip flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium border whitespace-nowrap ${cls}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`;
+        }).join('');
+        catsContainer.querySelectorAll('.drawer-cat-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            drawerActiveCategory = btn.dataset.cat;
+            drawerVisibleLimit = STICKER_PAGE_LIMIT;
+            refreshStickerDrawer();
+          });
+        });
+      } else {
+        catsContainer.innerHTML = '';
+      }
+    }
+
+    if (items.length === 0) {
+      grid.innerHTML = `<div class="text-xs text-gray-400 text-center py-8">${
+        drawerActivePack === 'favorites' && !query
+          ? 'Star any sticker to save it to Favorites.'
+          : 'No matching stickers found.'
+      }</div>`;
+      return;
+    }
+
+    const slice = items.slice(0, drawerVisibleLimit);
+    const tilesHtml = slice.map((item, idx) => {
+      const svgPreview = renderStickerPreviewSvg(item, 28);
+      const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
+      const isFav = isStickerFavorite(item);
+      const starFill = isFav ? 'fill="#f59e0b" stroke="#f59e0b"' : 'fill="none" stroke="currentColor"';
+      return `<button type="button" class="sticker-drawer-tile group relative flex flex-col items-center gap-1 p-1.5 rounded-lg border border-gray-100 hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer bg-white" data-idx="${idx}" title="${escapeHtml(displayName)} (${escapeHtml(item.packId)})">
+        <span class="sticker-fav-btn absolute top-0.5 right-0.5 w-4 h-4 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 ${isFav ? '!opacity-100' : ''} hover:bg-amber-50 transition-opacity" data-idx="${idx}" title="${isFav ? 'Remove favorite' : 'Favorite'}">
+          <svg class="w-2.5 h-2.5 text-gray-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+        </span>
+        <div class="w-8 h-8 flex items-center justify-center text-gray-900">${svgPreview}</div>
+        <span class="text-[9.5px] text-gray-500 leading-tight text-center truncate w-full">${escapeHtml(displayName)}</span>
+      </button>`;
+    }).join('');
+
+    const moreBtnHtml = items.length > slice.length
+      ? `<button type="button" id="sticker-drawer-more" class="w-full mt-2 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Show more (${items.length - slice.length} left)</button>`
+      : '';
+
+    grid.innerHTML = `<div class="grid grid-cols-3 gap-1.5">${tilesHtml}</div>${moreBtnHtml}`;
+
+    grid.querySelectorAll('.sticker-drawer-tile').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sticker = slice[Number(btn.dataset.idx)];
+        if (sticker) addStickerElement(sticker);
+      });
+    });
+
+    grid.querySelectorAll('.sticker-fav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const sticker = slice[Number(btn.dataset.idx)];
+        if (sticker) toggleStickerFavorite(sticker);
+      });
+    });
+
+    $('#sticker-drawer-more')?.addEventListener('click', () => {
+      drawerVisibleLimit += STICKER_PAGE_LIMIT;
+      refreshStickerDrawer();
+    });
+  } catch (err) {
+    if (reqId !== drawerRequestSeq) return;
+    console.warn('[Stickers] Drawer load failed:', err);
+    grid.innerHTML = '<div class="text-xs text-red-500 text-center py-8">Failed to load sticker pack.</div>';
+  }
+}
+
+/**
+ * Show the modal icon/sticker picker dialog (used on mobile & fallback).
  */
 function showIconPicker() {
   const dialog = $('#icon-picker-dialog');
   if (!dialog) return;
 
-  // Reset search
   const searchInput = $('#icon-picker-search');
   if (searchInput) searchInput.value = '';
+  modalSearchQuery = '';
+  modalActivePack = 'essentials';
+  modalActiveCategory = 'All';
+  modalVisibleLimit = STICKER_PAGE_LIMIT;
 
-  // Reset category to All and style to outline
-  iconPickerCategory = 'All';
-  iconPickerStyle = 'outline';
-  updateIconStyleToggle();
-
-  // Build category tabs
-  buildIconCategoryTabs();
-
-  // Populate grid with all symbols (icons + emojis)
-  populateIconGrid(getAllSymbols());
-
+  renderModalStickerPacks();
+  refreshModalStickerPicker();
   dialog.classList.remove('hidden');
 
-  // Focus search input on desktop
   if (window.innerWidth >= 768 && searchInput) {
-    setTimeout(() => searchInput.focus(), 100);
+    setTimeout(() => searchInput.focus(), 80);
   }
 }
 
-/**
- * Hide the icon picker dialog
- */
 function hideIconPicker() {
-  const dialog = $('#icon-picker-dialog');
-  if (dialog) dialog.classList.add('hidden');
+  $('#icon-picker-dialog')?.classList.add('hidden');
 }
 
-/**
- * Update the icon style toggle button states in the picker
- */
-function updateIconStyleToggle() {
-  const outlineBtn = $('#icon-style-outline');
-  const filledBtn = $('#icon-style-filled');
-  if (!outlineBtn || !filledBtn) return;
-
-  if (iconPickerStyle === 'outline') {
-    outlineBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white';
-    filledBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50';
-  } else {
-    outlineBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-white text-gray-700 hover:bg-gray-50';
-    filledBtn.className = 'px-2.5 py-1.5 text-xs font-medium bg-gray-900 text-white';
-  }
-}
-
-/**
- * Build the category filter tabs
- */
-function buildIconCategoryTabs() {
-  const container = $('#icon-picker-categories');
+function renderModalStickerPacks() {
+  const container = $('#icon-picker-packs');
   if (!container) return;
-
-  const categories = [];
-  const hasFavs = iconFavorites.length > 0 || emojiFavorites.length > 0;
-  if (hasFavs) {
-    categories.push('Favorites');
-  }
-  categories.push('All', ...getSymbolCategories());
-
-  // If current category was Favorites but no favorites remain, reset to All
-  if (iconPickerCategory === 'Favorites' && !hasFavs) {
-    iconPickerCategory = 'All';
-  }
-
-  container.innerHTML = categories.map(cat => {
-    const isActive = cat === iconPickerCategory;
-    const activeClasses = isActive
-      ? 'bg-gray-900 text-white'
-      : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
-    const label = cat === 'Favorites'
-      ? `<svg class="inline w-3 h-3 mr-0.5 -mt-px" fill="currentColor" viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>Favorites`
-      : cat;
-    return `<button class="icon-category-tab flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${label}</button>`;
+  const pills = [
+    ...STICKER_PACKS.map(p => ({ id: p.id, label: PACK_PILL_LABELS[p.id] || p.shortLabel || p.label })),
+    { id: 'favorites', label: '★ Favs' },
+  ];
+  container.innerHTML = pills.map(p => {
+    const active = p.id === modalActivePack && !modalSearchQuery.trim();
+    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}">${p.label}</button>`;
   }).join('');
-
-  // Add click handlers
-  container.querySelectorAll('.icon-category-tab').forEach(btn => {
+  container.querySelectorAll('.pack-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      iconPickerCategory = btn.dataset.category;
-      buildIconCategoryTabs();
-      filterIconGrid();
+      modalActivePack = btn.dataset.pack;
+      modalActiveCategory = 'All';
+      modalVisibleLimit = STICKER_PAGE_LIMIT;
+      modalSearchQuery = '';
+      const input = $('#icon-picker-search');
+      if (input) input.value = '';
+      renderModalStickerPacks();
+      refreshModalStickerPicker();
     });
   });
 }
 
-/**
- * Filter the icon grid based on current search and category
- */
-function filterIconGrid() {
-  populateIconGrid(getFilteredIcons());
-}
+async function refreshModalStickerPicker() {
+  const grid = $('#icon-picker-grid');
+  const catsContainer = $('#icon-picker-categories');
+  if (!grid) return;
 
-/**
- * Populate the icon grid with given icons
- * @param {Array} icons - Array of icon objects
- */
-function populateIconGrid(icons) {
-  const container = $('#icon-picker-grid');
-  if (!container) return;
+  const reqId = ++modalRequestSeq;
+  const query = modalSearchQuery.trim();
+  grid.innerHTML = '<div class="text-sm text-gray-400 text-center py-8">Loading stickers…</div>';
 
-  if (!icons || icons.length === 0) {
-    container.innerHTML = `<div class="text-sm text-gray-400 text-center py-8 col-span-full">No icons or emojis found</div>`;
-    return;
-  }
-
-  const gridHtml = icons.map(item => {
-    const isEmoji = !!item.svgContent;
-    let svgPreview;
-    let opacityClass = '';
-
-    if (isEmoji) {
-      svgPreview = getEmojiSvg(item, 32, 'black', iconPickerStyle);
+  try {
+    let items = [];
+    let categories = [];
+    if (query) {
+      if (catsContainer) catsContainer.innerHTML = '';
+      const results = await searchAllStickers(query, { limit: 120, preloadPacks: true });
+      if (reqId !== modalRequestSeq) return;
+      items = results.map(r => r.sticker).filter(Boolean);
+    } else if (modalActivePack === 'favorites') {
+      if (catsContainer) catsContainer.innerHTML = '';
+      items = await resolveFavoriteStickers('');
+      if (reqId !== modalRequestSeq) return;
     } else {
-      const hasFilled = hasFilledVariant(item);
-      const previewStyle = iconPickerStyle === 'filled' && hasFilled ? 'filled' : 'outline';
-      svgPreview = getIconSvg(item, 32, 'black', 2, previewStyle);
-      opacityClass = iconPickerStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
+      const pack = await loadPack(modalActivePack);
+      if (reqId !== modalRequestSeq) return;
+      categories = Array.isArray(pack.categories) ? pack.categories : [...pack.byCategory.keys()];
+      if (modalActiveCategory !== 'All' && !categories.includes(modalActiveCategory)) {
+        modalActiveCategory = 'All';
+      }
+      items = modalActiveCategory === 'All' ? pack.items : (pack.byCategory.get(modalActiveCategory) || []);
     }
 
-    const displayName = item.name.replace(/-/g, ' ');
-    const isFav = isEmoji ? isEmojiFavorite(item.name) : isIconFavorite(item.name);
-    const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
-    const starTitle = isFav ? 'Remove from favorites' : 'Add to favorites';
-    return `<button class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}" data-icon-name="${item.name}" data-icon-category="${item.category}" data-is-emoji="${isEmoji}" title="${displayName}">
-      <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-fav-icon="${item.name}" data-fav-emoji="${isEmoji}" title="${starTitle}">
-        <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
-      </span>
-      <div class="w-10 h-10 flex items-center justify-center">${svgPreview}</div>
-      <span class="text-[10px] text-gray-500 leading-tight text-center truncate w-full">${displayName}</span>
-    </button>`;
-  }).join('');
+    if (catsContainer) {
+      if (!query && categories.length > 1) {
+        const allCats = ['All', ...categories];
+        catsContainer.innerHTML = allCats.map(cat => {
+          const active = cat === modalActiveCategory;
+          const cls = active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+          return `<button type="button" class="icon-category-tab flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap ${cls}" data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`;
+        }).join('');
+        catsContainer.querySelectorAll('.icon-category-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            modalActiveCategory = btn.dataset.category;
+            refreshModalStickerPicker();
+          });
+        });
+      } else {
+        catsContainer.innerHTML = '';
+      }
+    }
 
-  container.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>`;
+    if (items.length === 0) {
+      grid.innerHTML = '<div class="text-sm text-gray-400 text-center py-8">No stickers found</div>';
+      return;
+    }
 
-  // Add click handlers for icon/emoji selection
-  container.querySelectorAll('.icon-grid-item').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const itemName = btn.dataset.iconName;
-      const itemCategory = btn.dataset.iconCategory;
-      const isEmoji = btn.dataset.isEmoji === 'true';
+    const slice = items.slice(0, modalVisibleLimit);
+    const gridHtml = slice.map((item, idx) => {
+      const svgPreview = renderStickerPreviewSvg(item, 32);
+      const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
+      const isFav = isStickerFavorite(item);
+      const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
+      return `<button type="button" class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-idx="${idx}" title="${escapeHtml(displayName)}">
+        <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-idx="${idx}">
+          <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+        </span>
+        <div class="w-10 h-10 flex items-center justify-center">${svgPreview}</div>
+        <span class="text-[10px] text-gray-500 leading-tight text-center truncate w-full">${escapeHtml(displayName)}</span>
+      </button>`;
+    }).join('');
 
-      if (isEmoji) {
-        // Find the full emoji object
-        const allEmojis = iconPickerCategory === 'All' ? getAllEmojis() : getEmojisByCategory(iconPickerCategory);
-        const searchInput = $('#icon-picker-search');
-        const query = searchInput ? searchInput.value.trim() : '';
-        let emojiList = query ? searchEmojis(query) : allEmojis;
-        const emoji = emojiList.find(e => e.name === itemName && e.category === itemCategory)
-          || getAllEmojis().find(e => e.name === itemName);
-        if (emoji) {
-          addEmojiElement(emoji, iconPickerStyle);
+    grid.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>`;
+
+    grid.querySelectorAll('.icon-grid-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sticker = slice[Number(btn.dataset.idx)];
+        if (sticker) {
+          addStickerElement(sticker);
           hideIconPicker();
         }
-      } else {
-        // Find the full icon object
-        const allIcons = iconPickerCategory === 'All' ? getAllIcons() : getIconsByCategory(iconPickerCategory);
-        const searchInput = $('#icon-picker-search');
-        const query = searchInput ? searchInput.value.trim() : '';
-        let iconList = query ? searchIcons(query) : allIcons;
-        const icon = iconList.find(i => i.name === itemName && i.category === itemCategory)
-          || getAllIcons().find(i => i.name === itemName);
-        if (icon) {
-          addIconElement(icon, iconPickerStyle);
-          hideIconPicker();
-        }
-      }
+      });
     });
-  });
-
-  // Add click handlers for favorite toggle
-  container.querySelectorAll('.icon-fav-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      const itemName = btn.dataset.favIcon;
-      const isEmoji = btn.dataset.favEmoji === 'true';
-      if (isEmoji) {
-        toggleEmojiFavorite(itemName);
-      } else {
-        toggleIconFavorite(itemName);
-      }
+    grid.querySelectorAll('.icon-fav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const sticker = slice[Number(btn.dataset.idx)];
+        if (sticker) toggleStickerFavorite(sticker);
+      });
     });
-  });
+  } catch (err) {
+    if (reqId !== modalRequestSeq) return;
+    grid.innerHTML = '<div class="text-sm text-red-500 text-center py-8">Failed to load stickers</div>';
+  }
 }
 
 // =========================================================================
-// Inline Icon Picker (Properties Panel)
+// Right Inspector Sticker Controls (Weight / Style + Swap Browser)
 // =========================================================================
 
-let inlineIconDebounceTimer = null;
+/**
+ * Re-generate self-contained svgMarkup for an element after changing its
+ * strokeWidth or style so saved labels stay accurate offline.
+ */
+async function updateSelectedStickerAppearance(elementId, changes) {
+  const el = state.elements.find(item => item.id === elementId);
+  if (!el || (el.type !== 'icon' && el.type !== 'emoji')) return;
+
+  const isEmoji = el.type === 'emoji';
+  const packId = normalizePackId(el.packId || (isEmoji ? 'openmoji' : 'tabler'));
+  const stickerId = el.stickerId || (isEmoji ? (el.emojiHexcode || el.emojiName) : el.iconName);
+  const nextStyle = isEmoji
+    ? (changes.emojiStyle ?? el.emojiStyle ?? 'bold')
+    : (changes.iconStyle ?? el.iconStyle ?? 'outline');
+  const nextStroke = changes.strokeWidth !== undefined ? changes.strokeWidth : el.strokeWidth;
+
+  let stickerObj = null;
+  const cachedPack = getCachedPack(packId);
+  if (cachedPack && stickerId) {
+    stickerObj = cachedPack.byId.get(stickerId) || null;
+  }
+  if (!stickerObj && packId === 'tabler' && Array.isArray(el.iconPaths)) {
+    stickerObj = {
+      id: stickerId,
+      packId: 'tabler',
+      renderKind: 'tabler',
+      paths: el.iconPaths,
+      filledPaths: el.iconFilledPaths || null,
+    };
+  } else if (!stickerObj && packId === 'openmoji' && el.emojiSvgContent) {
+    stickerObj = {
+      id: stickerId,
+      packId: 'openmoji',
+      renderKind: 'openmoji',
+      svgContent: el.emojiSvgContent,
+    };
+  } else if (!stickerObj && stickerId) {
+    stickerObj = await resolveSticker(packId, stickerId).catch(() => null);
+  }
+
+  const nextChanges = { ...changes };
+  if (stickerObj) {
+    nextChanges.svgMarkup = getStickerMarkupForStorage(stickerObj, {
+      size: 256,
+      color: '#000000',
+      strokeWidth: nextStroke,
+      style: nextStyle,
+    });
+  }
+
+  modifyElement(elementId, nextChanges);
+}
 
 /**
- * Build category tabs for inline icon picker in properties panel
+ * Populate the right-hand Sticker Properties panel (preview, pack badge,
+ * lock ratio, line weight / style controls, and lazy swap browser).
  */
+function updateStickerPropertiesUI(element) {
+  const isEmoji = element.type === 'emoji';
+  const packId = normalizePackId(element.packId || (isEmoji ? 'openmoji' : 'tabler'));
+  const packMeta = STICKER_PACKS.find(p => p.id === packId);
+  const stickerName = (isEmoji ? element.emojiName : element.iconName) || element.stickerId || 'Sticker';
+  const currentStyle = isEmoji
+    ? (element.emojiStyle || 'bold')
+    : (element.iconStyle || (packId === 'phosphor' ? 'bold' : packId === 'health' ? 'filled' : 'outline'));
+  const currentStroke = element.strokeWidth ?? (
+    packId === 'tabler' ? STROKE_WEIGHT_PRESETS.tabler.bold
+    : packId === 'openmoji' ? STROKE_WEIGHT_PRESETS.openmoji.bold
+    : null
+  );
+
+  // Header summary
+  const nameEl = $('#prop-sticker-name');
+  const badgeEl = $('#prop-sticker-pack-badge');
+  const previewEl = $('#prop-sticker-preview');
+  const lockEl = $('#prop-icon-lock-ratio');
+  if (nameEl) nameEl.textContent = stickerName.replace(/[-_]/g, ' ');
+  if (badgeEl) badgeEl.textContent = packMeta ? packMeta.label : packId;
+  if (lockEl) lockEl.checked = element.lockAspectRatio !== false;
+
+  if (previewEl) {
+    const cachedPack = getCachedPack(packId);
+    const stickerId = element.stickerId || (isEmoji ? (element.emojiHexcode || element.emojiName) : element.iconName);
+    const liveSticker = cachedPack?.byId?.get(stickerId) || (
+      packId === 'tabler' && element.iconPaths
+        ? { packId: 'tabler', renderKind: 'tabler', paths: element.iconPaths, filledPaths: element.iconFilledPaths }
+        : packId === 'openmoji' && element.emojiSvgContent
+          ? { packId: 'openmoji', renderKind: 'openmoji', svgContent: element.emojiSvgContent }
+          : null
+    );
+    if (liveSticker) {
+      previewEl.innerHTML = getStickerSvg(liveSticker, {
+        size: 24,
+        color: '#111827',
+        strokeWidth: currentStroke,
+        style: currentStyle,
+        scopeId: `prev_${element.id}`,
+      });
+    } else if (element.svgMarkup) {
+      previewEl.innerHTML = element.svgMarkup.replace(/width="[^"]*"/, 'width="24"').replace(/height="[^"]*"/, 'height="24"');
+    } else {
+      previewEl.innerHTML = '';
+    }
+  }
+
+  // Dynamic Line Weight & Style Controls
+  const presetsEl = $('#sticker-weight-presets');
+  const sliderRow = $('#sticker-stroke-slider-row');
+  const sliderEl = $('#prop-sticker-stroke-slider');
+  const valueEl = $('#prop-sticker-stroke-value');
+
+  if (presetsEl) {
+    presetsEl.innerHTML = '';
+
+    if (packId === 'tabler') {
+      const hasFill = Array.isArray(element.iconFilledPaths) && element.iconFilledPaths.length > 0;
+      const presets = [
+        { label: 'Thin', weight: 1.5, style: 'outline' },
+        { label: 'Regular', weight: 2.0, style: 'outline' },
+        { label: 'Bold', weight: 2.75, style: 'outline' },
+        { label: 'Heavy', weight: 3.5, style: 'outline' },
+        { label: 'Filled', weight: null, style: 'filled', disabled: !hasFill },
+      ];
+      for (const p of presets) {
+        const isActive = p.style === 'filled'
+          ? currentStyle === 'filled'
+          : (currentStyle !== 'filled' && Math.abs((currentStroke ?? 2.75) - p.weight) < 0.05);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `weight-preset-btn${isActive ? ' active' : ''}`;
+        btn.dataset.weightPreset = p.label.toLowerCase();
+        btn.textContent = p.label;
+        if (p.disabled) {
+          btn.disabled = true;
+          btn.title = 'No filled variant for this icon';
+        }
+        btn.addEventListener('click', () => {
+          saveHistory();
+          if (p.style === 'filled') {
+            updateSelectedStickerAppearance(element.id, { iconStyle: 'filled' });
+          } else {
+            updateSelectedStickerAppearance(element.id, { iconStyle: 'outline', strokeWidth: p.weight });
+          }
+        });
+        presetsEl.appendChild(btn);
+      }
+
+      if (sliderRow && sliderEl) {
+        sliderRow.classList.toggle('hidden', currentStyle === 'filled');
+        sliderEl.min = '1.0';
+        sliderEl.max = '4.5';
+        sliderEl.step = '0.25';
+        sliderEl.value = String(currentStroke ?? 2.75);
+      }
+      if (valueEl) {
+        valueEl.textContent = currentStyle === 'filled' ? 'Filled' : `${Number(currentStroke ?? 2.75).toFixed(2)}px`;
+      }
+    } else if (packId === 'phosphor') {
+      const variants = [
+        { label: 'Regular', style: 'regular' },
+        { label: 'Bold', style: 'bold' },
+        { label: 'Filled', style: 'filled' },
+      ];
+      for (const v of variants) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `weight-preset-btn${currentStyle === v.style ? ' active' : ''}`;
+        btn.dataset.weightPreset = v.style;
+        btn.textContent = v.label;
+        btn.addEventListener('click', () => {
+          saveHistory();
+          updateSelectedStickerAppearance(element.id, { iconStyle: v.style });
+        });
+        presetsEl.appendChild(btn);
+      }
+      sliderRow?.classList.add('hidden');
+      if (valueEl) valueEl.textContent = currentStyle.charAt(0).toUpperCase() + currentStyle.slice(1);
+    } else if (packId === 'openmoji') {
+      const presets = [
+        { label: 'Regular', weight: 2.5 },
+        { label: 'Bold', weight: 3.5 },
+        { label: 'Heavy', weight: 4.5 },
+      ];
+      for (const p of presets) {
+        const isActive = Math.abs((currentStroke ?? 3.5) - p.weight) < 0.05;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `weight-preset-btn${isActive ? ' active' : ''}`;
+        btn.dataset.weightPreset = p.label.toLowerCase();
+        btn.textContent = p.label;
+        btn.addEventListener('click', () => {
+          saveHistory();
+          updateSelectedStickerAppearance(element.id, { emojiStyle: p.label.toLowerCase(), strokeWidth: p.weight });
+        });
+        presetsEl.appendChild(btn);
+      }
+      if (sliderRow && sliderEl) {
+        sliderRow.classList.remove('hidden');
+        sliderEl.min = '1.5';
+        sliderEl.max = '5.0';
+        sliderEl.step = '0.25';
+        sliderEl.value = String(currentStroke ?? 3.5);
+      }
+      if (valueEl) valueEl.textContent = `${Number(currentStroke ?? 3.5).toFixed(2)}px`;
+    } else if (packId === 'health') {
+      const variants = [
+        { label: 'Outline', style: 'outline' },
+        { label: 'Filled', style: 'filled' },
+      ];
+      for (const v of variants) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `weight-preset-btn${currentStyle === v.style ? ' active' : ''}`;
+        btn.dataset.weightPreset = v.style;
+        btn.textContent = v.label;
+        btn.addEventListener('click', () => {
+          saveHistory();
+          updateSelectedStickerAppearance(element.id, { iconStyle: v.style });
+        });
+        presetsEl.appendChild(btn);
+      }
+      sliderRow?.classList.add('hidden');
+      if (valueEl) valueEl.textContent = currentStyle.charAt(0).toUpperCase() + currentStyle.slice(1);
+    } else {
+      presetsEl.innerHTML = '<span class="text-[11px] text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">Thermal-tuned bold monochrome</span>';
+      sliderRow?.classList.add('hidden');
+      if (valueEl) valueEl.textContent = 'Bold';
+    }
+  }
+
+  // Sync swap browser pack tabs & grid
+  if (!inlineActivePack) inlineActivePack = packId || 'essentials';
+  buildInlineIconCategoryTabs();
+  refreshInlineStickerGrid();
+}
+
 function buildInlineIconCategoryTabs() {
   const container = $('#inline-icon-categories');
   if (!container) return;
 
-  const categories = [];
-  const hasFavs = iconFavorites.length > 0 || emojiFavorites.length > 0;
-  if (hasFavs) categories.push('Favorites');
-  categories.push('All', ...getSymbolCategories());
+  const pills = STICKER_PACKS.map(p => ({
+    id: p.id,
+    label: PACK_PILL_LABELS[p.id] || p.shortLabel || p.label,
+  }));
 
-  if (inlineIconCategory === 'Favorites' && !hasFavs) {
-    inlineIconCategory = 'All';
-  }
-
-  container.innerHTML = categories.map(cat => {
-    const isActive = cat === inlineIconCategory;
-    const activeClasses = isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
-    const label = cat === 'Favorites'
-      ? `<svg class="inline w-3 h-3 mr-0.5 -mt-px" fill="currentColor" viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>Fav`
-      : cat;
-    return `<button class="inline-icon-cat-tab flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium ${activeClasses} whitespace-nowrap" data-category="${cat}">${label}</button>`;
+  container.innerHTML = pills.map(p => {
+    const isActive = p.id === inlineActivePack;
+    const cls = isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+    return `<button type="button" class="inline-icon-cat-tab flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${cls} whitespace-nowrap" data-pack="${p.id}">${p.label}</button>`;
   }).join('');
 
   container.querySelectorAll('.inline-icon-cat-tab').forEach(btn => {
     btn.addEventListener('click', () => {
-      inlineIconCategory = btn.dataset.category;
+      inlineActivePack = btn.dataset.pack;
+      inlineVisibleLimit = 90;
+      const searchInput = $('#inline-icon-search');
+      if (searchInput) searchInput.value = '';
       buildInlineIconCategoryTabs();
-      filterInlineIconGrid();
+      refreshInlineStickerGrid();
     });
   });
 }
 
-/**
- * Get filtered icons for inline picker
- */
-function getInlineFilteredIcons() {
-  const searchInput = $('#inline-icon-search');
-  const query = searchInput ? searchInput.value.trim() : '';
-
-  let items;
-  if (inlineIconCategory === 'Favorites') {
-    items = getAllSymbols().filter(item => isSymbolFavorite(item));
-    if (query) {
-      const lowerQuery = query.toLowerCase();
-      items = items.filter(item => item.name.toLowerCase().includes(lowerQuery));
-    }
-  } else if (query) {
-    items = searchSymbols(query);
-    if (inlineIconCategory !== 'All') {
-      items = items.filter(item => item.category === inlineIconCategory);
-    }
-  } else if (inlineIconCategory === 'All') {
-    items = getAllSymbols();
-  } else {
-    items = getSymbolsByCategory(inlineIconCategory);
-  }
-  return items;
-}
-
-/**
- * Filter the inline icon grid
- */
-function filterInlineIconGrid() {
-  populateInlineIconGrid(getInlineFilteredIcons());
-}
-
-/**
- * Populate the inline icon picker grid in properties panel
- */
-function populateInlineIconGrid(items) {
+async function refreshInlineStickerGrid() {
   const container = $('#inline-icon-grid');
   if (!container) return;
 
-  // Get current selected element to determine current style
+  const reqId = ++inlineRequestSeq;
+  const searchInput = $('#inline-icon-search');
+  const query = searchInput ? searchInput.value.trim() : '';
   const element = getSelected();
-  const currentStyle = element?.iconStyle || element?.emojiStyle || 'outline';
 
-  if (!items || items.length === 0) {
-    container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">No icons or emojis found</div>';
-    return;
-  }
+  container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">Loading…</div>';
 
-  const gridHtml = items.map(item => {
-    const isEmoji = !!item.svgContent;
-    let svgPreview;
-    let opacityClass = '';
-
-    if (isEmoji) {
-      svgPreview = getEmojiSvg(item, 28, 'black', currentStyle);
+  try {
+    let items = [];
+    if (query) {
+      const results = await searchAllStickers(query, { limit: 90, preloadPacks: true });
+      if (reqId !== inlineRequestSeq) return;
+      items = results.map(r => r.sticker).filter(Boolean);
     } else {
-      const hasFilled = hasFilledVariant(item);
-      const previewStyle = currentStyle === 'filled' && hasFilled ? 'filled' : 'outline';
-      svgPreview = getIconSvg(item, 28, 'black', 2, previewStyle);
-      opacityClass = currentStyle === 'filled' && !hasFilled ? ' opacity-40' : '';
+      const pack = await loadPack(inlineActivePack);
+      if (reqId !== inlineRequestSeq) return;
+      items = pack.items;
     }
 
-    const displayName = item.name.replace(/-/g, ' ');
-    const isSelected = element && (
-      (element.type === 'icon' && !isEmoji && element.iconName === item.name && element.iconCategory === item.category) ||
-      (element.type === 'emoji' && isEmoji && element.emojiName === item.name && element.emojiCategory === item.category)
-    );
-    const selectedClass = isSelected ? ' ring-2 ring-blue-400 bg-blue-50' : '';
-    return `<button class="inline-icon-item flex flex-col items-center gap-0.5 p-1.5 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${opacityClass}${selectedClass}" data-icon-name="${item.name}" data-icon-category="${item.category}" data-is-emoji="${isEmoji}" title="${displayName}">
-      <div class="w-7 h-7 flex items-center justify-center">${svgPreview}</div>
-      <span class="text-[9px] text-gray-500 leading-tight text-center truncate w-full">${displayName}</span>
-    </button>`;
-  }).join('');
+    if (!items || items.length === 0) {
+      container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">No stickers found</div>';
+      return;
+    }
 
-  container.innerHTML = `<div class="grid grid-cols-5 gap-1">${gridHtml}</div>`;
+    const slice = items.slice(0, inlineVisibleLimit);
+    const activePack = element ? normalizePackId(element.packId || (element.type === 'emoji' ? 'openmoji' : 'tabler')) : '';
+    const activeId = element ? (element.stickerId || element.iconName || element.emojiHexcode || element.emojiName) : '';
 
-  // Add click handlers for icon/emoji swap
-  container.querySelectorAll('.inline-icon-item').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const itemName = btn.dataset.iconName;
-      const itemCategory = btn.dataset.iconCategory;
-      const isEmoji = btn.dataset.isEmoji === 'true';
+    const gridHtml = slice.map((item, idx) => {
+      const svgPreview = renderStickerPreviewSvg(item, 24);
+      const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
+      const isSelected = activePack === normalizePackId(item.packId) && activeId === (item.id || item.hexcode || item.name);
+      const selectedClass = isSelected ? ' ring-2 ring-blue-400 bg-blue-50' : '';
+      return `<button type="button" class="inline-icon-item flex flex-col items-center gap-0.5 p-1.5 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${selectedClass}" data-idx="${idx}" title="${escapeHtml(displayName)}">
+        <div class="w-6 h-6 flex items-center justify-center">${svgPreview}</div>
+        <span class="text-[9px] text-gray-500 leading-tight text-center truncate w-full">${escapeHtml(displayName)}</span>
+      </button>`;
+    }).join('');
 
-      if (isEmoji) {
-        const allItems = inlineIconCategory === 'All' ? getAllEmojis() : getEmojisByCategory(inlineIconCategory);
-        const searchInput = $('#inline-icon-search');
-        const query = searchInput ? searchInput.value.trim() : '';
-        let itemList = query ? searchEmojis(query) : allItems;
-        const emoji = itemList.find(e => e.name === itemName && e.category === itemCategory)
-          || getAllEmojis().find(e => e.name === itemName);
-        if (emoji) {
-          swapSymbol(emoji, currentStyle);
-        }
-      } else {
-        const allItems = inlineIconCategory === 'All' ? getAllIcons() : getIconsByCategory(inlineIconCategory);
-        const searchInput = $('#inline-icon-search');
-        const query = searchInput ? searchInput.value.trim() : '';
-        let itemList = query ? searchIcons(query) : allItems;
-        const icon = itemList.find(i => i.name === itemName && i.category === itemCategory)
-          || getAllIcons().find(i => i.name === itemName);
-        if (icon) {
-          swapSymbol(icon, currentStyle);
-        }
-      }
+    container.innerHTML = `<div class="grid grid-cols-5 gap-1">${gridHtml}</div>`;
+
+    container.querySelectorAll('.inline-icon-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sticker = slice[Number(btn.dataset.idx)];
+        if (sticker) swapSymbol(sticker);
+      });
     });
-  });
+  } catch (err) {
+    if (reqId !== inlineRequestSeq) return;
+    container.innerHTML = '<div class="text-xs text-red-500 text-center py-4">Failed to load pack</div>';
+  }
 }
 
 /**
- * Swap the selected icon/emoji element's data while preserving position/size/rotation.
- * Supports cross-type swapping (icon→emoji and emoji→icon).
+ * Swap the selected sticker/icon/emoji element's data while preserving position/size/rotation.
  */
-function swapSymbol(newItem, style = 'outline') {
+function swapSymbol(newSticker, explicitStyle = null) {
   const element = getSelected();
   if (!element || (element.type !== 'icon' && element.type !== 'emoji')) return;
 
-  const isNewEmoji = !!newItem.svgContent;
-
-  // Don't swap if it's the same item
-  if (!isNewEmoji && element.type === 'icon' &&
-      element.iconName === newItem.name && element.iconCategory === newItem.category && element.iconStyle === style) return;
-  if (isNewEmoji && element.type === 'emoji' &&
-      element.emojiName === newItem.name && element.emojiCategory === newItem.category && element.emojiStyle === style) return;
+  const packId = normalizePackId(newSticker.packId || (newSticker.hexcode ? 'openmoji' : 'tabler'));
+  const defaults = getDefaultStyleAndStroke(packId);
+  const style = explicitStyle || defaults.style;
+  const strokeWidth = defaults.strokeWidth;
+  const svgMarkup = getStickerMarkupForStorage(newSticker, {
+    size: 256,
+    color: '#000000',
+    strokeWidth,
+    style,
+  });
 
   saveHistory();
 
   state.elements = state.elements.map(el => {
     if (el.id !== element.id) return el;
 
-    // Preserve positional/common properties
     const base = {
       id: el.id,
       zone: el.zone,
@@ -5953,87 +6875,101 @@ function swapSymbol(newItem, style = 'outline') {
       rotation: el.rotation,
       flipX: el.flipX,
       flipY: el.flipY,
-      lockAspectRatio: el.lockAspectRatio,
+      lockAspectRatio: el.lockAspectRatio !== false,
+      packId,
+      stickerId: newSticker.id || newSticker.hexcode || newSticker.name,
+      strokeWidth,
+      svgMarkup,
     };
 
-    if (isNewEmoji) {
+    if (packId === 'openmoji') {
       return {
         ...base,
         type: 'emoji',
-        emojiName: newItem.name,
-        emojiHexcode: newItem.hexcode,
-        emojiCategory: newItem.category,
-        emojiSvgContent: newItem.svgContent,
-        emojiTags: newItem.tags,
+        emojiName: newSticker.name || newSticker.id,
+        emojiHexcode: newSticker.hexcode || newSticker.id,
+        emojiCategory: newSticker.category || '',
+        emojiSvgContent: newSticker.svgContent || null,
+        emojiTags: newSticker.tags || '',
         emojiStyle: style,
       };
-    } else {
-      return {
-        ...base,
-        type: 'icon',
-        iconName: newItem.name,
-        iconCategory: newItem.category,
-        iconPaths: newItem.paths,
-        iconFilledPaths: newItem.filledPaths || null,
-        iconTags: newItem.tags,
-        iconStyle: style,
-      };
     }
+
+    return {
+      ...base,
+      type: 'icon',
+      iconName: newSticker.name || newSticker.id,
+      iconCategory: newSticker.category || '',
+      iconPaths: newSticker.paths || null,
+      iconFilledPaths: newSticker.filledPaths || null,
+      iconTags: newSticker.tags || '',
+      iconStyle: style,
+    };
   });
 
+  state.renderer.clearCache(element.id);
   autoCloneIfEnabled();
   render();
   updatePropertiesPanel();
-  setStatus(`Swapped to "${newItem.name}"`);
+  setStatus(`Swapped to "${newSticker.name || newSticker.id}"`);
 }
 
-// Keep backward-compatible alias
-function swapIcon(icon, style = 'outline') {
+function swapIcon(icon, style = null) {
   swapSymbol(icon, style);
 }
 
 /**
- * Add an icon element to the canvas
- * @param {Object} icon - Icon object from icon-pack
+ * Add any sticker from any of the 8 lazy packs to the canvas.
  */
-function addIconElement(icon, style = 'outline') {
+function addStickerElement(sticker, options = {}) {
   saveHistory();
-  const dims = state.renderer.getSingleLabelDimensions();
-  const size = Math.min(dims.width, dims.height) * 0.4;
-  const element = createIconElement(icon, {
-    x: (dims.width - size) / 2,
-    y: (dims.height - size) / 2,
-    width: size,
-    height: size,
-    zone: state.activeZone,
-    iconStyle: style,
+  const packId = normalizePackId(options.packId || sticker.packId || (sticker.hexcode ? 'openmoji' : 'tabler'));
+  const defaults = getDefaultStyleAndStroke(packId);
+  const style = options.style ?? defaults.style;
+  const strokeWidth = options.strokeWidth !== undefined ? options.strokeWidth : defaults.strokeWidth;
+  const svgMarkup = getStickerMarkupForStorage(sticker, {
+    size: 256,
+    color: '#000000',
+    strokeWidth,
+    style,
   });
+
+  const dims = state.renderer.getSingleLabelDimensions();
+  const size = options.size ?? Math.max(36, Math.round(Math.min(dims.width, dims.height) * 0.65));
+  const x = options.x ?? Math.round((dims.width - size) / 2);
+  const y = options.y ?? Math.round((dims.height - size) / 2);
+
+  const element = packId === 'openmoji'
+    ? createEmojiElement(sticker, {
+        x, y, width: size, height: size,
+        zone: state.activeZone,
+        packId,
+        strokeWidth,
+        emojiStyle: style,
+        svgMarkup,
+      })
+    : createIconElement(sticker, {
+        x, y, width: size, height: size,
+        zone: state.activeZone,
+        packId,
+        strokeWidth,
+        iconStyle: style,
+        svgMarkup,
+      });
+
   state.elements.push(element);
   autoCloneIfEnabled();
   selectElement(element.id);
-  setStatus(`Icon "${icon.name}" added`);
+  setStatus(`Sticker "${sticker.name || sticker.id}" added`);
+  return element;
 }
 
-/**
- * Add an emoji element to the canvas
- * @param {Object} emoji - Emoji object from emoji-pack
- */
-function addEmojiElement(emoji, style = 'outline') {
-  saveHistory();
-  const dims = state.renderer.getSingleLabelDimensions();
-  const size = Math.min(dims.width, dims.height) * 0.4;
-  const element = createEmojiElement(emoji, {
-    x: (dims.width - size) / 2,
-    y: (dims.height - size) / 2,
-    width: size,
-    height: size,
-    zone: state.activeZone,
-    emojiStyle: style,
-  });
-  state.elements.push(element);
-  autoCloneIfEnabled();
-  selectElement(element.id);
-  setStatus(`Emoji "${emoji.name}" added`);
+function addIconElement(icon, style = null) {
+  return addStickerElement(icon, { style: style ?? undefined });
+}
+
+function addEmojiElement(emoji, style = null) {
+  return addStickerElement(emoji, { packId: 'openmoji', style: style ?? undefined });
 }
 
 /**
@@ -6264,6 +7200,9 @@ async function handlePrint() {
     // Evaluate instant expressions (date/time, etc.)
     const elementsToRender = evaluateExpressions(elements);
 
+    // Ensure all Google Fonts used on this label are fully loaded before rasterizing
+    await ensureAllElementFontsLoaded(elementsToRender);
+
     // Render to raster (use raw format for rotated printers like D-series and P12)
     const deviceName = state.transport.getDeviceName?.() || '';
     const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
@@ -6280,16 +7219,22 @@ async function handlePrint() {
       ? state.renderer.getRasterDataRaw(elementsToRender, ditherMode)
       : state.renderer.getRasterData(elementsToRender, printerWidth, printerDpi, ditherMode, printerAlignment);
 
-    // Warn if D-series label dimensions might be too large for the printer
+    // Warn if D-series/D50 label height exceeds hardware 16mm limit
     if (isDSeriesPrinter(deviceName, printerModel)) {
-      const rotatedWidthMm = state.labelSize.height; // height becomes width after rotation
-      const maxPresetHeightMm = 24; // largest D-series preset (D50 24mm labels)
-      if (rotatedWidthMm > maxPresetHeightMm) {
-        setStatus(`Warning: Label height ${rotatedWidthMm}mm may exceed printer capacity (max ~${maxPresetHeightMm}mm). Print may silently fail.`);
-        console.warn(`D-series warning: label height ${rotatedWidthMm}mm exceeds max preset ${maxPresetHeightMm}mm — printer may ignore data`);
-        await new Promise(r => setTimeout(r, 2000)); // Show warning briefly
+      const rotatedWidthMm = state.labelSize.height; // height becomes printhead width after rotation
+      const maxD50HeightMm = 16; // Confirmed D50 hardware limit (higher values trigger 0xB8 failure)
+      if (rotatedWidthMm > maxD50HeightMm) {
+        const warnMsg = `Warning: Label height ${rotatedWidthMm}mm exceeds D50 max height (${maxD50HeightMm}mm). Print will likely fail on printer.`;
+        setStatus(warnMsg);
+        showError(warnMsg, ErrorLevel.WARNING);
+        console.warn(`D50 warning: label height ${rotatedWidthMm}mm exceeds ${maxD50HeightMm}mm hardware limit`);
+        await new Promise(r => setTimeout(r, 1500));
       }
     }
+
+    // Reset BLE print failure tracking before transmitting
+    state.lastPrintFailed = false;
+    state.lastPrintError = null;
 
     // Print multiple copies if requested
     for (let copy = 1; copy <= copies; copy++) {
@@ -6308,10 +7253,21 @@ async function handlePrint() {
         },
       });
 
+      if (state.lastPrintFailed) {
+        break;
+      }
+
       // Small delay between copies
       if (copy < copies) {
         await new Promise(r => setTimeout(r, 500));
       }
+    }
+
+    if (state.lastPrintFailed) {
+      const errMsg = state.lastPrintError || 'Print failed on printer (D50 max height is 16mm)';
+      setStatus(errMsg);
+      btn.textContent = originalText;
+      return;
     }
 
     setStatus(copies > 1 ? `Printed ${copies} copies!` : 'Print complete!');
@@ -6321,6 +7277,7 @@ async function handlePrint() {
     try {
       const saved = persistCurrentLabel(state, { reason: 'print', thumbnail: captureThumbnailDataURL() });
       if (!saved) setStatus('Warning: Label could not be saved — storage may be full');
+      renderSessionFilmstrip();
     } catch (e) { console.warn('[LabelStore] Auto-save after print failed:', e); }
 
   } catch (error) {
@@ -7095,7 +8052,7 @@ function handleKeyDown(e) {
     }
     if (key === 'i') {
       e.preventDefault();
-      showIconPicker();
+      toggleStickerDrawer();
       return;
     }
     if (key === 's') {
@@ -7163,15 +8120,26 @@ function handleKeyDown(e) {
       hideSaveDialog();
     } else if ($('#load-dialog').classList.contains('hidden') === false) {
       hideLoadDialog();
+    } else if ($('#google-font-modal')?.classList.contains('hidden') === false) {
+      closeGoogleFontModal();
     } else if ($('#icon-picker-dialog').classList.contains('hidden') === false) {
       hideIconPicker();
+    } else if ($('#sticker-drawer')?.classList.contains('hidden') === false) {
+      closeStickerDrawer();
     } else {
       deselect();
     }
   }
 
-  // Ctrl/Cmd + D to duplicate
-  if ((e.ctrlKey || e.metaKey) && e.key === 'd' && hasSelection && !typingInField) {
+  // Ctrl/Cmd + Shift + D to save & duplicate current label (batch workflow)
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd' && !typingInField) {
+    e.preventDefault();
+    duplicateCurrentLabel();
+    return;
+  }
+
+  // Ctrl/Cmd + D to duplicate selected element(s)
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'd' && hasSelection && !typingInField) {
     e.preventDefault();
     duplicateElementsToSelection(selectedElements);
     setStatus(selectedElements.length > 1 ? `${selectedElements.length} elements duplicated` : 'Element duplicated');
@@ -7868,23 +8836,14 @@ function populateMobileProps() {
           <div class="flex-1">
             <div class="prop-label">Font</div>
             <select id="mobile-prop-fontFamily" class="prop-input">
-              <optgroup label="Sans-Serif">
-                <option value="Inter, sans-serif" ${fontFamily === 'Inter, sans-serif' ? 'selected' : ''}>Inter</option>
-                <option value="Roboto, sans-serif" ${fontFamily === 'Roboto, sans-serif' ? 'selected' : ''}>Roboto</option>
-                <option value="Open Sans, sans-serif" ${fontFamily === 'Open Sans, sans-serif' ? 'selected' : ''}>Open Sans</option>
-                <option value="Arial, sans-serif" ${fontFamily === 'Arial, sans-serif' ? 'selected' : ''}>Arial</option>
-              </optgroup>
-              <optgroup label="Serif">
-                <option value="Georgia, serif" ${fontFamily === 'Georgia, serif' ? 'selected' : ''}>Georgia</option>
-                <option value="Times New Roman, serif" ${fontFamily === 'Times New Roman, serif' ? 'selected' : ''}>Times New Roman</option>
-              </optgroup>
-              <optgroup label="Monospace">
-                <option value="Roboto Mono, monospace" ${fontFamily === 'Roboto Mono, monospace' ? 'selected' : ''}>Roboto Mono</option>
-                <option value="Courier New, monospace" ${fontFamily === 'Courier New, monospace' ? 'selected' : ''}>Courier New</option>
-              </optgroup>
+              ${getFontsByCategory().map(group => `
+                <optgroup label="${escapeHtml(group.category)}">
+                  ${group.fonts.map(f => `<option value="${escapeHtml(f.cssValue)}" ${extractPrimaryFontFamily(fontFamily).toLowerCase() === f.family.toLowerCase() ? 'selected' : ''}>${escapeHtml(f.family)}</option>`).join('')}
+                </optgroup>
+              `).join('')}
               ${state.localFonts.length > 0 ? `
               <optgroup label="System Fonts">
-                ${state.localFonts.map(f => `<option value="${f.family}" ${fontFamily === f.family ? 'selected' : ''}>${f.family}</option>`).join('')}
+                ${state.localFonts.map(f => `<option value="${escapeHtml(f.family)}" ${fontFamily === f.family ? 'selected' : ''}>${escapeHtml(f.family)}</option>`).join('')}
               </optgroup>
               ` : ''}
             </select>
@@ -7894,7 +8853,7 @@ function populateMobileProps() {
           </div>
           <div class="w-20">
             <div class="prop-label">Size</div>
-            <input type="number" id="mobile-prop-fontSize" class="prop-input" value="${selected.fontSize || 24}" min="8" max="200">
+            <input type="number" id="mobile-prop-fontSize" class="prop-input" value="${selected.fontSize || 24}" min="6" max="1000">
           </div>
           <div class="w-20">
             <div class="prop-label">Line H.</div>
@@ -8535,6 +9494,233 @@ function showHistoryView() {
 }
 
 /**
+ * Render the Concept B collapsible bottom Session Filmstrip.
+ * Displays recent saved labels + active label + prominent "+ Duplicate Current" tile.
+ */
+function renderSessionFilmstrip() {
+  const rail = $('#session-filmstrip-rail');
+  const countEl = $('#filmstrip-count');
+  if (!rail) return;
+
+  const summaries = listLabels().slice(0, 18);
+  const hasCurrentInList = summaries.some(s => s.id === state.currentDocId);
+
+  const items = [];
+  if (!hasCurrentInList && state.currentDocId) {
+    const draftText = state.elements.find(el => el.type === 'text' && el.text?.trim())?.text?.trim();
+    items.push({
+      id: state.currentDocId,
+      name: state.currentDesignName || draftText || 'Current Label',
+      isActive: true,
+      isDraft: true,
+      thumbnail: state.elements.length > 0 && state.renderer ? captureThumbnailDataURL(150) : '',
+      labelSize: state.labelSize,
+      updatedAt: Date.now(),
+    });
+  }
+
+  for (const s of summaries) {
+    const isActive = s.id === state.currentDocId;
+    const doc = loadLabel(s.id);
+    const thumb = isActive && state.elements.length > 0 && state.renderer
+      ? captureThumbnailDataURL(150)
+      : (doc?.thumbnail || '');
+    const firstText = doc?.elements?.find(el => el.type === 'text' && el.text?.trim())?.text?.trim() || '';
+    items.push({
+      id: s.id,
+      name: s.name || firstText || 'Untitled Label',
+      isActive,
+      isDraft: false,
+      thumbnail: thumb,
+      firstText,
+      labelSize: s.labelSize || { width: 44, height: 16 },
+      updatedAt: s.updatedAt,
+    });
+  }
+
+  if (countEl) {
+    countEl.textContent = `${items.length} ${items.length === 1 ? 'label' : 'labels'}`;
+  }
+
+  const activeIdx = Math.max(0, items.findIndex(item => item.isActive));
+  const cardElements = items.map((item) => {
+    const shortName = item.name.replace(/\s+-\s+[A-Z][a-z]{2}\s+\d+.*$/, '').slice(0, 22);
+    const sizeText = item.labelSize?.round
+      ? `${item.labelSize.width}mm`
+      : `${item.labelSize?.width || 44}×${item.labelSize?.height || 16}`;
+    const thumbHtml = item.thumbnail
+      ? `<img src="${item.thumbnail}" alt="${escapeHtml(shortName)}">`
+      : `<span class="text-[11px] font-semibold text-gray-500 truncate px-1">${escapeHtml(item.firstText || sizeText)}</span>`;
+    return `<button type="button" class="strip-card${item.isActive ? ' active' : ''}" data-doc-id="${escapeHtml(item.id)}" title="${escapeHtml(item.name)}">
+      <div class="strip-thumb">${thumbHtml}</div>
+      <div class="strip-meta">
+        <span class="truncate">${escapeHtml(shortName || 'Untitled')}</span>
+        <span class="text-[9.5px] opacity-75 flex-shrink-0">${item.isActive ? 'Editing' : sizeText}</span>
+      </div>
+    </button>`;
+  });
+
+  const dupCardHtml = `<button type="button" id="filmstrip-duplicate-btn" class="strip-dup-card" title="Save &amp; duplicate current label (⇧⌘D)">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    <strong>+ Duplicate Current</strong>
+    <span>Auto-saves &amp; starts next</span>
+  </button>`;
+
+  cardElements.splice(Math.min(activeIdx + 1, cardElements.length), 0, dupCardHtml);
+  rail.innerHTML = cardElements.join('');
+
+  rail.querySelectorAll('.strip-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const targetId = card.dataset.docId;
+      if (!targetId || targetId === state.currentDocId) return;
+      // Auto-save current work before switching labels
+      if (state.elements.length > 0 && state.currentDocId) {
+        persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+      }
+      openLabelFromHistory(targetId);
+    });
+  });
+
+  $('#filmstrip-duplicate-btn')?.addEventListener('click', () => {
+    duplicateCurrentLabel();
+  });
+}
+
+/**
+ * Apply a 1-click Starter Layout from the Inspector empty state.
+ */
+async function applyStarterLayout(starterId) {
+  const dims = state.renderer.getSingleLabelDimensions();
+  saveHistory();
+
+  if (starterId === 'icon-title') {
+    let sticker = null;
+    try {
+      const pack = await loadPack('essentials');
+      sticker = pack.items[0] || null;
+    } catch {
+      sticker = null;
+    }
+
+    const iconSize = Math.round(dims.height * 0.56);
+    const padX = Math.max(10, Math.round(dims.height * 0.14));
+    const elementsToAdd = [];
+
+    if (sticker) {
+      const defaults = getDefaultStyleAndStroke(sticker.packId || 'essentials');
+      const svgMarkup = getStickerMarkupForStorage(sticker, {
+        size: 256,
+        color: '#000000',
+        strokeWidth: defaults.strokeWidth,
+        style: defaults.style,
+      });
+      elementsToAdd.push(createIconElement(sticker, {
+        x: padX,
+        y: Math.round((dims.height - iconSize) / 2),
+        width: iconSize,
+        height: iconSize,
+        zone: state.activeZone,
+        packId: sticker.packId || 'essentials',
+        strokeWidth: defaults.strokeWidth,
+        iconStyle: defaults.style,
+        svgMarkup,
+      }));
+    }
+
+    const titleFont = "'Bebas Neue', sans-serif";
+    const fontSize = Math.max(24, Math.round(dims.height * 0.44));
+    const textX = sticker ? padX + iconSize + 12 : padX;
+    const textEl = createTextElement('LABEL TITLE', {
+      x: textX,
+      y: Math.round((dims.height - fontSize * 1.15) / 2),
+      fontSize,
+      fontFamily: titleFont,
+      fontWeight: 400,
+      align: 'left',
+      verticalAlign: 'middle',
+      zone: state.activeZone,
+    });
+    const measured = measureTextBox(state.renderer.ctx, textEl);
+    textEl.width = measured.width;
+    textEl.height = measured.height;
+    textEl.y = Math.round((dims.height - textEl.height) / 2);
+
+    elementsToAdd.push(textEl);
+    state.elements.push(...elementsToAdd);
+    selectElement(textEl.id);
+    applyLoadedFontMetrics(textEl.id, titleFont, 400, 'normal');
+    setStatus('Starter layout "Icon + Title" applied');
+  } else if (starterId === 'two-line') {
+    const titleSize = Math.max(20, Math.round(dims.height * 0.34));
+    const subSize = Math.max(12, Math.round(dims.height * 0.18));
+    const titleEl = createTextElement('MAIN HEADING', {
+      x: 16,
+      y: Math.round(dims.height * 0.14),
+      fontSize: titleSize,
+      fontFamily: 'Montserrat, sans-serif',
+      fontWeight: 800,
+      align: 'left',
+      verticalAlign: 'middle',
+      zone: state.activeZone,
+    });
+    const m1 = measureTextBox(state.renderer.ctx, titleEl);
+    titleEl.width = m1.width;
+    titleEl.height = m1.height;
+
+    const subEl = createTextElement('Detail or date subtitle', {
+      x: 16,
+      y: Math.round(titleEl.y + titleEl.height + 2),
+      fontSize: subSize,
+      fontFamily: 'Inter, sans-serif',
+      fontWeight: 500,
+      align: 'left',
+      verticalAlign: 'middle',
+      zone: state.activeZone,
+    });
+    const m2 = measureTextBox(state.renderer.ctx, subEl);
+    subEl.width = m2.width;
+    subEl.height = m2.height;
+
+    state.elements.push(titleEl, subEl);
+    selectElement(titleEl.id);
+    setStatus('Starter layout "2-Line Tag" applied');
+  } else if (starterId === 'qr-label') {
+    const qrSize = Math.round(dims.height * 0.78);
+    const padX = Math.max(8, Math.round(dims.height * 0.11));
+    const qrEl = createQRElement('https://example.com', {
+      x: padX,
+      y: Math.round((dims.height - qrSize) / 2),
+      width: qrSize,
+      height: qrSize,
+      zone: state.activeZone,
+    });
+    const fontSize = Math.max(20, Math.round(dims.height * 0.32));
+    const textEl = createTextElement('SCAN ME', {
+      x: padX + qrSize + 14,
+      y: Math.round(dims.height * 0.28),
+      fontSize,
+      fontFamily: 'Inter, sans-serif',
+      fontWeight: 700,
+      align: 'left',
+      verticalAlign: 'middle',
+      zone: state.activeZone,
+    });
+    const m = measureTextBox(state.renderer.ctx, textEl);
+    textEl.width = m.width;
+    textEl.height = m.height;
+    textEl.y = Math.round((dims.height - textEl.height) / 2);
+
+    state.elements.push(qrEl, textEl);
+    selectElement(textEl.id);
+    setStatus('Starter layout "QR + Label" applied');
+  }
+
+  autoCloneIfEnabled();
+  render();
+  renderSessionFilmstrip();
+}
+
+/**
  * Show the editor view, hiding the history.
  */
 function showEditorView() {
@@ -8545,7 +9731,30 @@ function showEditorView() {
   const mobileHeader = $('#mobile-header');
   if (mobileToolbar) mobileToolbar.classList.remove('hidden');
   if (mobileHeader) mobileHeader.classList.remove('hidden');
+  updateMobileLabelName();
+  syncD50LengthPills();
   render();
+  renderSessionFilmstrip();
+  // Comfortably fit small D50 labels on desktop entry so entire canvas fits with zero clipping
+  if (!isMobileViewport() && state.zoom === 1 && state.labelSize.width <= 60 && state.labelSize.height <= 24) {
+    requestAnimationFrame(() => {
+      const ws = $('#canvas-workspace');
+      const dims = state.renderer?.getDimensions();
+      if (!ws || !dims?.width || !dims?.height) return;
+      if ($('#view-editor')?.classList.contains('hidden')) return;
+      const fullBaseW = dims.width + 240;
+      const fullBaseH = dims.height + 240;
+      const availW = Math.max(200, ws.clientWidth - 48);
+      const availH = Math.max(200, ws.clientHeight - 72);
+      const rawZoom = Math.min(availW / fullBaseW, availH / fullBaseH);
+      const comfortableZoom = clamp(Math.floor(rawZoom / ZOOM.STEP) * ZOOM.STEP, 1, 1.75);
+      if (comfortableZoom > 1) {
+        state.zoom = comfortableZoom;
+        updateZoom();
+        resetPanOffset();
+      }
+    });
+  }
 }
 
 /**
@@ -8560,8 +9769,8 @@ function openLabelFromHistory(docId) {
     return;
   }
 
-  state.elements = doc.elements || [];
-  state.labelSize = doc.labelSize || { width: 40, height: 30 };
+  state.elements = JSON.parse(JSON.stringify(doc.elements || []));
+  state.labelSize = doc.labelSize || { width: 44, height: 16 };
   state.selectedIds = [];
 
   // Restore template data if present
@@ -8629,6 +9838,15 @@ function openLabelFromHistory(docId) {
 
   showEditorView();
   setStatus(`Opened "${doc.name || 'Untitled'}"`);
+
+  // Ensure any curated or custom Google Fonts in this label are loaded & re-rendered crisply
+  ensureAllElementFontsLoaded(state.elements).then(() => {
+    if (state.currentDocId === docId) {
+      state.renderer.clearCache();
+      render();
+      renderSessionFilmstrip();
+    }
+  });
 }
 
 /**
@@ -8745,21 +9963,28 @@ function newBlankLabelInEditor() {
   updateMobileLabelName();
 
   render();
+  renderSessionFilmstrip();
   flashCanvasTransition();
   setStatus('New label created');
 }
 
 /**
  * Duplicate the current label and load the copy in the editor.
- * Auto-saves the current label first.
+ * Auto-saves the current label first, deep-clones elements cleanly,
+ * resets undo history, updates the Session Filmstrip, and auto-selects
+ * the first text element for fast batch editing (Print -> New Duplicate -> Type -> Print).
  */
 function duplicateCurrentLabel() {
   if (!state.currentDocId) {
-    showToast('No label to duplicate', 'error');
-    return;
+    state.currentDocId = generateDocId();
   }
 
-  // Auto-save current work first
+  // Commit inline editing if currently typing
+  if (state.editingTextId) {
+    stopInlineEdit(true);
+  }
+
+  // Auto-save current work first with fresh thumbnail
   persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
 
   // Create the duplicate
@@ -8769,16 +9994,29 @@ function duplicateCurrentLabel() {
     return;
   }
 
-  // Switch to the new document (content is already identical)
+  // Deep-clone elements so edits on the duplicate never mutate prior references
+  state.elements = JSON.parse(JSON.stringify(newDoc.elements || []));
   state.currentDocId = newDoc.id;
   state.currentDesignName = newDoc.name;
   setString(KEYS.LAST_ACTIVE_DOC, newDoc.id);
-  updateMobileLabelName();
 
+  // Reset undo history cleanly for the new duplicate label
+  state.renderer.clearCache();
+  resetHistory();
+
+  // Auto-select the first text element if one exists so user can edit immediately
+  const firstText = state.elements.find(el => el.type === 'text');
+  state.selectedIds = firstText ? [firstText.id] : [];
+
+  updateMobileLabelName();
+  updateToolbarState();
+  updatePropertiesPanel();
+  detectTemplateFields();
   render();
+  renderSessionFilmstrip();
   flashCanvasTransition();
   setStatus('Label duplicated');
-  showToast('Label duplicated', 'info');
+  showToast('Saved & duplicated — ready for next label', 'info');
 }
 
 /**
@@ -9711,12 +10949,108 @@ function init() {
     }
   });
 
-  // Icon picker button (desktop)
-  $('#add-icon').addEventListener('click', showIconPicker);
+  // Stickers & Graphics button (desktop rail toggles left drawer; mobile opens modal)
+  $('#add-icon').addEventListener('click', () => toggleStickerDrawer());
+
+  // Sticker drawer close & search
+  $('#sticker-drawer-close')?.addEventListener('click', closeStickerDrawer);
+  $('#sticker-drawer-search')?.addEventListener('input', (e) => {
+    clearTimeout(drawerDebounceTimer);
+    drawerSearchQuery = e.target.value;
+    drawerVisibleLimit = STICKER_PAGE_LIMIT;
+    drawerDebounceTimer = setTimeout(() => {
+      renderStickerDrawerPacks();
+      refreshStickerDrawer();
+    }, 140);
+  });
+
+  // Prominent top-bar split button: "New Duplicate"
+  $('#quick-duplicate-btn')?.addEventListener('click', () => {
+    closeToolbarMenus();
+    duplicateCurrentLabel();
+  });
+
+  // Editable top-bar document title
+  const editorDocTitle = $('#editor-doc-title');
+  if (editorDocTitle) {
+    const commitDocTitle = () => {
+      const nextName = editorDocTitle.value.trim();
+      if (!nextName) {
+        updateMobileLabelName();
+        return;
+      }
+      state.currentDesignName = nextName;
+      if (state.currentDocId) {
+        if (!loadLabel(state.currentDocId)) {
+          persistCurrentLabel(state, { reason: 'manual', thumbnail: captureThumbnailDataURL() });
+        }
+        renameLabel(state.currentDocId, nextName);
+      }
+      updateMobileLabelName();
+      renderSessionFilmstrip();
+      setStatus(`Renamed to "${nextName}"`);
+    };
+    editorDocTitle.addEventListener('change', commitDocTitle);
+    editorDocTitle.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        editorDocTitle.blur();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        updateMobileLabelName();
+        editorDocTitle.blur();
+      }
+    });
+  }
+
+  // Inline D50 Quick Length Pills (top bar + Inspector quick-start)
+  const selectQuickLabelSize = (sizeVal) => {
+    const select = $('#label-size');
+    if (!select) return;
+    if (sizeVal === 'custom') {
+      switchPropsTab('device');
+      select.value = 'custom';
+      handleLabelSizeChange();
+      setTimeout(() => $('#custom-width')?.focus(), 50);
+      return;
+    }
+    const optionExists = Array.from(select.options).some(opt => opt.value === sizeVal);
+    if (!optionExists && D_SERIES_LABEL_SIZES[sizeVal]) {
+      const opt = document.createElement('option');
+      opt.value = sizeVal;
+      opt.textContent = `${sizeVal}mm`;
+      select.insertBefore(opt, select.firstChild);
+    }
+    select.value = sizeVal;
+    handleLabelSizeChange();
+    renderSessionFilmstrip();
+  };
+  $$('#d50-length-pills .d50-len-pill').forEach(btn => {
+    btn.addEventListener('click', () => selectQuickLabelSize(btn.dataset.size));
+  });
+  $$('.quick-size-btn').forEach(btn => {
+    btn.addEventListener('click', () => selectQuickLabelSize(btn.dataset.size));
+  });
+
+  // Starter Layouts in Inspector empty state
+  $$('.starter-layout-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyStarterLayout(btn.dataset.starter));
+  });
+
+  // Collapsible Session Filmstrip toggle
+  $('#filmstrip-toggle-btn')?.addEventListener('click', () => {
+    const rail = $('#session-filmstrip-rail');
+    const toggleBtn = $('#filmstrip-toggle-btn');
+    if (!rail || !toggleBtn) return;
+    const isCollapsed = rail.classList.toggle('collapsed');
+    toggleBtn.textContent = isCollapsed ? 'Show Strip ▴' : 'Hide Strip ▾';
+    toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+  });
 
   const toolbarMenus = [
     ['#new-label-btn', '#new-label-dropdown'],
     ['#add-tools-btn', '#tools-dropdown'],
+    ['#rail-codes-btn', '#codes-dropdown'],
     ['#export-btn', '#export-dropdown'],
     ['#elements-btn', '#elements-dropdown'],
   ];
@@ -9746,34 +11080,43 @@ function init() {
     }
   };
 
-  // Icon picker close button
-  $('#icon-picker-close').addEventListener('click', hideIconPicker);
+  // Rail QR / Bar quick menu + direct Image button + Rail Undo / Redo
+  $('#rail-codes-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleToolbarMenu('#rail-codes-btn', '#codes-dropdown');
+  });
+  $('#rail-add-qr')?.addEventListener('click', () => {
+    addQRElement();
+    closeToolbarMenus();
+  });
+  $('#rail-add-barcode')?.addEventListener('click', () => {
+    addBarcodeElement();
+    closeToolbarMenus();
+  });
+  $('#rail-image-btn')?.addEventListener('click', () => {
+    closeToolbarMenus();
+    $('#image-file-input')?.click();
+  });
+  $('#rail-undo-btn')?.addEventListener('click', undo);
+  $('#rail-redo-btn')?.addEventListener('click', redo);
 
-  // Icon picker search with debounce
-  $('#icon-picker-search').addEventListener('input', () => {
+  // Icon picker modal close & search
+  $('#icon-picker-close')?.addEventListener('click', hideIconPicker);
+  $('#icon-picker-search')?.addEventListener('input', (e) => {
     clearTimeout(iconPickerDebounceTimer);
-    iconPickerDebounceTimer = setTimeout(() => filterIconGrid(), 200);
+    modalSearchQuery = e.target.value;
+    modalVisibleLimit = STICKER_PAGE_LIMIT;
+    iconPickerDebounceTimer = setTimeout(() => {
+      renderModalStickerPacks();
+      refreshModalStickerPicker();
+    }, 160);
   });
 
-  // Inline icon picker search in properties panel
+  // Inline sticker swap search in properties panel
   $('#inline-icon-search')?.addEventListener('input', () => {
     clearTimeout(inlineIconDebounceTimer);
-    inlineIconDebounceTimer = setTimeout(() => filterInlineIconGrid(), 200);
+    inlineIconDebounceTimer = setTimeout(() => refreshInlineStickerGrid(), 160);
   });
-
-  // Icon picker style toggle (outline/filled)
-  $('#icon-style-outline').addEventListener('click', () => {
-    iconPickerStyle = 'outline';
-    updateIconStyleToggle();
-    filterIconGrid();
-  });
-  $('#icon-style-filled').addEventListener('click', () => {
-    iconPickerStyle = 'filled';
-    updateIconStyleToggle();
-    filterIconGrid();
-  });
-
-  // (Mode toggle removed — icons and emojis are now unified in a single picker)
 
   // New label dropdown toggle
   $('#new-label-btn').addEventListener('click', (e) => {
@@ -9980,6 +11323,36 @@ function init() {
   $('#zoom-in').addEventListener('click', zoomIn);
   $('#zoom-out').addEventListener('click', zoomOut);
   $('#zoom-reset').addEventListener('click', zoomReset);
+  $('#zoom-fit')?.addEventListener('click', () => fitCanvasToWorkspace());
+
+  // Trackpad pinch-to-zoom (Ctrl/Cmd + wheel) & Safari native gesture guard on canvas workspace
+  const canvasWorkspace = $('#canvas-workspace');
+  if (canvasWorkspace) {
+    canvasWorkspace.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const nextZoom = clamp(state.zoom * Math.exp(-e.deltaY * 0.01), ZOOM.MIN, ZOOM.MAX);
+        if (nextZoom !== state.zoom) {
+          state.zoom = nextZoom;
+          scheduleZoomRender();
+        }
+      }
+    }, { passive: false });
+
+    let safariGestureStartZoom = 1;
+    canvasWorkspace.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      safariGestureStartZoom = state.zoom;
+    }, { passive: false });
+
+    canvasWorkspace.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      if (typeof e.scale === 'number' && Number.isFinite(e.scale) && e.scale > 0) {
+        state.zoom = clamp(safariGestureStartZoom * e.scale, ZOOM.MIN, ZOOM.MAX);
+        scheduleZoomRender();
+      }
+    }, { passive: false });
+  }
 
   // Mobile properties panel toggle
   const propsPanel = $('#props-panel');
@@ -10028,8 +11401,19 @@ function init() {
       if (id) modifyElement(id, { text: e.target.value });
     });
   }
-  // Font list inline item selection
+  // Font list inline item selection + custom font removal
   $('#font-list-inline')?.addEventListener('click', (e) => {
+    const removeBtn = e.target.closest('.remove-custom-font-btn');
+    if (removeBtn) {
+      e.stopPropagation();
+      const fam = removeBtn.dataset.family;
+      if (fam && removeCustomGoogleFont(fam)) {
+        buildFontPickerDropdown();
+        showToast(`Removed "${fam}"`, 'info');
+      }
+      return;
+    }
+
     const btn = e.target.closest('button[data-value]');
     if (!btn) return;
     const value = btn.dataset.value;
@@ -10042,19 +11426,63 @@ function init() {
       const selected = getSelected();
       const currentWeight = normalizeFontWeight(selected?.fontWeight);
       const availableWeights = getAvailableFontWeights(value);
-      // If current weight isn't supported by new font, snap to closest
+      const known = findFontByFamily(value);
+      // If current weight isn't supported by new font, snap to font's defaultWeight or closest
       const changes = { fontFamily: value };
+      let nextWeight = currentWeight;
       if (!availableWeights.includes(currentWeight)) {
-        changes.fontWeight = availableWeights.reduce((prev, curr) =>
-          Math.abs(curr - currentWeight) < Math.abs(prev - currentWeight) ? curr : prev
-        );
+        nextWeight = (known && availableWeights.includes(known.defaultWeight))
+          ? known.defaultWeight
+          : availableWeights.reduce((prev, curr) =>
+              Math.abs(curr - currentWeight) < Math.abs(prev - currentWeight) ? curr : prev
+            );
+        changes.fontWeight = nextWeight;
       }
       modifyElement(id, changes);
+      applyLoadedFontMetrics(id, value, nextWeight, selected?.fontStyle || 'normal');
     }
   });
 
-  // Build initial font list
+  // Font search input
+  $('#font-search-input')?.addEventListener('input', (e) => {
+    fontSearchQuery = e.target.value;
+    buildFontPickerDropdown();
+  });
+
+  // "+ Add Google Font" modal wiring
+  $('#add-google-font-btn')?.addEventListener('click', openGoogleFontModal);
+  $('#google-font-close')?.addEventListener('click', closeGoogleFontModal);
+  $('#google-font-cancel')?.addEventListener('click', closeGoogleFontModal);
+  $('#google-font-submit')?.addEventListener('click', submitGoogleFontModal);
+  $('#google-font-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitGoogleFontModal();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeGoogleFontModal();
+    }
+  });
+  $('#google-font-modal')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeGoogleFontModal();
+  });
+  $$('.gf-quick-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const input = $('#google-font-input');
+      if (input) {
+        input.value = chip.dataset.font || '';
+        input.focus();
+      }
+    });
+  });
+
+  // Build initial font list & idle-preload curated Google Fonts for picker previews
   buildFontPickerDropdown();
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(() => preloadCuratedPreviewFonts(), { timeout: 1500 });
+  } else {
+    setTimeout(() => preloadCuratedPreviewFonts(), 600);
+  }
 
   // Local fonts button
   $('#add-system-fonts-btn')?.addEventListener('click', async () => {
@@ -10103,7 +11531,14 @@ function init() {
   // Font weight dropdown
   $('#prop-font-weight')?.addEventListener('change', (e) => {
     const id = state.selectedIds[0];
-    if (id) modifyElement(id, { fontWeight: Number(e.target.value) });
+    if (id) {
+      const nextWeight = Number(e.target.value);
+      const selected = getSelected();
+      modifyElement(id, { fontWeight: nextWeight });
+      if (selected?.fontFamily) {
+        applyLoadedFontMetrics(id, selected.fontFamily, nextWeight, selected.fontStyle || 'normal');
+      }
+    }
   });
   // Font style toggle buttons
   bindToggleButton('#style-italic', 'fontStyle', 'text', bindCtx);
@@ -10220,63 +11655,48 @@ function init() {
     }
   });
 
-  // Icon lock aspect ratio checkbox
+  // Sticker (icon & emoji) lock aspect ratio checkbox
   $('#prop-icon-lock-ratio')?.addEventListener('change', (e) => {
     const element = getSelected();
-    if (element && element.type === 'icon') {
+    if (element && (element.type === 'icon' || element.type === 'emoji')) {
       saveHistory();
       modifyElement(element.id, { lockAspectRatio: e.target.checked });
     }
   });
 
-  // Emoji lock aspect ratio checkbox
-  $('#prop-emoji-lock-ratio').addEventListener('change', (e) => {
+  // Sticker dynamic stroke-width slider (for Tabler & OpenMoji)
+  let stickerStrokeSnapshot = null;
+  $('#prop-sticker-stroke-slider')?.addEventListener('mousedown', () => {
+    if (state.selectedIds[0]) {
+      stickerStrokeSnapshot = JSON.parse(JSON.stringify(state.elements));
+    }
+  });
+  $('#prop-sticker-stroke-slider')?.addEventListener('input', (e) => {
+    const element = getSelected();
+    if (!element || (element.type !== 'icon' && element.type !== 'emoji')) return;
+    const sw = parseFloat(e.target.value);
+    if (!Number.isFinite(sw)) return;
+    const valBadge = $('#prop-sticker-stroke-value');
+    if (valBadge) valBadge.textContent = `${sw.toFixed(2)}px`;
+    const styleUpdate = element.type === 'icon' ? { iconStyle: 'outline', strokeWidth: sw } : { strokeWidth: sw };
+    updateSelectedStickerAppearance(element.id, styleUpdate);
+  });
+  $('#prop-sticker-stroke-slider')?.addEventListener('mouseup', () => {
+    if (stickerStrokeSnapshot) {
+      if (JSON.stringify(state.elements) !== JSON.stringify(stickerStrokeSnapshot)) {
+        pushHistorySnapshot(stickerStrokeSnapshot);
+      }
+      stickerStrokeSnapshot = null;
+    }
+  });
+
+  // Emoji lock aspect ratio checkbox (legacy fallback)
+  $('#prop-emoji-lock-ratio')?.addEventListener('change', (e) => {
     const element = getSelected();
     if (element && element.type === 'emoji') {
       saveHistory();
       modifyElement(element.id, { lockAspectRatio: e.target.checked });
     }
-  });
-
-  // Icon/Emoji style toggle (outline/filled) in properties panel
-  $$('.icon-style-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const element = getSelected();
-      if (!element) return;
-      const newStyle = btn.dataset.style;
-      if (element.type === 'icon') {
-        // Don't switch to filled if icon has no filled paths
-        if (newStyle === 'filled' && !element.iconFilledPaths) return;
-        if (newStyle !== (element.iconStyle || 'outline')) {
-          saveHistory();
-          modifyElement(element.id, { iconStyle: newStyle });
-          updatePropertiesPanel(state.elements.find(el => el.id === element.id));
-        }
-      } else if (element.type === 'emoji') {
-        if (newStyle !== (element.emojiStyle || 'outline')) {
-          saveHistory();
-          modifyElement(element.id, { emojiStyle: newStyle });
-          updatePropertiesPanel(state.elements.find(el => el.id === element.id));
-        }
-      }
-      // Refresh inline icon grid to show correct style previews
-      if ($('#inline-icon-grid')) filterInlineIconGrid();
-    });
-  });
-
-  // Emoji style toggle (outline/filled) in properties panel
-  $$('.emoji-style-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const element = getSelected();
-      if (element && element.type === 'emoji') {
-        const newStyle = btn.dataset.style;
-        if (newStyle !== (element.emojiStyle || 'outline')) {
-          saveHistory();
-          modifyElement(element.id, { emojiStyle: newStyle });
-          updatePropertiesPanel(state.elements.find(el => el.id === element.id));
-        }
-      }
-    });
   });
 
   // Reset image to native size
@@ -10485,9 +11905,26 @@ function init() {
   canvas.addEventListener('touchend', handleCanvasTouchEnd, { passive: false });
   canvas.addEventListener('touchcancel', handleCanvasTouchCancel, { passive: false });
 
-  // Native double-click for inline text editing (mouse only)
+  // Native double-click:
+  // 1) Double-clicking an E or W handle on a selected text element resets to auto-fit sizing
+  // 2) Otherwise double-clicking a text element opens inline text editing
   canvas.addEventListener('dblclick', (e) => {
     const pos = getCanvasPos(e);
+
+    if (state.selectedIds.length === 1) {
+      const selected = getSelected();
+      if (selected?.type === 'text') {
+        const adjustedSelected = getElementWithCanvasPos(selected);
+        const handle = getHandleAtPoint(pos.x, pos.y, adjustedSelected, false);
+        if (handle === HandleType.E || handle === HandleType.W) {
+          e.preventDefault();
+          e.stopPropagation();
+          resetTextElementAutoSize(selected, handle);
+          return;
+        }
+      }
+    }
+
     const clickedElement = getElementAtCanvasPoint(pos.x, pos.y);
     if (clickedElement?.type === 'text') {
       e.preventDefault();

@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "projectLabel": "Label Printer",
+  "boards": "design/boards",
+  "repo": "bladnman/tinka"
+}

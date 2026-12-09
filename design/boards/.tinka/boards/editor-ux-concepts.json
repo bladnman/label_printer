@@ -1,0 +1,588 @@
+{
+  "schemaVersion": 2,
+  "id": "editor-ux-concepts",
+  "ownerItemId": "item-b701cf31-7efd-4d0a-9e5f-9345c378ef78",
+  "title": "Label Printer — Editor UX Concepts",
+  "description": "",
+  "createdAt": "2026-12-09T18:43:33.024Z",
+  "updatedAt": "2026-12-09T19:18:15.280Z",
+  "placements": [
+    {
+      "x": 41,
+      "y": 76,
+      "width": 1308,
+      "height": 736,
+      "z": 1,
+      "presentation": {
+        "mode": "panel"
+      },
+      "id": "placement-81b7887e-e609-42b5-8b69-0da6f34bfe1f",
+      "itemId": "before-current-app"
+    },
+    {
+      "x": 1511,
+      "y": 76,
+      "width": 1308,
+      "height": 854,
+      "z": 2,
+      "presentation": {
+        "mode": "panel",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        }
+      },
+      "id": "placement-4f04bc86-9969-4435-9fbc-0cfdc75de412",
+      "itemId": "concept-a-studio-bench"
+    },
+    {
+      "x": 41,
+      "y": 1286,
+      "width": 1308,
+      "height": 854,
+      "z": 3,
+      "presentation": {
+        "mode": "panel",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        }
+      },
+      "id": "placement-ced88bc7-bed9-40e3-8ec8-daead277bd90",
+      "itemId": "concept-b-batch-strip"
+    },
+    {
+      "x": 1511,
+      "y": 1286,
+      "width": 1308,
+      "height": 854,
+      "z": 4,
+      "presentation": {
+        "mode": "panel",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        }
+      },
+      "id": "placement-86a2e98d-cf97-4ccd-a1d0-8d1805aad490",
+      "itemId": "concept-c-focused-canvas"
+    },
+    {
+      "x": 41,
+      "y": 2916,
+      "width": 1468,
+      "height": 1004,
+      "z": 19,
+      "presentation": {
+        "mode": "panel",
+        "viewport": {
+          "width": 1440,
+          "height": 950
+        }
+      },
+      "id": "placement-f456dda8-35ef-4a49-99fc-82f4a250039b",
+      "itemId": "font-specimen-wall"
+    },
+    {
+      "x": 41,
+      "y": 4116,
+      "width": 1468,
+      "height": 1004,
+      "z": 25,
+      "presentation": {
+        "mode": "panel",
+        "viewport": {
+          "width": 1440,
+          "height": 950
+        }
+      },
+      "id": "placement-e5a8cba8-4ec1-4ddc-9698-ee57492fad8e",
+      "itemId": "sticker-stroke-lab"
+    }
+  ],
+  "reviewOrder": [
+    "placement-81b7887e-e609-42b5-8b69-0da6f34bfe1f",
+    "placement-4f04bc86-9969-4435-9fbc-0cfdc75de412",
+    "placement-ced88bc7-bed9-40e3-8ec8-daead277bd90",
+    "placement-86a2e98d-cf97-4ccd-a1d0-8d1805aad490",
+    "placement-f456dda8-35ef-4a49-99fc-82f4a250039b",
+    "placement-e5a8cba8-4ec1-4ddc-9698-ee57492fad8e"
+  ],
+  "rounds": [],
+  "decorations": [
+    {
+      "type": "region",
+      "color": "palette:rose",
+      "id": "region-before",
+      "text": "Before — Current App",
+      "x": 0,
+      "y": 0,
+      "width": 1390,
+      "height": 1130,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "color": "palette:blue",
+      "id": "region-concept-a",
+      "text": "Concept A — Studio Bench (Refined Familiar)",
+      "x": 1470,
+      "y": 0,
+      "width": 1390,
+      "height": 1130,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "color": "palette:amber",
+      "id": "region-concept-b",
+      "text": "Concept B — Batch Strip (High-Volume Multi-Label)",
+      "x": 0,
+      "y": 1210,
+      "width": 1390,
+      "height": 1130,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "color": "palette:sage",
+      "id": "region-concept-c",
+      "text": "Concept C — Focused Canvas + Floating Dock",
+      "x": 1470,
+      "y": 1210,
+      "width": 1390,
+      "height": 1130,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "color": "palette:slate",
+      "id": "region-under-hood",
+      "text": "Shared Under-the-Hood Improvements (Included in All 3 Concepts)",
+      "x": 0,
+      "y": 2420,
+      "width": 2860,
+      "height": 340,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "text",
+      "id": "board-intro",
+      "text": "# Phomemo D50 Label Printer — Editor UX Redesign Concepts\nGrounded in our actual **Phomemo D50 (203 DPI monochrome thermal, 16 mm max height)** web app: **44×16 mm** die-cut labels + longer/continuous 16 mm rolls, auto-saved documents, 8,247 B&W icons/emojis, barcodes/QR, shapes, PDF/image import, and BLE/USB printing.\n\n**Click inside any of the 3 prototypes below** to test **Duplicate & Next**, **+ Add Google Font**, **Stickers & Graphics**, **label lengths (44/60/80/Continuous)**, **1-bit thermal preview**, **Figma corner/side text handles**, and **deselecting the canvas** (no dead blank sidebar).",
+      "x": 0,
+      "y": -240,
+      "width": 2860,
+      "textSize": 20,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:slate"
+      },
+      "textPadding": 24,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 205,
+      "z": 5
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:rose",
+      "id": "before-note-1",
+      "text": "1. Wasted Space & Dead Sidebar\n\n44×16 mm label sits tiny at 100% inside a glaring white void. The 480px right sidebar is completely blank until you select an element.",
+      "x": 41,
+      "y": 842,
+      "width": 416,
+      "height": 248,
+      "textSize": 17,
+      "z": 6
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "before-note-2",
+      "text": "2. Cryptic Icon-Only Toolbar\n\nDuplicate is hidden inside (+ ▾). 8,247 B&W stickers hide behind a mysterious smiley icon. No labels or logical grouping.",
+      "x": 487,
+      "y": 842,
+      "width": 416,
+      "height": 248,
+      "textSize": 17,
+      "z": 7
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "before-note-3",
+      "text": "3. Friction on Core Loops\n\nNo 1-click \"Duplicate & Next\" batch flow for Label 1 → 2 → 3 → 4. Limited display fonts, finicky text grab handles, no trackpad pinch-to-zoom.",
+      "x": 933,
+      "y": 842,
+      "width": 416,
+      "height": 248,
+      "textSize": 17,
+      "z": 8
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:sage",
+      "id": "concept-a-pros",
+      "text": "Strengths — Studio Bench\nZero learning curve from the current editor. Clean 2-row labeled toolbar (Insert / Arrange), prominent Duplicate & Next (⌘D) + Session picker, and a never-blank right inspector (Typography / Stickers / Label Setup / D50).",
+      "x": 1511,
+      "y": 954,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 9
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "concept-a-tradeoffs",
+      "text": "Trade-offs — Studio Bench\nTwo top rows take ~94px of vertical height, and batch history sits in a dropdown rather than an always-visible strip. Best if you want the cleanest upgrade with minimal muscle-memory shift.",
+      "x": 2177,
+      "y": 954,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 10
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:sage",
+      "id": "concept-b-pros",
+      "text": "Strengths — Batch Strip\nBuilt for rapid multi-label runs (Shorts → T-Shirts → Socks → Hoodies). Live mini-preview Session Filmstrip at the bottom with a giant + Duplicate Current tile right beside the active label. Left vertical labeled rail + Stickers drawer.",
+      "x": 41,
+      "y": 2164,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 11
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "concept-b-tradeoffs",
+      "text": "Trade-offs — Batch Strip\nMore chrome on screen when both the left Stickers drawer and bottom strip are open (both collapse in 1 click). Best if batch organizing runs are your primary workflow.",
+      "x": 707,
+      "y": 2164,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 12
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:sage",
+      "id": "concept-c-pros",
+      "text": "Strengths — Focused Canvas + Floating Dock\nMaximum breathing room: the 44×16 mm label commands the screen at 260% zoom. Minimal top bar, inline Selection Micro-Bar right above the label, FigJam-style bottom tool dock, and collapsible right drawer with 1-click Layouts.",
+      "x": 1511,
+      "y": 2164,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 13
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "concept-c-tradeoffs",
+      "text": "Trade-offs — Focused Canvas\nFloating controls can feel close to the label on small laptop viewports, and batch progress is a compact counter (#1) instead of a visual filmstrip. Best for calm, distraction-free label craft.",
+      "x": 2177,
+      "y": 2164,
+      "width": 642,
+      "height": 146,
+      "textSize": 15,
+      "z": 14
+    },
+    {
+      "type": "text",
+      "id": "hood-1",
+      "text": "### 1. Figma-Style Text Handles\n- Box **auto-hugs** text bounds\n- **4 corner squares** scale font size proportionally\n- **2 left/right side pills** adjust wrap width cleanly\n- Eliminates misaligned grab handles",
+      "x": 36,
+      "y": 2490,
+      "width": 668,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:blue"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 195,
+      "z": 15
+    },
+    {
+      "type": "text",
+      "id": "hood-2",
+      "text": "### 2. Smart Fit & Pinch-to-Zoom\n- Opens auto-fitted (~220–260%) so **44×16 mm** fills the canvas\n- Native trackpad **pinch-to-zoom** + wheel zoom\n- 1-click **Fit** reset + subtle mm physical rulers\n- Warm/cool studio drafting mat (no blinding white void)",
+      "x": 740,
+      "y": 2490,
+      "width": 668,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:blue"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 195,
+      "z": 16
+    },
+    {
+      "type": "text",
+      "id": "hood-3",
+      "text": "### 3. Phomemo D50 16 mm Hardware Guard\n- Locks height to **16 mm (128 dots @ 203 DPI)**\n- 1-click roll presets: `44×16`, `60×16`, `80×16`, `100×16`, `Continuous`\n- Live **1-bit monochrome thermal preview** toggle\n- Honest BLE/USB status, battery & copies stepper",
+      "x": 1444,
+      "y": 2490,
+      "width": 668,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:blue"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 195,
+      "z": 17
+    },
+    {
+      "type": "text",
+      "id": "hood-4",
+      "text": "### 4. Label Fonts + Curated Stickers\n- Curated title/label Google Fonts with live visual previews\n- **+ Add Google Font** flow: open fonts.google.com → paste name/URL → live preview → save\n- Replaces smiley icon with **Curated Label Essentials** (Organizing, Tech, Pantry, Arrows) atop 8,247 B&W icons/emojis",
+      "x": 2148,
+      "y": 2490,
+      "width": 676,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:blue"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 216,
+      "z": 18
+    },
+    {
+      "type": "region",
+      "color": "palette:indigo",
+      "id": "region-font-wall",
+      "text": "Curated Title Fonts — 24 Specimen Wall",
+      "x": 0,
+      "y": 2840,
+      "width": 2860,
+      "height": 1120,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "sticky-font-wall",
+      "text": "24 Thermal-Ready Title Fonts (4 Expressive Buckets)\n\nClick inside the Specimen Wall to:\n• Type any custom label phrase once and preview it live across all 24 fonts on realistic 44×16 mm die-cut tape.\n• Flip the 1-bit 203 DPI Thermal Preview toggle to inspect monochrome stroke clarity.\n• Filter by bucket (Tall & Condensed · Short & Fat · Funny & Playful · Curious & Odd) and star your favorites.",
+      "x": 1556,
+      "y": 2916,
+      "width": 1263,
+      "height": 240,
+      "textSize": 17,
+      "z": 20
+    },
+    {
+      "type": "text",
+      "id": "fonts-bucket-1",
+      "text": "### Tall & Condensed (6)\nFits 14–24 characters full-height on 44×16 mm:\n- **Bebas Neue** — crisp tall poster caps\n- **Anton** — heavy billboard impact\n- **Six Caps** — skyscraper ultra-compressed\n- **Staatliches** — Bauhaus clipped geometric\n- **Big Shoulders Display** — squared architectural\n- **Teko** — industrial crate & cable tag",
+      "x": 1556,
+      "y": 3190,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:indigo"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 279,
+      "z": 21
+    },
+    {
+      "type": "text",
+      "id": "fonts-bucket-2",
+      "text": "### Short & Fat (6)\nTurns 1–2 short words into bold block stickers:\n- **Archivo Black** — wide industrial grotesk\n- **Dela Gothic One** — ultra-squat poster heavy\n- **Rubik Mono One** — embossed Dymo-style mono\n- **Bungee** — stout urban street-sign caps\n- **Unbounded** — ultra-wide futuristic tech\n- **Titan One** — plump retro-pop chunky",
+      "x": 2204,
+      "y": 3190,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:indigo"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 279,
+      "z": 22
+    },
+    {
+      "type": "text",
+      "id": "fonts-bucket-3",
+      "text": "### Funny & Playful (6)\nBig personality for snacks, bins & craft drawers:\n- **Bangers** — classic comic-book shout\n- **Luckiest Guy** — 1950s heavy cartoon caps\n- **Modak** — puffy marshmallow blob lettering\n- **DynaPuff** — bouncy bubble-gum sticker type\n- **Shrikhand** — groovy 70s retro italic swirl\n- **Fredoka** — plush rounded everyday sans",
+      "x": 1556,
+      "y": 3564,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:indigo"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 279,
+      "z": 23
+    },
+    {
+      "type": "text",
+      "id": "fonts-bucket-4",
+      "text": "### Curious & Odd (6)\nDistinctive textures built for 1-bit monochrome:\n- **Black Ops One** — ammo-crate stencil\n- **Silkscreen** — 8-bit arcade pixel bitmap\n- **Special Elite** — vintage inked typewriter\n- **Permanent Marker** — thick Sharpie bin label\n- **Audiowide** — sci-fi squared-curve techno\n- **Fraunces** — wonky plump soft-serif",
+      "x": 2204,
+      "y": 3564,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:indigo"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 279,
+      "z": 24
+    },
+    {
+      "type": "region",
+      "color": "palette:teal",
+      "id": "region-sticker-lab",
+      "text": "Stickers & Bold-Outline Lab",
+      "x": 0,
+      "y": 4040,
+      "width": 2860,
+      "height": 1120,
+      "textSize": 22,
+      "z": -10
+    },
+    {
+      "type": "region",
+      "shape": "rectangle",
+      "color": "palette:gold",
+      "id": "sticky-sticker-lab",
+      "text": "Interactive Sticker & Bold-Outline Lab (203 DPI 1-bit)\n\nClick inside the lab to:\n• Slide stroke weight live across Thin 1.5 / Reg 2.0 / Bold 2.75 ★ / Heavy 3.5 / Filled on real 44×16 mm thermal labels.\n• Inspect padded viewBox clipping protection, OpenMoji dedupe audit, and side-by-side monochrome icon pack quality.",
+      "x": 1556,
+      "y": 4116,
+      "width": 1263,
+      "height": 224,
+      "textSize": 17,
+      "z": 26
+    },
+    {
+      "type": "text",
+      "id": "sticker-card-1",
+      "text": "### 1. Dynamic Stroke Weight (Instant)\n- Presets: **Thin 1.5 / Reg 2.0 / Bold 2.75 ★ / Heavy 3.5 / Filled**\n- **Padded `viewBox`** prevents clipped strokes at heavy weights\n- Upgrades all **3,955 Tabler icons** immediately with zero extra SVG files",
+      "x": 1556,
+      "y": 4374,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:teal"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 191,
+      "z": 27
+    },
+    {
+      "type": "text",
+      "id": "sticker-card-2",
+      "text": "### 2. OpenMoji Audit & Fixes\n- **52.5% monochrome duplicates** — **2,253 identical copies** across skin-tone variants removed cleanly\n- Eliminates dot-bloat artifacts in 1-bit rendering\n- Fixes global CSS `<style>` leak across embedded SVGs",
+      "x": 2204,
+      "y": 4374,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:teal"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 191,
+      "z": 28
+    },
+    {
+      "type": "text",
+      "id": "sticker-card-3",
+      "text": "### 3. Top New Lazy-Loaded Packs\n- **Phosphor Icons** — 1,512 × native optical Bold + 100% Fill (MIT)\n- **Fluent Emoji High Contrast** — 1,595 bold B&W emojis (MIT)\n- **Game Icons** — ~400 hobby silhouettes\n- **Simple Icons** — ~150 tech & cable logos\n- **Label Maker Essentials** — 60–80 thermal stamps & badges",
+      "x": 1556,
+      "y": 4730,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:teal"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 225,
+      "z": 29
+    },
+    {
+      "type": "text",
+      "id": "sticker-card-4",
+      "text": "### 4. Bundle & Library Impact\n- **Eager bundle:** **10.1 MB → ~150 KB (-98.5%)** via on-demand lazy pack loading\n- **Unique B&W stickers:** **5,994 → ~9,800+** after deduping + adding bold packs\n- Instant picker startup with crisp 203 DPI monochrome outlines",
+      "x": 2204,
+      "y": 4730,
+      "width": 615,
+      "textSize": 16,
+      "textFill": "paper",
+      "textBorder": {
+        "style": "solid",
+        "color": "palette:teal"
+      },
+      "textPadding": 18,
+      "textSizing": "auto",
+      "color": "palette:neutral",
+      "height": 216,
+      "z": 30
+    }
+  ]
+}

@@ -16,11 +16,8 @@ select {
 /* Hide body until styles are ready to prevent FOUC */
 body {
   opacity: 0;
-  font-family: 'Montserrat', system-ui, sans-serif;
-  background:
-    radial-gradient(circle at top left, rgba(249, 115, 22, 0.16), transparent 30%),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 28%),
-    linear-gradient(180deg, #f8fafc 0%, #eef2ff 52%, #f8fafc 100%);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: #f6f7f9;
 }
 body.ready { opacity: 1; transition: opacity 0.1s ease-in; }
 header.desktop-only,
@@ -32,19 +29,22 @@ footer,
 #template-panel,
 #mobile-menu-panel,
 .mobile-toolbar {
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(16px);
 }
 header.desktop-only,
 header.mobile-only,
 .desktop-only.bg-white.border-b,
 footer {
-  background: rgba(255, 255, 255, 0.84) !important;
-  border-color: rgba(203, 213, 225, 0.75) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(226, 232, 240, 0.9) !important;
 }
 main {
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.9), rgba(241, 245, 249, 0.65)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(226, 232, 240, 0.45));
+  background: #f6f7f9;
+}
+.canvas-studio-bg {
+  background-color: #f6f7f9;
+  background-image: radial-gradient(#d5dae3 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 .canvas-bg {
   background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
@@ -61,7 +61,13 @@ main {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255,255,255,0.8);
   transition: all 0.15s ease;
 }
-.hidden {
+/* Ensure explicit JS .hidden toggles win over custom component display rules without breaking Tailwind responsive utilities (sm:inline, lg:flex, etc.) */
+.toolbar-btn.hidden,
+.toolbar-divider.hidden,
+.left-drawer.hidden,
+.mobile-only.hidden,
+.mobile-toolbar.hidden,
+.filmstrip-wrap.hidden {
   display: none !important;
 }
 .toolbar-btn:hover {
@@ -574,4 +580,427 @@ button.toolbar-btn.toolbar-btn-menu {
 .hctx-delete-item:hover {
   background-color: rgba(239, 68, 68, 0.08) !important;
   color: #dc2626 !important;
+}
+
+/* ============================================================= */
+/* CONCEPT B ("BATCH STRIP") STUDIO CHROME                       */
+/* ============================================================= */
+
+.concept-topbar {
+  min-height: 48px;
+}
+
+.doc-title-input {
+  width: 152px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181b;
+  background: transparent;
+  outline: none;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.doc-title-input:hover,
+.doc-title-input:focus {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+/* Prominent Split Button: New Duplicate | ⌄ */
+.split-btn-group {
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(29, 78, 216, 0.14);
+}
+.split-btn-primary {
+  height: 32px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.split-btn-primary:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+.split-btn-caret {
+  height: 32px;
+  width: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.split-btn-caret:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+/* Inline D50 Quick Length Pills */
+.d50-length-pills {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.d50-len-pill {
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+.d50-len-pill:hover {
+  color: #0f172a;
+}
+.d50-len-pill.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+/* Left Vertical Labeled Tool Rail */
+.tool-rail {
+  width: 68px;
+  background: #fafbfc;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  gap: 3px;
+  flex-shrink: 0;
+  z-index: 30;
+}
+.rail-btn {
+  width: 58px;
+  padding: 7px 2px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  transition: all 0.12s ease;
+}
+.rail-btn:hover:not(:disabled) {
+  background: #eef2f7;
+  color: #0f172a;
+}
+.rail-btn.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.rail-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.rail-sep {
+  width: 38px;
+  height: 1px;
+  background: #e2e8f0;
+  margin: 4px 0;
+}
+.rail-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+  width: 100%;
+}
+
+/* Left Slide-out Drawer (Stickers & Graphics) */
+.left-drawer {
+  width: 278px;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  z-index: 25;
+  min-height: 0;
+}
+.drawer-hdr {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  flex-shrink: 0;
+}
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drawer-search-in {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  font-size: 12px;
+  background: #f8fafc;
+  outline: none;
+  flex-shrink: 0;
+}
+.drawer-search-in:focus {
+  border-color: #3b82f6;
+  background: #ffffff;
+}
+.pack-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.pack-pill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+.pack-pill:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.pack-pill.active {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+
+/* Bottom Collapsible Session Filmstrip */
+.filmstrip-wrap {
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  z-index: 20;
+}
+.filmstrip-hdr {
+  height: 28px;
+  padding: 0 12px;
+  background: #fafbfc;
+  border-bottom: 1px solid #edf2f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.filmstrip-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.filmstrip-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filmstrip-toggle-btn:hover {
+  color: #0f172a;
+}
+.filmstrip-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: #ffffff;
+  scrollbar-width: thin;
+}
+.filmstrip-rail.collapsed {
+  display: none;
+}
+.strip-card {
+  width: 146px;
+  flex-shrink: 0;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+  padding: 5px 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+.strip-card:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+.strip-card.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+.strip-thumb {
+  height: 40px;
+  background: #ffffff;
+  border-radius: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px 4px;
+}
+.strip-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.strip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+}
+.strip-card.active .strip-meta {
+  color: #1d4ed8;
+}
+.strip-dup-card {
+  width: 144px;
+  min-height: 68px;
+  flex-shrink: 0;
+  border: 1.5px dashed #93c5fd;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  transition: all 0.12s ease;
+}
+.strip-dup-card:hover {
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+.strip-dup-card strong {
+  font-size: 11px;
+  font-weight: 700;
+}
+.strip-dup-card span {
+  font-size: 9.5px;
+  opacity: 0.85;
+}
+
+/* Font category filter pills */
+.font-cat-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.font-cat-pill:hover {
+  background: #eef2f7;
+  color: #0f172a;
+}
+.font-cat-pill.active {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+
+/* Sticker weight pills */
+.weight-preset-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.weight-preset-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.weight-preset-btn.active {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+.weight-preset-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }

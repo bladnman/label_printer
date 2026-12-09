@@ -5,8 +5,17 @@
 
 import { drawHandles, drawGroupHandles } from './handles.js';
 import { logError, ErrorLevel } from './utils/errors.js';
-import { getIconSvg, hasFilledVariant } from './icon-pack.js';
-import { getEmojiSvg } from './emoji-pack.js';
+import {
+  getStickerSvg,
+  resolveSticker,
+  normalizePackId,
+  STROKE_WEIGHT_PRESETS,
+} from './sticker-loader.js';
+import { TEXT } from './constants.js';
+import { getTextSizingMode } from './elements.js';
+
+export const TEXT_BOX_PADDING_X = 8;
+export const TEXT_BOX_PADDING_Y = 6;
 
 /**
  * Normalize fontWeight for backward compatibility.
@@ -16,6 +25,156 @@ function normalizeFontWeight(fontWeight) {
   if (fontWeight === 'bold') return 700;
   if (fontWeight === 'normal' || !fontWeight) return 400;
   return Number(fontWeight) || 400;
+}
+
+/**
+ * Build CSS canvas font string for a text element.
+ */
+export function buildTextFontString(element, fontSizeOverride) {
+  const weight = normalizeFontWeight(element?.fontWeight);
+  const style = element?.fontStyle === 'italic' ? 'italic' : '';
+  const size = fontSizeOverride ?? element?.fontSize ?? TEXT.DEFAULT_FONT_SIZE;
+  const family = element?.fontFamily || 'Inter, sans-serif';
+  return `${style} ${weight} ${size}px ${family}`.trim();
+}
+
+/**
+ * Word-wrap text into lines using the given CanvasRenderingContext2D.
+ */
+export function wrapTextLines(ctx, text, maxWidth, fontSize, fontFamily = 'Inter, sans-serif', fontWeight = 400, fontStyle = 'normal') {
+  const safeText = text ?? '';
+  ctx.save();
+  ctx.font = buildTextFontString({ fontFamily, fontWeight, fontStyle }, fontSize);
+
+  const lines = [];
+  const paragraphs = safeText.split('\n');
+
+  for (const paragraph of paragraphs) {
+    if (!paragraph.trim()) {
+      lines.push('');
+      continue;
+    }
+
+    const words = paragraph.split(/[ \t]+/);
+    let currentLine = '';
+
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const metrics = ctx.measureText(testLine);
+
+      if (metrics.width > maxWidth + 0.5 && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+
+    if (currentLine) {
+      lines.push(currentLine);
+    }
+  }
+
+  ctx.restore();
+  return lines.length ? lines : [''];
+}
+
+/**
+ * Shared text box measurement helper.
+ * Accurately measures lines, longest line width, and tight bounding box dimensions
+ * matching CanvasRenderer.renderTextElement().
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} element - Text element properties
+ * @param {object} [options] - Optional overrides: { mode, maxWidth, fontSize }
+ * @returns {{ width: number, height: number, lines: string[], lineHeight: number, maxLineWidth: number, clampedToMaxWidth: boolean }}
+ */
+export function measureTextBox(ctx, element, options = {}) {
+  const text = element?.text ?? '';
+  const fontSize = options.fontSize ?? element?.fontSize ?? TEXT.DEFAULT_FONT_SIZE;
+  const fontFamily = element?.fontFamily || 'Inter, sans-serif';
+  const fontWeight = element?.fontWeight ?? 400;
+  const fontStyle = element?.fontStyle || 'normal';
+  const lineHeightMultiplier = element?.lineHeight ?? 1.2;
+  const lineHeight = fontSize * lineHeightMultiplier;
+  const mode = options.mode ?? getTextSizingMode(element);
+  const noWrap = Boolean(element?.noWrap);
+
+  ctx.save();
+  ctx.font = buildTextFontString({ fontFamily, fontWeight, fontStyle }, fontSize);
+
+  const measureLongest = (linesArr) => {
+    let longest = 0;
+    for (const line of linesArr) {
+      const w = ctx.measureText(line).width;
+      if (w > longest) longest = w;
+    }
+    return longest;
+  };
+
+  if (mode === 'fixed-width') {
+    const targetWidth = Math.max(20, options.maxWidth ?? element?.width ?? 150);
+    const lines = noWrap
+      ? text.split('\n')
+      : wrapTextLines(ctx, text, Math.max(1, targetWidth - TEXT_BOX_PADDING_X), fontSize, fontFamily, fontWeight, fontStyle);
+    // Re-apply font after wrapTextLines restore
+    ctx.font = buildTextFontString({ fontFamily, fontWeight, fontStyle }, fontSize);
+    const maxLineWidth = measureLongest(lines);
+    const height = Math.max(
+      Math.ceil(lineHeight + TEXT_BOX_PADDING_Y),
+      Math.ceil(lines.length * lineHeight + TEXT_BOX_PADDING_Y)
+    );
+    ctx.restore();
+    return { width: targetWidth, height, lines, lineHeight, maxLineWidth, clampedToMaxWidth: false };
+  }
+
+  // Auto mode: hug unwrapped lines (unless maxWidth cap is explicitly supplied)
+  const rawLines = text.split('\n');
+  const maxLineWidth = measureLongest(rawLines);
+  const minAutoWidth = Math.max(20, Math.ceil(fontSize * 0.5) + TEXT_BOX_PADDING_X);
+  // +2px subpixel safety margin prevents spurious wrapping at non-1x zoom levels
+  const naturalWidth = Math.max(minAutoWidth, Math.ceil(maxLineWidth) + TEXT_BOX_PADDING_X + 2);
+
+  if (options.maxWidth && naturalWidth > options.maxWidth && !noWrap) {
+    const wrappedLines = wrapTextLines(
+      ctx,
+      text,
+      Math.max(1, options.maxWidth - TEXT_BOX_PADDING_X),
+      fontSize,
+      fontFamily,
+      fontWeight,
+      fontStyle
+    );
+    ctx.font = buildTextFontString({ fontFamily, fontWeight, fontStyle }, fontSize);
+    const wrappedMaxWidth = measureLongest(wrappedLines);
+    const height = Math.max(
+      Math.ceil(lineHeight + TEXT_BOX_PADDING_Y),
+      Math.ceil(wrappedLines.length * lineHeight + TEXT_BOX_PADDING_Y)
+    );
+    ctx.restore();
+    return {
+      width: options.maxWidth,
+      height,
+      lines: wrappedLines,
+      lineHeight,
+      maxLineWidth: wrappedMaxWidth,
+      clampedToMaxWidth: true,
+    };
+  }
+
+  const height = Math.max(
+    Math.ceil(lineHeight + TEXT_BOX_PADDING_Y),
+    Math.ceil(rawLines.length * lineHeight + TEXT_BOX_PADDING_Y)
+  );
+  ctx.restore();
+  return {
+    width: naturalWidth,
+    height,
+    lines: rawLines,
+    lineHeight,
+    maxLineWidth,
+    clampedToMaxWidth: false,
+  };
 }
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
@@ -66,6 +225,9 @@ export class CanvasRenderer {
     this.imageCache = new Map();
     // Track images currently loading to prevent race conditions
     this.loadingImages = new Set();
+    // Async sticker resolution caches (for lazy-loaded sticker packs)
+    this._resolvedStickers = new Map();
+    this._resolvingStickers = new Set();
 
     // Barcode/QR render cache
     this.renderCache = new Map();
@@ -141,7 +303,7 @@ export class CanvasRenderer {
         zoom
       );
     } else {
-      this.setDimensions(this.widthMm, this.heightMm, zoom);
+      this.setDimensions(this.widthMm, this.heightMm, zoom, this.isRound);
     }
   }
 
@@ -197,9 +359,13 @@ export class CanvasRenderer {
     const cacheKey = JSON.stringify(elements.map(e => ({
       id: e.id, x: e.x, y: e.y, width: e.width, height: e.height,
       rotation: e.rotation, type: e.type, text: e.text,
+      fontFamily: e.fontFamily, fontSize: e.fontSize, fontWeight: e.fontWeight, fontStyle: e.fontStyle,
       imageData: e.imageData?.substring(0, 50), // Just enough to detect changes
       barcodeData: e.barcodeData, qrData: e.qrData,
       brightness: e.brightness, contrast: e.contrast, dither: e.dither,
+      packId: e.packId, stickerId: e.stickerId, iconName: e.iconName, emojiHexcode: e.emojiHexcode,
+      iconStyle: e.iconStyle, emojiStyle: e.emojiStyle, strokeWidth: e.strokeWidth,
+      svgLen: e.svgMarkup?.length || 0,
     }))) + `_${ditherMode}_${this.labelWidth}_${this.labelHeight}`;
 
     // Check cache
@@ -1062,8 +1228,8 @@ export class CanvasRenderer {
     const style = fontStyle === 'italic' ? 'italic' : '';
 
     // Binary search for optimal font size
-    let minSize = 6;
-    let maxSize = 200;
+    let minSize = TEXT.MIN_FONT_SIZE;
+    let maxSize = TEXT.MAX_FONT_SIZE;
     let bestSize = minSize;
     const lhMul = lineHeightMultiplier || 1.2;
 
@@ -1397,32 +1563,93 @@ export class CanvasRenderer {
   }
 
   /**
-   * Render icon element (centered at origin)
-   * Converts SVG to Image via Blob URL, caches for performance
+   * Unified lazy-loaded sticker renderer for both 'icon' and 'emoji' elements.
+   * Supports all 8 sticker packs, dynamic stroke weights, padded viewBoxes,
+   * scoped OpenMoji CSS, offline svgMarkup persistence, and legacy saved labels.
    */
-  renderIconElement(element, width, height) {
-    const { iconName, iconPaths, iconFilledPaths } = element;
-    const iconStyle = element.iconStyle || 'outline';
+  renderStickerElement(element, width, height) {
+    const isEmoji = element.type === 'emoji';
+    const packId = normalizePackId(element.packId || (isEmoji ? 'openmoji' : 'tabler'));
+    const stickerId = element.stickerId || (isEmoji ? (element.emojiHexcode || element.emojiName) : element.iconName) || '';
+    const style = isEmoji
+      ? (element.emojiStyle || 'bold')
+      : (element.iconStyle || (packId === 'phosphor' ? 'bold' : packId === 'health' ? 'filled' : 'outline'));
 
-    if (!iconPaths || !iconPaths.length) return;
+    let strokeWidth = element.strokeWidth;
+    if (strokeWidth === undefined || strokeWidth === null) {
+      if (packId === 'tabler') strokeWidth = STROKE_WEIGHT_PRESETS.tabler.bold;
+      else if (packId === 'openmoji') strokeWidth = STROKE_WEIGHT_PRESETS.openmoji.bold;
+    }
 
-    // Build a cache key from icon paths, color, and style (black for thermal printing)
-    const cacheKey = `icon_${element.id}_${iconStyle}`;
-    const iconObj = { paths: iconPaths, filledPaths: iconFilledPaths || null };
-    const svgString = getIconSvg(iconObj, 64, 'black', 2, iconStyle);
-    const svgKey = `${cacheKey}_${svgString.length}`;
+    const resolveKey = `${packId}:${stickerId}`;
+    let svgString = '';
 
-    // Get or create cached image
+    // 1. Prefer live vector rendering if we have a resolved sticker object or inline legacy vectors
+    const resolvedSticker = this._resolvedStickers.get(resolveKey);
+    if (resolvedSticker) {
+      svgString = getStickerSvg(resolvedSticker, {
+        size: 256,
+        color: '#000000',
+        strokeWidth,
+        style,
+        scopeId: `st_${element.id}`,
+      });
+    } else if (packId === 'tabler' && Array.isArray(element.iconPaths) && element.iconPaths.length > 0) {
+      svgString = getStickerSvg(
+        {
+          packId: 'tabler',
+          renderKind: 'tabler',
+          paths: element.iconPaths,
+          filledPaths: element.iconFilledPaths || null,
+        },
+        { size: 256, color: '#000000', strokeWidth, style, scopeId: `st_${element.id}` }
+      );
+    } else if (packId === 'openmoji' && element.emojiSvgContent) {
+      svgString = getStickerSvg(
+        {
+          packId: 'openmoji',
+          renderKind: 'openmoji',
+          svgContent: element.emojiSvgContent,
+        },
+        { size: 256, color: '#000000', strokeWidth, style, scopeId: `st_${element.id}` }
+      );
+    } else if (typeof element.svgMarkup === 'string' && element.svgMarkup.trim()) {
+      // 2. Instant offline fallback using cached self-contained SVG markup
+      svgString = element.svgMarkup;
+    }
+
+    // 3. If no SVG yet (e.g. legacy saved element without svgMarkup/vector data), resolve asynchronously
+    if (!svgString && stickerId && !this._resolvingStickers.has(resolveKey)) {
+      this._resolvingStickers.add(resolveKey);
+      resolveSticker(packId, stickerId)
+        .then((sticker) => {
+          this._resolvingStickers.delete(resolveKey);
+          if (sticker) {
+            this._resolvedStickers.set(resolveKey, sticker);
+            if (this.onAsyncLoad) {
+              this.onAsyncLoad();
+            }
+          }
+        })
+        .catch(() => {
+          this._resolvingStickers.delete(resolveKey);
+        });
+      return;
+    }
+
+    if (!svgString) return;
+
+    const cacheKey = `sticker_${element.id}_${packId}_${stickerId}_${style}_${strokeWidth ?? 'na'}`;
+    const svgKey = `${cacheKey}_${svgString.length}_${svgString.slice(0, 96)}_${svgString.slice(-48)}`;
+
     let img = this._getFromImageCache(cacheKey);
-
     if (!img || img._svgKey !== svgKey) {
-      // Skip if this exact icon is already loading
       if (this.loadingImages.has(svgKey)) {
         return;
       }
 
       this.loadingImages.add(svgKey);
-      const blob = new Blob([svgString], { type: 'image/svg+xml' });
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
 
       img = new Image();
@@ -1437,7 +1664,7 @@ export class CanvasRenderer {
       img.onerror = () => {
         this.loadingImages.delete(svgKey);
         URL.revokeObjectURL(url);
-        logError(`Icon load error for element: ${element.id}`, 'renderIcon', ErrorLevel.WARNING);
+        logError(`Sticker load error for element: ${element.id}`, 'renderSticker', ErrorLevel.WARNING);
       };
       img.src = url;
       this._addToImageCache(cacheKey, img);
@@ -1449,61 +1676,17 @@ export class CanvasRenderer {
   }
 
   /**
+   * Render icon element (centered at origin)
+   */
+  renderIconElement(element, width, height) {
+    this.renderStickerElement(element, width, height);
+  }
+
+  /**
    * Render emoji element (centered at origin)
-   * Converts SVG to Image via Blob URL, caches for performance
    */
   renderEmojiElement(element, width, height) {
-    const { emojiSvgContent } = element;
-
-    if (!emojiSvgContent) return;
-
-    const emojiStyle = element.emojiStyle || 'outline';
-    const color = '#000000';
-    const strokeWidth = emojiStyle === 'filled' ? 3.5 : 3;
-    const fillRule = emojiStyle === 'filled'
-      ? 'svg *[fill="none"] { fill: ' + color + ' !important; } svg *:not([fill]) { fill: ' + color + '; }'
-      : '';
-    const styleBlock = '<style>svg * { stroke-width: ' + strokeWidth + ' !important; stroke: ' + color + ' !important; } ' + fillRule + '</style>';
-
-    // Build a cache key from emoji content + style
-    const cacheKey = `emoji_${element.id}_${emojiStyle}`;
-    const svgString = '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' + styleBlock + emojiSvgContent + '</svg>';
-    const svgKey = `${cacheKey}_${svgString.length}`;
-
-    // Get or create cached image
-    let img = this._getFromImageCache(cacheKey);
-
-    if (!img || img._svgKey !== svgKey) {
-      // Skip if this exact emoji is already loading
-      if (this.loadingImages.has(svgKey)) {
-        return;
-      }
-
-      this.loadingImages.add(svgKey);
-      const blob = new Blob([svgString], { type: 'image/svg+xml' });
-      const url = URL.createObjectURL(blob);
-
-      img = new Image();
-      img._svgKey = svgKey;
-      img.onload = () => {
-        this.loadingImages.delete(svgKey);
-        URL.revokeObjectURL(url);
-        if (this.onAsyncLoad) {
-          this.onAsyncLoad();
-        }
-      };
-      img.onerror = () => {
-        this.loadingImages.delete(svgKey);
-        URL.revokeObjectURL(url);
-        logError(`Emoji load error for element: ${element.id}`, 'renderEmoji', ErrorLevel.WARNING);
-      };
-      img.src = url;
-      this._addToImageCache(cacheKey, img);
-    }
-
-    if (img.complete && img.naturalWidth > 0) {
-      this.ctx.drawImage(img, -width / 2, -height / 2, width, height);
-    }
+    this.renderStickerElement(element, width, height);
   }
 
   /**
@@ -1753,44 +1936,7 @@ export class CanvasRenderer {
    * Word wrap text to fit width
    */
   wrapText(text, maxWidth, fontSize, fontFamily = 'Inter, sans-serif', fontWeight = 400, fontStyle = 'normal') {
-    const weight = normalizeFontWeight(fontWeight);
-    const style = fontStyle === 'italic' ? 'italic' : '';
-    this.ctx.font = `${style} ${weight} ${fontSize}px ${fontFamily}`.trim();
-
-    const lines = [];
-
-    // First split by explicit newlines to preserve them
-    const paragraphs = text.split('\n');
-
-    for (const paragraph of paragraphs) {
-      if (!paragraph.trim()) {
-        // Empty line - preserve it
-        lines.push('');
-        continue;
-      }
-
-      // Word wrap within each paragraph
-      const words = paragraph.split(/[ \t]+/); // Split by spaces/tabs only, not newlines
-      let currentLine = '';
-
-      for (const word of words) {
-        const testLine = currentLine ? `${currentLine} ${word}` : word;
-        const metrics = this.ctx.measureText(testLine);
-
-        if (metrics.width > maxWidth && currentLine) {
-          lines.push(currentLine);
-          currentLine = word;
-        } else {
-          currentLine = testLine;
-        }
-      }
-
-      if (currentLine) {
-        lines.push(currentLine);
-      }
-    }
-
-    return lines.length ? lines : [''];
+    return wrapTextLines(this.ctx, text, maxWidth, fontSize, fontFamily, fontWeight, fontStyle);
   }
 
   /**
@@ -1874,12 +2020,17 @@ export class CanvasRenderer {
       }
       if (!keepImage) {
         this.imageCache.delete(elementId);
+        for (const key of this.imageCache.keys()) {
+          if (key.startsWith(`sticker_${elementId}_`)) {
+            this.imageCache.delete(key);
+          }
+        }
       }
       // Also clear dither preview cache for this element
       this.clearDitherPreviewCache(elementId);
       // Also clear any pending loads for this element to prevent race conditions
       for (const loadKey of this.loadingImages) {
-        if (loadKey.startsWith(`${elementId}_`)) {
+        if (loadKey.startsWith(`${elementId}_`) || loadKey.startsWith(`sticker_${elementId}_`)) {
           this.loadingImages.delete(loadKey);
         }
       }
@@ -2474,7 +2625,7 @@ export class CanvasRenderer {
   getRasterDataRaw(elements, ditherMode = 'auto') {
     const { pixels, width, height } = this._renderToPixels(elements);
     const widthBytes = Math.ceil(width / 8);
-    const data = this._pixelsToRaster(pixels, width, height, widthBytes, false, ditherMode);
+    const data = this._pixelsToRaster(pixels, width, height, widthBytes, 'left', ditherMode);
 
     return {
       data,
