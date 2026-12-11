@@ -2127,27 +2127,53 @@ export class CanvasRenderer {
 
   /**
    * Render elements to a temporary canvas and return pixel data
-   * Shared helper for getRasterData and getRasterDataRaw
+   * Shared helper for getRasterData and getRasterDataRaw.
+   * When printerDpi differs from 203 (e.g., 180 DPI on Phomemo D50 or 300 DPI on M02 Pro),
+   * renders vector text/shapes directly at target physical dot dimensions via ctx.scale()
+   * for crisp thermal output.
+   * When maxHeightDots is supplied and targetHeight exceeds it (e.g., 20mm roll on 128-dot D50 head),
+   * center-crops vertically to maxHeightDots so the printhead band stays centered and 0xB8-safe.
+   *
+   * @param {Array} elements - Elements to render
+   * @param {Object} [options]
+   * @param {number} [options.printerDpi=203] - Target printer DPI
+   * @param {number|null} [options.maxHeightDots=null] - Max printhead dots (vertical center-crop cap)
    */
-  _renderToPixels(elements) {
-    const width = this.labelWidth;
-    const height = this.labelHeight;
+  _renderToPixels(elements, options = {}) {
+    const printerDpi = options?.printerDpi || 203;
+    const maxHeightDots = options?.maxHeightDots || null;
+
+    const baseWidth = this.labelWidth;
+    const baseHeight = this.labelHeight;
+    const useScaledDpi = printerDpi !== 203;
+
+    const targetWidth = useScaledDpi
+      ? Math.max(1, Math.round((this.widthMm * printerDpi) / 25.4))
+      : baseWidth;
+    const targetHeight = useScaledDpi
+      ? Math.max(1, Math.round((this.heightMm * printerDpi) / 25.4))
+      : baseHeight;
+
     const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = width;
-    tempCanvas.height = height;
+    tempCanvas.width = targetWidth;
+    tempCanvas.height = targetHeight;
     const tempCtx = tempCanvas.getContext('2d');
 
     // Fill with white background
     tempCtx.fillStyle = 'white';
-    tempCtx.fillRect(0, 0, width, height);
+    tempCtx.fillRect(0, 0, targetWidth, targetHeight);
 
-    // For round labels, set up circular clipping
+    tempCtx.save();
+    if (useScaledDpi && baseWidth > 0 && baseHeight > 0) {
+      tempCtx.scale(targetWidth / baseWidth, targetHeight / baseHeight);
+    }
+
+    // For round labels, set up circular clipping in base label coordinates
     if (this.isRound) {
-      tempCtx.save();
       tempCtx.beginPath();
-      const centerX = width / 2;
-      const centerY = height / 2;
-      const radius = Math.min(width, height) / 2;
+      const centerX = baseWidth / 2;
+      const centerY = baseHeight / 2;
+      const radius = Math.min(baseWidth, baseHeight) / 2;
       tempCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
       tempCtx.clip();
     }
@@ -2174,14 +2200,27 @@ export class CanvasRenderer {
     }
     this.ctx = originalCtx;
 
-    // Restore context if we applied circular clipping
-    if (this.isRound) {
-      tempCtx.restore();
+    // Restore scale & clipping
+    tempCtx.restore();
+
+    // Center-crop vertically if physical label exceeds printhead dot height
+    let cropTop = 0;
+    let outputHeight = targetHeight;
+    if (maxHeightDots && targetHeight > maxHeightDots) {
+      cropTop = Math.floor((targetHeight - maxHeightDots) / 2);
+      outputHeight = maxHeightDots;
     }
 
     // Get image data
-    const imageData = tempCtx.getImageData(0, 0, width, height);
-    return { pixels: imageData.data, width, height };
+    const imageData = tempCtx.getImageData(0, cropTop, targetWidth, outputHeight);
+    return {
+      pixels: imageData.data,
+      width: targetWidth,
+      height: outputHeight,
+      uncroppedHeight: targetHeight,
+      croppedVertically: outputHeight < targetHeight,
+      cropTopDots: cropTop,
+    };
   }
 
   /**
@@ -2551,86 +2590,64 @@ export class CanvasRenderer {
 
   /**
    * Get canvas image data as raster format for printing
-   * Renders to a temporary off-screen canvas at base resolution (zoom=1)
+   * Renders to a temporary off-screen canvas at target printer DPI
    * @param {Array} elements - Elements to render
    * @param {number} printerWidthBytes - Printer width in bytes (48 for M110/M200, 72 for M260)
-   * @param {number} printerDpi - Printer DPI (203 for most, 300 for M02 Pro)
+   * @param {number} printerDpi - Printer DPI (180 for D50, 203 for most, 300 for M02 Pro)
    * @param {string} ditherMode - Dither mode: 'auto', 'none', 'threshold', 'floyd-steinberg', 'atkinson', 'ordered'
    * @param {'left' | 'center' | 'right'} alignment - How to align label within printer width (default: 'center')
    */
   getRasterData(elements, printerWidthBytes = DEFAULT_PRINTER_WIDTH_BYTES, printerDpi = 203, ditherMode = 'auto', alignment = 'center') {
-    let { pixels, width, height } = this._renderToPixels(elements);
+    const { pixels, width, height } = this._renderToPixels(elements, { printerDpi });
 
-    // Scale up for higher DPI printers (e.g., M02 Pro at 300 DPI)
-    if (printerDpi > 203) {
-      const scale = printerDpi / 203;
-      const scaledWidth = Math.round(width * scale);
-      const scaledHeight = Math.round(height * scale);
-
-      // Create scaled canvas
-      const scaledCanvas = document.createElement('canvas');
-      scaledCanvas.width = scaledWidth;
-      scaledCanvas.height = scaledHeight;
-      const scaledCtx = scaledCanvas.getContext('2d');
-
-      // Create source canvas from pixels
-      const srcCanvas = document.createElement('canvas');
-      srcCanvas.width = width;
-      srcCanvas.height = height;
-      const srcCtx = srcCanvas.getContext('2d');
-      const srcImageData = srcCtx.createImageData(width, height);
-      srcImageData.data.set(pixels);
-      srcCtx.putImageData(srcImageData, 0, 0);
-
-      // Scale up with smooth interpolation
-      scaledCtx.imageSmoothingEnabled = true;
-      scaledCtx.imageSmoothingQuality = 'high';
-      scaledCtx.drawImage(srcCanvas, 0, 0, scaledWidth, scaledHeight);
-
-      // Get scaled pixels
-      const scaledImageData = scaledCtx.getImageData(0, 0, scaledWidth, scaledHeight);
-      pixels = scaledImageData.data;
-      width = scaledWidth;
-      height = scaledHeight;
-
-      // For high-DPI printers, use the specified printer width but left-align
-      // (no centering) to avoid white gaps at the start edge
-      const data = this._pixelsToRaster(pixels, width, height, printerWidthBytes, 'left', ditherMode);
-
-      return {
-        data,
-        widthBytes: printerWidthBytes,
-        heightLines: height,
-      };
-    }
-
-    const data = this._pixelsToRaster(pixels, width, height, printerWidthBytes, alignment, ditherMode);
+    // For high-DPI printers (e.g., M02 Pro at 300 DPI), left-align to avoid white gaps at start edge
+    const effectiveAlignment = printerDpi > 203 ? 'left' : alignment;
+    const data = this._pixelsToRaster(pixels, width, height, printerWidthBytes, effectiveAlignment, ditherMode);
 
     return {
       data,
       widthBytes: printerWidthBytes,
+      widthPx: width,
       heightLines: height,
+      dpi: printerDpi,
     };
   }
 
   /**
    * Get canvas image data as raw raster (no padding/centering)
-   * Used for D-series printers that have different print widths
+   * Used for D-series printers (D30, D35, D50, Q30) and tape printers (P12, A30)
    *
    * Note: D30 has thermal limits - high black content (>60%) may cause
    * print failures. Use dithered grays instead of solid black for large fills.
    * @param {Array} elements - Elements to render
    * @param {string} ditherMode - Dither mode: 'auto', 'none', 'threshold', 'floyd-steinberg', 'atkinson', 'ordered'
+   * @param {number} [printerDpi=203] - Printer DPI (180 for D50, 203 for D30/D35/Q30/P12)
+   * @param {Object} [options={}] - Optional raster options ({ maxHeightDots })
    */
-  getRasterDataRaw(elements, ditherMode = 'auto') {
-    const { pixels, width, height } = this._renderToPixels(elements);
+  getRasterDataRaw(elements, ditherMode = 'auto', printerDpi = 203, options = {}) {
+    const {
+      pixels,
+      width,
+      height,
+      uncroppedHeight,
+      croppedVertically,
+      cropTopDots,
+    } = this._renderToPixels(elements, {
+      printerDpi,
+      maxHeightDots: options?.maxHeightDots ?? null,
+    });
     const widthBytes = Math.ceil(width / 8);
     const data = this._pixelsToRaster(pixels, width, height, widthBytes, 'left', ditherMode);
 
     return {
       data,
       widthBytes,
+      widthPx: width,
       heightLines: height,
+      dpi: printerDpi,
+      uncroppedHeight,
+      croppedVertically,
+      cropTopDots,
     };
   }
 

@@ -10,7 +10,7 @@ import './styles.css';
 import { CanvasRenderer, measureTextBox } from './canvas.js';
 import { BLETransport } from './ble.js';
 import { USBTransport } from './usb.js';
-import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js';
+import { print, printDensityTest, isDSeriesPrinter, isD50Printer, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getDeviceInfo, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern } from './printer.js';
 import {
   generateId,
   createTextElement,
@@ -184,6 +184,7 @@ const DRAG_HISTORY_MOVE_THRESHOLD = 2;
 const state = {
   connectionType: 'ble',
   labelSize: { width: 44, height: 16 },
+  displayUnit: getString(KEYS.DISPLAY_UNIT, 'mm') === 'in' ? 'in' : 'mm',
   tapeWidth: 12,  // Tape width in mm for tape printers (P12/A30), default 12mm
   elements: [],
   selectedIds: [],  // Array of selected element IDs (supports multi-select)
@@ -1196,11 +1197,175 @@ function updateConnectionStatus(connected) {
   }
 }
 
+// =============================================================================
+// MEASUREMENT UNIT HELPERS (mm / in)
+// =============================================================================
+const MM_PER_INCH = 25.4;
+
+/**
+ * Format a millimeter measurement cleanly in inches (e.g., 50.8 -> 2", 40.6 -> 1.6", 19.05 -> 0.75").
+ */
+function formatInches(mm) {
+  const inches = mm / MM_PER_INCH;
+  return `${parseFloat(inches.toFixed(2))}"`;
+}
+
+/**
+ * Convert a millimeter value to a numeric string suitable for an <input type="number"> in the active unit.
+ */
+function mmToDisplayInputValue(mm, unit = state.displayUnit) {
+  if (!Number.isFinite(mm)) return '';
+  if (unit === 'in') {
+    return String(parseFloat((mm / MM_PER_INCH).toFixed(2)));
+  }
+  return String(Math.round(mm * 10) / 10);
+}
+
+/**
+ * Parse a custom dimension input string in the active unit back to canonical millimeters.
+ */
+function parseCustomInputToMm(rawValue, unit = state.displayUnit) {
+  const parsed = parseFloat(rawValue);
+  if (!Number.isFinite(parsed)) return NaN;
+  if (unit === 'in') {
+    return Math.round(parsed * MM_PER_INCH * 10) / 10;
+  }
+  return Math.round(parsed * 10) / 10;
+}
+
+/**
+ * Format a label's dimensions in either mm or inches.
+ * @param {number} widthMm
+ * @param {number} heightMm
+ * @param {boolean} [round=false]
+ * @param {'option'|'status'|'pill'|'badge'} [style='option']
+ * @param {'mm'|'in'} [unit=state.displayUnit]
+ */
+function formatDimensionPair(widthMm, heightMm, round = false, style = 'option', unit = state.displayUnit) {
+  if (unit === 'in') {
+    const wIn = formatInches(widthMm);
+    const hIn = formatInches(heightMm);
+    if (round) {
+      if (style === 'pill') return `${wIn} ○`;
+      if (style === 'status') return `${wIn} round`;
+      if (style === 'badge') return wIn;
+      return `${wIn} Round`;
+    }
+    if (style === 'pill' || style === 'badge') return `${wIn}×${hIn}`;
+    return `${wIn} × ${hIn}`;
+  }
+
+  // Metric (mm)
+  if (round) {
+    if (style === 'pill') return `${widthMm}mm ○`;
+    if (style === 'status') return `${widthMm}mm round`;
+    if (style === 'badge') return `${widthMm}mm`;
+    return `${widthMm}mm Round`;
+  }
+  if (style === 'status') return `${widthMm} x ${heightMm} mm`;
+  if (style === 'pill' || style === 'badge') return `${widthMm}×${heightMm}`;
+  return `${widthMm}x${heightMm}mm`;
+}
+
+/**
+ * Populate desktop & mobile custom size inputs from canonical mm values.
+ */
+function setCustomSizeInputsFromMm(widthMm, heightMm, isRound = false) {
+  const wVal = mmToDisplayInputValue(widthMm);
+  const hVal = mmToDisplayInputValue(isRound ? widthMm : heightMm);
+  if ($('#custom-width')) $('#custom-width').value = wVal;
+  if ($('#custom-height')) $('#custom-height').value = hVal;
+  if ($('#custom-round')) $('#custom-round').checked = Boolean(isRound);
+  if ($('#mobile-custom-width')) $('#mobile-custom-width').value = wVal;
+  if ($('#mobile-custom-height')) $('#mobile-custom-height').value = hVal;
+  if ($('#mobile-custom-round')) $('#mobile-custom-round').checked = Boolean(isRound);
+}
+
+/**
+ * Sync custom size input min/max/step and unit suffix labels with state.displayUnit.
+ */
+function syncCustomSizeInputAttributes() {
+  const isIn = state.displayUnit === 'in';
+  const wMin = isIn ? '0.4' : String(LABEL.MIN_WIDTH);
+  const wMax = isIn ? '11.8' : String(LABEL.MAX_WIDTH);
+  const hMin = isIn ? '0.4' : String(LABEL.MIN_HEIGHT);
+  const hMax = isIn ? '7.87' : String(LABEL.MAX_HEIGHT);
+  const step = isIn ? '0.05' : '1';
+  const unitText = isIn ? 'in' : 'mm';
+
+  for (const id of ['#custom-width', '#mobile-custom-width']) {
+    const el = $(id);
+    if (!el) continue;
+    el.min = wMin;
+    el.max = wMax;
+    el.step = step;
+  }
+  for (const id of ['#custom-height', '#mobile-custom-height']) {
+    const el = $(id);
+    if (!el) continue;
+    el.min = hMin;
+    el.max = hMax;
+    el.step = step;
+  }
+  if ($('#custom-size-unit')) $('#custom-size-unit').textContent = unitText;
+  if ($('#mobile-custom-size-unit')) $('#mobile-custom-size-unit').textContent = unitText;
+
+  // Keep visible custom inputs synced to current canonical labelSize in the new unit
+  setCustomSizeInputsFromMm(state.labelSize.width, state.labelSize.height, state.labelSize.round || false);
+}
+
+/**
+ * Show/hide informational note when a label is taller than D50's 18mm (128-dot) printhead band.
+ */
+function updateD50PrintBandNote() {
+  const note = $('#d50-print-band-note');
+  if (!note) return;
+  const labelHeightMm = state.labelSize.round ? state.labelSize.width : state.labelSize.height;
+  const deviceName = state.transport?.getDeviceName?.() || '';
+  const model = state.printSettings.printerModel;
+  const isD50OrDefault = isD50Printer(deviceName, model) || (!deviceName && model === 'auto');
+  const showNote = isD50OrDefault && labelHeightMm > 18;
+  note.classList.toggle('hidden', !showNote);
+}
+
+/**
+ * Refresh all unit toggle buttons and dimension displays across the app.
+ */
+function syncUnitToggleUI() {
+  const unit = state.displayUnit;
+  $$('.unit-toggle-btn').forEach(btn => {
+    const isActive = btn.dataset.unit === unit;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+
+  syncCustomSizeInputAttributes();
+
+  const deviceName = state.transport?.getDeviceName?.() || '';
+  const model = state.printSettings.printerModel || 'auto';
+  const lastPrinter = (model === 'auto' && !deviceName) ? getString(KEYS.LAST_PRINTER, '') : deviceName;
+  updateLabelSizeDropdown(lastPrinter, model);
+  updatePrintSize();
+  renderSessionFilmstrip();
+}
+
+/**
+ * Switch display measurement unit ('mm' | 'in') and persist to storage.
+ */
+function setDisplayUnit(unit) {
+  const nextUnit = unit === 'in' ? 'in' : 'mm';
+  if (state.displayUnit === nextUnit) return;
+  state.displayUnit = nextUnit;
+  setString(KEYS.DISPLAY_UNIT, nextUnit);
+  syncUnitToggleUI();
+}
+
 /**
  * Update printer info UI with current data
  */
 function updatePrinterInfoUI(deviceName, printerModel) {
   const effectiveModel = printerModel || state.printSettings.printerModel;
+  const deviceInfo = getDeviceInfo(deviceName, effectiveModel);
   const isDSeries = isDSeriesPrinter(deviceName, effectiveModel);
   const isP12 = isP12Printer(deviceName, effectiveModel);
   const width = getPrinterWidthBytes(deviceName, effectiveModel);
@@ -1209,8 +1374,10 @@ function updatePrinterInfoUI(deviceName, printerModel) {
   $('#pi-device-name').textContent = deviceName || '--';
   $('#pi-model').textContent = getMatchedPattern(deviceName) || effectiveModel || 'Unknown';
   // P12 uses M-series protocol but prints rotated like D-series
-  $('#pi-protocol').textContent = isP12 ? 'P12 (rotated, M-series)' : isDSeries ? 'D-series (rotated)' : 'M-series (ESC/POS)';
-  $('#pi-width').textContent = isDSeries ? 'Variable' : `${width * 8}px (${Math.round(width * 8 / 8)}mm)`;
+  $('#pi-protocol').textContent = isP12 ? 'P12 (rotated, M-series)' : isDSeries ? `D-series (rotated, ${deviceInfo.dpi} DPI)` : 'M-series (ESC/POS)';
+  $('#pi-width').textContent = isDSeries
+    ? (deviceInfo.maxPrintheadDots ? `${deviceInfo.maxPrintheadDots} dots (18mm @ ${deviceInfo.dpi} DPI)` : 'Variable')
+    : `${width * 8}px (${Math.round(width * 8 / 8)}mm)`;
 
   // Update summary in button
   const battery = state.transport?.printerInfo?.battery;
@@ -1295,7 +1462,7 @@ function updatePrinterInfoFromQuery(field, value, allInfo) {
       break;
     case 'print':
       if (value === -1) {
-        const errMsg = 'Print failed on printer (D50 max height is 16mm)';
+        const errMsg = 'Print failed on printer (check paper, cover, or printer status)';
         state.lastPrintFailed = true;
         state.lastPrintError = errMsg;
         setStatus(errMsg);
@@ -1359,8 +1526,7 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
   for (const [key, size] of Object.entries(rectSizes)) {
     const option = document.createElement('option');
     option.value = key;
-    const nonD50Suffix = (rectSizes === D_SERIES_LABEL_SIZES && size.height > 16) ? ' (>16mm, non-D50)' : '';
-    option.textContent = `${size.width}x${size.height}mm${nonD50Suffix}`;
+    option.textContent = formatDimensionPair(size.width, size.height, false, 'option');
     select.appendChild(option);
   }
 
@@ -1374,7 +1540,7 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
     for (const [key, size] of Object.entries(roundSizes)) {
       const option = document.createElement('option');
       option.value = key;
-      option.textContent = key; // e.g., "20mm Round"
+      option.textContent = formatDimensionPair(size.width, size.height, true, 'option');
       select.appendChild(option);
     }
   }
@@ -1390,7 +1556,7 @@ function updateLabelSizeDropdown(deviceName = '', model = 'auto') {
     for (const saved of savedCustomSizes) {
       const option = document.createElement('option');
       option.value = `saved_${saved.name}`;
-      const dims = saved.round ? `${saved.width}mm Round` : `${saved.width}x${saved.height}mm`;
+      const dims = formatDimensionPair(saved.width, saved.height, Boolean(saved.round), 'option');
       option.textContent = `\u2605 ${saved.name} (${dims})`;
       select.appendChild(option);
     }
@@ -1497,8 +1663,7 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
   for (const [key, size] of Object.entries(rectSizes)) {
     const option = document.createElement('option');
     option.value = key;
-    const nonD50Suffix = (rectSizes === D_SERIES_LABEL_SIZES && size.height > 16) ? ' (>16mm, non-D50)' : '';
-    option.textContent = `${size.width}x${size.height}mm${nonD50Suffix}`;
+    option.textContent = formatDimensionPair(size.width, size.height, false, 'option');
     mobileSelect.appendChild(option);
   }
 
@@ -1512,7 +1677,7 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
     for (const [key, size] of Object.entries(roundSizes)) {
       const option = document.createElement('option');
       option.value = key;
-      option.textContent = key;
+      option.textContent = formatDimensionPair(size.width, size.height, true, 'option');
       mobileSelect.appendChild(option);
     }
   }
@@ -1528,7 +1693,7 @@ function updateMobileLabelSizeDropdown(deviceName = '', model = 'auto') {
     for (const saved of savedCustomSizes) {
       const option = document.createElement('option');
       option.value = `saved_${saved.name}`;
-      const dims = saved.round ? `${saved.width}mm Round` : `${saved.width}x${saved.height}mm`;
+      const dims = formatDimensionPair(saved.width, saved.height, Boolean(saved.round), 'option');
       option.textContent = `\u2605 ${saved.name} (${dims})`;
       mobileSelect.appendChild(option);
     }
@@ -1669,18 +1834,28 @@ function syncD50LengthPills() {
   const activeKey = presetKeys.has(currentKey) ? currentKey : 'custom';
 
   $$('#d50-length-pills .d50-len-pill').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.size === activeKey);
+    const key = btn.dataset.size;
+    btn.classList.toggle('active', key === activeKey);
+    if (key && key !== 'custom' && D_SERIES_LABEL_SIZES[key]) {
+      const s = D_SERIES_LABEL_SIZES[key];
+      btn.textContent = formatDimensionPair(s.width, s.height, false, 'pill');
+    }
   });
 
   const customPill = $('#d50-len-custom');
   if (customPill) {
     customPill.textContent = activeKey === 'custom'
-      ? (round ? `${width}mm ○` : `${width}×${height}`)
+      ? formatDimensionPair(width, height, Boolean(round), 'pill')
       : 'Custom…';
   }
 
   $$('.quick-size-btn').forEach(btn => {
-    const isMatch = btn.dataset.size === currentKey;
+    const key = btn.dataset.size;
+    if (key && D_SERIES_LABEL_SIZES[key]) {
+      const s = D_SERIES_LABEL_SIZES[key];
+      btn.textContent = formatDimensionPair(s.width, s.height, false, 'pill');
+    }
+    const isMatch = key === currentKey;
     btn.classList.toggle('border-blue-500', isMatch);
     btn.classList.toggle('bg-blue-50', isMatch);
     btn.classList.toggle('text-blue-700', isMatch);
@@ -1692,12 +1867,9 @@ function syncD50LengthPills() {
  */
 function updatePrintSize() {
   const { width, height, round } = state.labelSize;
-  if (round) {
-    $('#print-size').textContent = `${width}mm round`;
-  } else {
-    $('#print-size').textContent = `${width} x ${height} mm`;
-  }
+  $('#print-size').textContent = formatDimensionPair(width, height, Boolean(round), 'status');
   syncD50LengthPills();
+  updateD50PrintBandNote();
 }
 
 let zoomRafId = null;
@@ -2533,7 +2705,9 @@ async function handleBatchPrint() {
 
       // Render to raster (use raw format for rotated printers like D-series and P12)
       const deviceName = state.transport.getDeviceName?.() || '';
+      const deviceInfo = getDeviceInfo(deviceName, printerModel);
       const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
+      const printerDpi = deviceInfo.dpi;
       const printerAlignment = getPrinterAlignment(deviceName, printerModel);
       // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
       let ditherMode = getDitherMode(mergedElements);
@@ -2541,8 +2715,10 @@ async function handleBatchPrint() {
         ditherMode = 'threshold';
       }
       const rasterData = isRotatedPrinter(deviceName, printerModel)
-        ? state.renderer.getRasterDataRaw(mergedElements, ditherMode)
-        : state.renderer.getRasterData(mergedElements, printerWidth, 203, ditherMode, printerAlignment);
+        ? state.renderer.getRasterDataRaw(mergedElements, ditherMode, printerDpi, {
+            maxHeightDots: deviceInfo.maxPrintheadDots,
+          })
+        : state.renderer.getRasterData(mergedElements, printerWidth, printerDpi, ditherMode, printerAlignment);
 
       // Print
       await print(state.transport, rasterData, {
@@ -2625,7 +2801,9 @@ async function handlePrintSinglePreview() {
 
     // Render to raster (use raw format for rotated printers like D-series and P12)
     const deviceName = state.transport.getDeviceName?.() || '';
+    const deviceInfo = getDeviceInfo(deviceName, printerModel);
     const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
+    const printerDpi = deviceInfo.dpi;
     const printerAlignment = getPrinterAlignment(deviceName, printerModel);
     // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
     let ditherMode = getDitherMode(mergedElements);
@@ -2633,8 +2811,10 @@ async function handlePrintSinglePreview() {
       ditherMode = 'threshold';
     }
     const rasterData = isRotatedPrinter(deviceName, printerModel)
-      ? state.renderer.getRasterDataRaw(mergedElements, ditherMode)
-      : state.renderer.getRasterData(mergedElements, printerWidth, 203, ditherMode, printerAlignment);
+      ? state.renderer.getRasterDataRaw(mergedElements, ditherMode, printerDpi, {
+          maxHeightDots: deviceInfo.maxPrintheadDots,
+        })
+      : state.renderer.getRasterData(mergedElements, printerWidth, printerDpi, ditherMode, printerAlignment);
 
     // Reset BLE print failure tracking before transmitting
     state.lastPrintFailed = false;
@@ -2653,7 +2833,7 @@ async function handlePrintSinglePreview() {
     });
 
     if (state.lastPrintFailed) {
-      setStatus(state.lastPrintError || 'Print failed on printer (D50 max height is 16mm)');
+      setStatus(state.lastPrintError || 'Print failed on printer (check paper, cover, or printer status)');
       btn.textContent = originalText;
       return;
     }
@@ -3909,9 +4089,12 @@ function handleLabelSizeChange() {
     $('#custom-height').disabled = false;
     $('#custom-size-x').classList.remove('hidden');
     $('#custom-height').classList.remove('hidden');
-    const w = validateLabelWidth($('#custom-width').value);
-    const h = validateLabelHeight($('#custom-height').value);
+    const rawW = parseCustomInputToMm($('#custom-width').value);
+    const rawH = parseCustomInputToMm($('#custom-height').value);
+    const w = validateLabelWidth(Number.isFinite(rawW) ? rawW : state.labelSize.width);
+    const h = validateLabelHeight(Number.isFinite(rawH) ? rawH : state.labelSize.height);
     state.labelSize = { width: w, height: h, round: false };
+    setCustomSizeInputsFromMm(w, h, false);
   } else if (value.startsWith('saved_')) {
     // Saved custom size selected
     $('#custom-size').classList.add('hidden');
@@ -3960,13 +4143,15 @@ function handleLabelSizeChange() {
  * Handle custom size input
  */
 function handleCustomSizeChange() {
-  const w = validateLabelWidth($('#custom-width').value);
+  const rawW = parseCustomInputToMm($('#custom-width').value);
+  const w = validateLabelWidth(rawW);
   const isRound = $('#custom-round').checked;
-  const h = isRound ? w : validateLabelHeight($('#custom-height').value);
+  const rawH = parseCustomInputToMm($('#custom-height').value);
+  const h = isRound ? w : validateLabelHeight(rawH);
 
   // Sync height input when round is checked
   if (isRound) {
-    $('#custom-height').value = w;
+    $('#custom-height').value = mmToDisplayInputValue(w);
     $('#custom-height').disabled = true;
     $('#custom-size-x').classList.add('hidden');
     $('#custom-height').classList.add('hidden');
@@ -3980,7 +4165,7 @@ function handleCustomSizeChange() {
   state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, isRound);
   updatePrintSize();
 
-  // Persist custom dimensions
+  // Persist custom dimensions (always canonical mm)
   setJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', { width: w, height: h, round: isRound });
 
   // Auto zoom-to-fit if label is too large at 100% zoom
@@ -3988,9 +4173,9 @@ function handleCustomSizeChange() {
 
   render();
 
-  // Sync to mobile custom inputs
-  if ($('#mobile-custom-width')) $('#mobile-custom-width').value = w;
-  if ($('#mobile-custom-height')) $('#mobile-custom-height').value = h;
+  // Sync to mobile custom inputs (in active display unit)
+  if ($('#mobile-custom-width')) $('#mobile-custom-width').value = mmToDisplayInputValue(w);
+  if ($('#mobile-custom-height')) $('#mobile-custom-height').value = mmToDisplayInputValue(h);
   if ($('#mobile-custom-round')) $('#mobile-custom-round').checked = isRound;
 }
 
@@ -4000,30 +4185,22 @@ function handleCustomSizeChange() {
 
 /**
  * Save the current custom size dimensions with a user-provided name.
- * Persists to storage and refreshes the label size dropdown.
+ * Persists to storage (canonical mm) and refreshes the label size dropdown.
  */
 function saveCustomLabelSize() {
-  const w = parseInt($('#custom-width').value, 10);
-  const h = parseInt($('#custom-height').value, 10);
+  const rawW = parseCustomInputToMm($('#custom-width').value);
+  const rawH = parseCustomInputToMm($('#custom-height').value);
   const isRound = $('#custom-round').checked;
 
-  if (!w || w < 10 || (!isRound && (!h || h < 10))) {
+  if (!Number.isFinite(rawW) || rawW < LABEL.MIN_WIDTH || (!isRound && (!Number.isFinite(rawH) || rawH < LABEL.MIN_HEIGHT))) {
     showError('Please enter valid dimensions before saving.', ErrorLevel.WARN);
     return;
   }
 
-  // Warn if dimensions exceed D50 / D-series maximum printable height (16mm)
-  const connDeviceName = state.transport?.getDeviceName?.() || '';
-  const connModel = state.printSettings.printerModel;
-  if (isDSeriesPrinter(connDeviceName, connModel)) {
-    const labelHeight = isRound ? w : h;
-    const maxD50Height = 16; // D50 hardware max print height is 16mm (0xB8 failure above 16mm)
-    if (labelHeight > maxD50Height) {
-      if (!confirm(`Warning: Height ${labelHeight}mm exceeds D50 maximum printable height (${maxD50Height}mm).\nThe printer will reject prints taller than ${maxD50Height}mm.\n\nSave anyway?`)) return;
-    }
-  }
+  const w = validateLabelWidth(rawW);
+  const h = isRound ? w : validateLabelHeight(rawH);
 
-  const defaultName = isRound ? `${w}mm Round` : `${w}x${h}mm`;
+  const defaultName = formatDimensionPair(w, h, isRound, 'option');
   const name = prompt('Name for this custom size:', defaultName);
   if (!name || !name.trim()) return; // User cancelled or empty
 
@@ -7316,8 +7493,9 @@ async function handlePrint() {
 
     // Render to raster (use raw format for rotated printers like D-series and P12)
     const deviceName = state.transport.getDeviceName?.() || '';
+    const deviceInfo = getDeviceInfo(deviceName, printerModel);
     const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
-    const printerDpi = getPrinterDpi(deviceName, printerModel);
+    const printerDpi = deviceInfo.dpi;
     const printerAlignment = getPrinterAlignment(deviceName, printerModel);
     // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
     // Auto-detection can incorrectly choose dithering due to anti-aliased edges
@@ -7327,20 +7505,16 @@ async function handlePrint() {
       console.log('TSPL printer: forcing threshold mode for crisp barcodes');
     }
     const rasterData = isRotatedPrinter(deviceName, printerModel)
-      ? state.renderer.getRasterDataRaw(elementsToRender, ditherMode)
+      ? state.renderer.getRasterDataRaw(elementsToRender, ditherMode, printerDpi, {
+          maxHeightDots: deviceInfo.maxPrintheadDots,
+        })
       : state.renderer.getRasterData(elementsToRender, printerWidth, printerDpi, ditherMode, printerAlignment);
 
-    // Warn if D-series/D50 label height exceeds hardware 16mm limit
-    if (isDSeriesPrinter(deviceName, printerModel)) {
-      const rotatedWidthMm = state.labelSize.height; // height becomes printhead width after rotation
-      const maxD50HeightMm = 16; // Confirmed D50 hardware limit (higher values trigger 0xB8 failure)
-      if (rotatedWidthMm > maxD50HeightMm) {
-        const warnMsg = `Warning: Label height ${rotatedWidthMm}mm exceeds D50 max height (${maxD50HeightMm}mm). Print will likely fail on printer.`;
-        setStatus(warnMsg);
-        showError(warnMsg, ErrorLevel.WARNING);
-        console.warn(`D50 warning: label height ${rotatedWidthMm}mm exceeds ${maxD50HeightMm}mm hardware limit`);
-        await new Promise(r => setTimeout(r, 1500));
-      }
+    if (rasterData.croppedVertically) {
+      console.info(
+        `D50 printhead center-crop: ${rasterData.uncroppedHeight} -> ${rasterData.heightLines} dots ` +
+        `(centered 18mm printable band on ${state.labelSize.height}mm label)`
+      );
     }
 
     // Reset BLE print failure tracking before transmitting
@@ -7375,7 +7549,7 @@ async function handlePrint() {
     }
 
     if (state.lastPrintFailed) {
-      const errMsg = state.lastPrintError || 'Print failed on printer (D50 max height is 16mm)';
+      const errMsg = state.lastPrintError || 'Print failed on printer (check paper, cover, or printer status)';
       setStatus(errMsg);
       btn.textContent = originalText;
       return;
@@ -7902,8 +8076,7 @@ function handleImportFile(file) {
         } else {
           select.value = 'custom';
           $('#custom-size').classList.remove('hidden');
-          $('#custom-width').value = data.labelSize.width;
-          $('#custom-height').value = data.labelSize.height;
+          setCustomSizeInputsFromMm(data.labelSize.width, data.labelSize.height, data.labelSize.round || false);
         }
       }
 
@@ -8083,8 +8256,7 @@ function handleLoad(name) {
     } else {
       select.value = 'custom';
       $('#custom-size').classList.remove('hidden');
-      $('#custom-width').value = state.labelSize.width;
-      $('#custom-height').value = state.labelSize.height;
+      setCustomSizeInputsFromMm(state.labelSize.width, state.labelSize.height, state.labelSize.round || false);
     }
 
     state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
@@ -9656,9 +9828,12 @@ function renderSessionFilmstrip() {
   const activeIdx = Math.max(0, items.findIndex(item => item.isActive));
   const cardElements = items.map((item) => {
     const shortName = item.name.replace(/\s+-\s+[A-Z][a-z]{2}\s+\d+.*$/, '').slice(0, 22);
-    const sizeText = item.labelSize?.round
-      ? `${item.labelSize.width}mm`
-      : `${item.labelSize?.width || 44}×${item.labelSize?.height || 16}`;
+    const sizeText = formatDimensionPair(
+      item.labelSize?.width || 44,
+      item.labelSize?.height || 16,
+      Boolean(item.labelSize?.round),
+      'badge'
+    );
     const thumbHtml = item.thumbnail
       ? `<img src="${item.thumbnail}" alt="${escapeHtml(shortName)}">`
       : `<span class="text-[11px] font-semibold text-gray-500 truncate px-1">${escapeHtml(item.firstText || sizeText)}</span>`;
@@ -9928,8 +10103,7 @@ function openLabelFromHistory(docId) {
     } else {
       select.value = 'custom';
       $('#custom-size').classList.remove('hidden');
-      $('#custom-width').value = state.labelSize.width;
-      $('#custom-height').value = state.labelSize.height;
+      setCustomSizeInputsFromMm(state.labelSize.width, state.labelSize.height, state.labelSize.round || false);
     }
 
     state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
@@ -10848,17 +11022,15 @@ function init() {
       // Check if the saved value exists in the current dropdown options
       const optionExists = Array.from(labelSelect.options).some(opt => opt.value === savedLabelSize);
       if (optionExists) {
+        // Read saved custom dimensions BEFORE handleLabelSizeChange() overwrites storage
+        const savedCustomData = savedLabelSize === 'custom'
+          ? getJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', null)
+          : null;
         labelSelect.value = savedLabelSize;
         handleLabelSizeChange();
-        if (savedLabelSize === 'custom') {
-          // Restore custom dimensions after handleLabelSizeChange showed the panel
-          const customData = getJSON(KEYS.SELECTED_LABEL_SIZE + '_custom', null);
-          if (customData) {
-            $('#custom-width').value = customData.width;
-            $('#custom-height').value = customData.height;
-            $('#custom-round').checked = customData.round || false;
-            handleCustomSizeChange();
-          }
+        if (savedLabelSize === 'custom' && savedCustomData) {
+          setCustomSizeInputsFromMm(savedCustomData.width, savedCustomData.height, savedCustomData.round || false);
+          handleCustomSizeChange();
         }
       }
       // If saved value doesn't exist, updateLabelSizeDropdown already set a sensible default
@@ -11142,6 +11314,12 @@ function init() {
   $$('.quick-size-btn').forEach(btn => {
     btn.addEventListener('click', () => selectQuickLabelSize(btn.dataset.size));
   });
+
+  // Measurement Unit Toggle (mm / in) — synced across top bar, Device panel, and mobile menu
+  $$('.unit-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => setDisplayUnit(btn.dataset.unit));
+  });
+  syncUnitToggleUI();
 
   // Starter Layouts in Inspector empty state
   $$('.starter-layout-btn').forEach(btn => {

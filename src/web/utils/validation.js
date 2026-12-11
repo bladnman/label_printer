@@ -93,20 +93,24 @@ export function validateHeight(value, maxHeight = Infinity) {
 
 /**
  * Validate label width
+ * Supports up to 1 decimal place (for accurate inch-to-mm conversions) while keeping integers clean.
  * @param {string|number} value - Width value in mm
  * @returns {number} Valid label width
  */
 export function validateLabelWidth(value) {
-  return parseIntClamped(value, 40, LABEL.MIN_WIDTH, LABEL.MAX_WIDTH);
+  const clamped = parseFloatClamped(value, 40, LABEL.MIN_WIDTH, LABEL.MAX_WIDTH);
+  return Math.round(clamped * 10) / 10;
 }
 
 /**
  * Validate label height
+ * Supports up to 1 decimal place (for accurate inch-to-mm conversions) while keeping integers clean.
  * @param {string|number} value - Height value in mm
  * @returns {number} Valid label height
  */
 export function validateLabelHeight(value) {
-  return parseIntClamped(value, 30, LABEL.MIN_HEIGHT, LABEL.MAX_HEIGHT);
+  const clamped = parseFloatClamped(value, 30, LABEL.MIN_HEIGHT, LABEL.MAX_HEIGHT);
+  return Math.round(clamped * 10) / 10;
 }
 
 /**

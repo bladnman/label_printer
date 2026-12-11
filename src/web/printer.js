@@ -166,6 +166,7 @@ const PRINTER_WIDTHS = {
   // PM-241 series (4 inch / 102mm / 812px) - shipping label printer
   'pm241': 102,
   // D-series uses raw label width
+  'd50': null,
   'd-series': null,
 };
 
@@ -217,7 +218,8 @@ const DEVICE_PATTERNS = [
   // D-series (rotated protocol)
   { pattern: 'D30', width: null, protocol: 'd-series', dpi: 203 },
   { pattern: 'D35', width: null, protocol: 'd-series', dpi: 203 },
-  { pattern: 'D50', width: null, protocol: 'd-series', dpi: 203 },
+  // Phomemo D50: 180 DPI (7.0866 dots/mm), 128-dot (16-byte = 18.06mm) thermal printhead
+  { pattern: 'D50', width: null, protocol: 'd-series', dpi: 180, maxPrintheadDots: 128, maxWidthBytes: 16 },
   { pattern: 'Q30S', width: null, protocol: 'd-series', dpi: 203 },
   { pattern: 'Q30', width: null, protocol: 'd-series', dpi: 203 },
   // Generic D prefix last (catches D110, etc)
@@ -225,21 +227,29 @@ const DEVICE_PATTERNS = [
 ];
 
 // Default configuration when no pattern matches
-const DEFAULT_CONFIG = { width: 72, protocol: 'm-series', dpi: 203 };
+const DEFAULT_CONFIG = { width: 72, protocol: 'm-series', dpi: 203, maxPrintheadDots: null, maxWidthBytes: null };
 
 /**
  * Get printer configuration from device name
  * @param {string} deviceName - BLE device name
- * @returns {Object} { width, protocol, dpi, recognized, matchedPattern }
+ * @returns {Object} { width, protocol, dpi, maxPrintheadDots, maxWidthBytes, recognized, matchedPattern }
  */
 function detectPrinterConfig(deviceName) {
   if (!deviceName) return { ...DEFAULT_CONFIG, recognized: false, matchedPattern: null };
 
   const name = deviceName.toUpperCase();
 
-  for (const { pattern, width, protocol, dpi } of DEVICE_PATTERNS) {
+  for (const { pattern, width, protocol, dpi, maxPrintheadDots = null, maxWidthBytes = null } of DEVICE_PATTERNS) {
     if (name.startsWith(pattern)) {
-      return { width, protocol, dpi: dpi || 203, recognized: true, matchedPattern: pattern };
+      return {
+        width,
+        protocol,
+        dpi: dpi || 203,
+        maxPrintheadDots,
+        maxWidthBytes,
+        recognized: true,
+        matchedPattern: pattern,
+      };
     }
   }
   return { ...DEFAULT_CONFIG, recognized: false, matchedPattern: null };
@@ -271,8 +281,18 @@ export function getMatchedPattern(deviceName) {
 function getOverrideConfig(modelOverride) {
   if (!modelOverride || modelOverride === 'auto') return null;
 
+  if (modelOverride === 'd50') {
+    return {
+      width: null,
+      protocol: 'd-series',
+      dpi: 180,
+      maxPrintheadDots: 128,
+      maxWidthBytes: 16,
+    };
+  }
+
   if (modelOverride === 'd-series') {
-    return { width: null, protocol: 'd-series', dpi: 203 };
+    return { width: null, protocol: 'd-series', dpi: 203, maxPrintheadDots: null, maxWidthBytes: null };
   }
 
   // P12 uses P12 protocol with rotation
@@ -533,22 +553,61 @@ export function getPrinterWidthBytes(deviceName, modelOverride = 'auto') {
 }
 
 /**
- * Get the DPI (dots per inch) for a printer
- * Most printers are 203 DPI, but M02 Pro is 300 DPI
+ * Get full device configuration/capabilities (DPI, protocol, width, printhead cap)
+ * Respects manual modelOverride when set, otherwise auto-detects from deviceName.
  * @param {string} deviceName - BLE device name
- * @param {string} modelOverride - Manual model selection
- * @returns {number} DPI value (203 or 300)
+ * @param {string} modelOverride - Manual model selection ('auto', 'd50', 'd-series', etc.)
+ * @returns {Object} { width, protocol, dpi, maxPrintheadDots, maxWidthBytes, recognized, matchedPattern }
  */
-export function getPrinterDpi(deviceName, modelOverride = 'auto') {
-  // Manual override takes precedence
+export function getDeviceInfo(deviceName = '', modelOverride = 'auto') {
   const overrideConfig = getOverrideConfig(modelOverride);
-  if (overrideConfig && overrideConfig.dpi) {
-    return overrideConfig.dpi;
+  if (overrideConfig) {
+    return {
+      width: overrideConfig.width ?? null,
+      protocol: overrideConfig.protocol,
+      dpi: overrideConfig.dpi || 203,
+      maxPrintheadDots: overrideConfig.maxPrintheadDots ?? null,
+      maxWidthBytes: overrideConfig.maxWidthBytes ?? null,
+      recognized: true,
+      matchedPattern: modelOverride.toUpperCase(),
+    };
   }
 
-  // Auto-detect from device name
-  const config = detectPrinterConfig(deviceName);
-  return config.dpi || 203;
+  return detectPrinterConfig(deviceName);
+}
+
+/**
+ * Get the DPI (dots per inch) for a printer
+ * Most printers are 203 DPI; D50 is 180 DPI; M02 Pro is 300 DPI
+ * @param {string} deviceName - BLE device name
+ * @param {string} modelOverride - Manual model selection
+ * @returns {number} DPI value (180, 203, or 300)
+ */
+export function getPrinterDpi(deviceName, modelOverride = 'auto') {
+  return getDeviceInfo(deviceName, modelOverride).dpi;
+}
+
+/**
+ * Get the maximum printhead dots (rotated height cap) for a printer, or null if unconstrained.
+ * For Phomemo D50 this is 128 dots (16 bytes = 18.06mm at 180 DPI).
+ * @param {string} deviceName - BLE device name
+ * @param {string} modelOverride - Manual model selection
+ * @returns {number|null}
+ */
+export function getPrinterMaxPrintheadDots(deviceName, modelOverride = 'auto') {
+  return getDeviceInfo(deviceName, modelOverride).maxPrintheadDots;
+}
+
+/**
+ * Detect if device is specifically a Phomemo D50 (180 DPI, 128-dot printhead)
+ * @param {string} deviceName - BLE device name
+ * @param {string} modelOverride - Manual model selection
+ * @returns {boolean}
+ */
+export function isD50Printer(deviceName, modelOverride = 'auto') {
+  if (modelOverride === 'd50') return true;
+  if (modelOverride && modelOverride !== 'auto') return false;
+  return detectPrinterConfig(deviceName).matchedPattern === 'D50';
 }
 
 /**
@@ -589,8 +648,11 @@ export function getPrinterDescription(deviceName, modelOverride = 'auto') {
  * @param {number} heightLines - Height in lines
  * @returns {Object} { data, widthBytes, heightLines } - Rotated raster data
  */
-function rotateRaster90CW(data, widthBytes, heightLines) {
-  const srcWidthPx = widthBytes * 8;
+export function rotateRaster90CW(data, widthBytes, heightLines, exactSrcWidthPx = null) {
+  const maxSrcWidthPx = widthBytes * 8;
+  const srcWidthPx = (exactSrcWidthPx && exactSrcWidthPx > 0 && exactSrcWidthPx <= maxSrcWidthPx)
+    ? exactSrcWidthPx
+    : maxSrcWidthPx;
   const srcHeightPx = heightLines;
 
   // After 90° CW rotation: new width = old height, new height = old width
@@ -693,6 +755,7 @@ export async function print(transport, rasterData, options = {}) {
   const { isBLE = false, deviceName = '', printerModel = 'auto', density = 6, feed = 32, onProgress = null } = options;
   const { data, widthBytes, heightLines } = rasterData;
 
+  const deviceInfo = getDeviceInfo(deviceName, printerModel);
   const isDSeries = isDSeriesPrinter(deviceName, printerModel);
   const isP12 = isP12Printer(deviceName, printerModel);
   const isM02 = isM02Printer(deviceName, printerModel);
@@ -700,7 +763,7 @@ export async function print(transport, rasterData, options = {}) {
   const isTSPL = isTSPLPrinter(deviceName, printerModel);
   const printerDesc = getPrinterDescription(deviceName, printerModel);
   console.log(`Printing: ${widthBytes}x${heightLines} (${data.length} bytes)`);
-  console.log(`Device: ${deviceName}, Model: ${printerModel}, Detected: ${printerDesc}`);
+  console.log(`Device: ${deviceName}, Model: ${printerModel}, Detected: ${printerDesc} (${deviceInfo.dpi} DPI)`);
   console.log(`Transport: ${isBLE ? 'BLE' : 'USB'}, Density: ${density}, Feed: ${feed}`);
 
   if (isTSPL) {
@@ -713,8 +776,11 @@ export async function print(transport, rasterData, options = {}) {
     // P12 uses its own protocol with proprietary init sequence
     await printP12(transport, data, widthBytes, heightLines, onProgress);
   } else if (isDSeries && isBLE) {
-    // D-series (D30, D110, etc.)
-    await printDSeries(transport, data, widthBytes, heightLines, onProgress, density);
+    // D-series (D30, D35, D50, D110, Q30, etc.)
+    await printDSeries(transport, data, widthBytes, heightLines, onProgress, density, {
+      widthPx: rasterData.widthPx ?? null,
+      maxPrintheadDots: deviceInfo.maxPrintheadDots,
+    });
   } else if (isM02 && isBLE) {
     await printM02(transport, data, widthBytes, heightLines, density, onProgress);
   } else if (isM110 && isBLE) {
@@ -731,12 +797,24 @@ export async function print(transport, rasterData, options = {}) {
  * Print via BLE for D-series printers (D30, D110, etc.)
  * Uses rotated printing with D-series protocol
  */
-async function printDSeries(transport, data, widthBytes, heightLines, onProgress, density = 6) {
+async function printDSeries(transport, data, widthBytes, heightLines, onProgress, density = 6, options = {}) {
+  const { widthPx = null, maxPrintheadDots = null } = options;
   console.log('Using D-series protocol...');
   console.log(`Input: ${widthBytes} bytes wide x ${heightLines} rows (${data.length} bytes)`);
 
+  // Hardware safety cap: never send more than maxPrintheadDots (e.g., 128 dots / 16 bytes for D50).
+  // Sending >16 bytes to D50 triggers 0xB8 silent failure; center-crop vertically if needed.
+  let srcData = data;
+  let srcHeightLines = heightLines;
+  if (maxPrintheadDots && srcHeightLines > maxPrintheadDots) {
+    const cropTop = Math.floor((srcHeightLines - maxPrintheadDots) / 2);
+    srcData = srcData.slice(cropTop * widthBytes, (cropTop + maxPrintheadDots) * widthBytes);
+    srcHeightLines = maxPrintheadDots;
+    console.log(`D-series printhead safety center-crop: ${heightLines} -> ${srcHeightLines} dots (trimmed ${cropTop} top dots)`);
+  }
+
   // Rotate for D-series (they print labels sideways)
-  const rotated = rotateRaster90CW(data, widthBytes, heightLines);
+  const rotated = rotateRaster90CW(srcData, widthBytes, srcHeightLines, widthPx);
   console.log(`Rotated: ${rotated.widthBytes} bytes wide x ${rotated.heightLines} rows`);
 
   // Set heat/density before header

@@ -35,6 +35,7 @@ export const KEYS = {
   LAST_ACTIVE_DOC: 'phomymo_last_active_doc',
   CUSTOM_GOOGLE_FONTS: 'phomymo_custom_google_fonts',
   STICKER_RECENT: 'phomymo_sticker_recent',
+  DISPLAY_UNIT: 'phomymo_display_unit',
 };
 
 // =============================================================================

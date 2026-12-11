@@ -10,14 +10,14 @@
 
 ## D50 Label Constraints
 
-**CRITICAL: The D50 has a maximum print height of 16mm.**
+**CRITICAL: The Phomemo D50 is 180 DPI (7.0866 dots/mm) with a 128-dot (16-byte = 18.06 mm) thermal printhead.**
 
-- Physical labels are 2" x 3/4" (approx 50.8mm x 19mm)
-- But the printer will silently fail / reject any print job with height > 16mm
-- The working label size is **44x16mm** (confirmed after extensive testing)
-- Sizes like 50x20, 30x17, or anything with height > 16mm will send data but nothing prints
-- The printer responds with print status -1 (0xB8 = failure) for oversized labels
-- 30x15 and 30x16 work; 30x17 does not
+- The D50 is **180 DPI** — NOT 203 DPI (`8 dots/mm`). Sending 203 DPI rasters prints 1.1289× too large (`35mm → 39.5mm`, `16mm → 18.06mm`).
+- Because the printhead is **128 dots (16 bytes)** wide, the D-series rotated raster header `widthBytes` MUST NEVER exceed `16` bytes:
+  - Previously, at 203 DPI (`8 dots/mm`), `16mm × 8 = 128 dots (16 bytes)` worked while `17mm × 8 = 136 dots (17 bytes)` triggered `0xB8` (`print status -1`) silent failure — which made it look like a 16mm physical limit.
+  - At the true **180 DPI** (`7.0866 dots/mm`), the printable band is **18.06 mm** (`128 dots = 16 bytes`).
+- Physical labels up to **18 mm** tall (e.g., `40×18mm`, `44×16mm`) print full height (`≤ 128 dots`, `widthBytes ≤ 16`).
+- Taller physical rolls like **40×20mm (1.6" × 0.8")** or **50×19mm (2" × 0.75")** are fully supported: the app automatically **center-crops the 180 DPI raster vertically to 128 dots (16 bytes)** before rotating and sending to the D50 (e.g., trimming ~1 mm of unprintable margin top and bottom on a 20 mm roll), keeping every print `0xB8`-safe.
 
 ## Architecture
 

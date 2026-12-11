@@ -170,19 +170,22 @@ export const M_SERIES_ROUND_LABELS = {
 };
 
 // D-series printers (D30, D110, D50) - label width (height in app) varies by model
-// D30/D110: 12-15mm, D50: 16/20/24mm
+// D30/D110: 12-15mm (203 DPI), D50: 180 DPI with 128-dot (18.06mm) printhead
+// Taller physical rolls (e.g., 40x20mm / 1.6"x0.8", 50x19mm / 2"x0.75") are center-cropped to 128 dots on D50
 // User designs in landscape, printer rotates output
 export const D_SERIES_LABEL_SIZES = {
-  // D50 labels (16mm max print height) — 44x16 default + continuous roll lengths listed first
+  // D50 labels — 44x16 default + continuous roll lengths listed first, then 18-20mm D50 physical rolls
   '44x16': { width: 44, height: 16 },
   '60x16': { width: 60, height: 16 },
   '80x16': { width: 80, height: 16 },
   '100x16': { width: 100, height: 16 },
+  '40x18': { width: 40, height: 18 },
+  '40x20': { width: 40, height: 20 },
+  '50x19': { width: 50, height: 19 },
+  '50x20': { width: 50, height: 20 },
   '40x16': { width: 40, height: 16 },
   '30x16': { width: 30, height: 16 },
   '60x20': { width: 60, height: 20 },
-  '50x20': { width: 50, height: 20 },
-  '40x20': { width: 40, height: 20 },
   '30x20': { width: 30, height: 20 },
   '20x20': { width: 20, height: 20 },
   '40x24': { width: 40, height: 24 },

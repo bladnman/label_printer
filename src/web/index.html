@@ -206,14 +206,18 @@
         </div>
       </div>
 
-      <!-- Center: Inline D50 Quick Length Pills -->
-      <div class="hidden lg:flex items-center justify-center flex-shrink-0">
-        <div id="d50-length-pills" class="d50-length-pills" title="Phomemo D50 16mm roll length">
+      <!-- Center: Inline D50 Quick Length Pills + Unit Toggle -->
+      <div class="hidden lg:flex items-center justify-center gap-1.5 flex-shrink-0">
+        <div id="d50-length-pills" class="d50-length-pills" title="Phomemo D50 quick label sizes">
           <button type="button" class="d50-len-pill active" data-size="44x16">44×16</button>
           <button type="button" class="d50-len-pill" data-size="60x16">60×16</button>
           <button type="button" class="d50-len-pill" data-size="80x16">80×16</button>
           <button type="button" class="d50-len-pill" data-size="100x16">100×16</button>
           <button type="button" class="d50-len-pill" data-size="custom" id="d50-len-custom">Custom…</button>
+        </div>
+        <div id="topbar-unit-toggle" class="unit-toggle" role="group" aria-label="Measurement unit" title="Switch between millimeters and inches">
+          <button type="button" class="unit-toggle-btn active" data-unit="mm" aria-pressed="true">mm</button>
+          <button type="button" class="unit-toggle-btn" data-unit="in" aria-pressed="false">in</button>
         </div>
       </div>
 
@@ -629,7 +633,7 @@
         <div id="props-empty-quickstart" class="space-y-3.5">
           <!-- Quick D50 Size -->
           <div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Quick Size (16mm D50)</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Quick Size (D50)</div>
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="44x16">44×16</button>
               <button type="button" class="quick-size-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 text-gray-700 transition-colors" data-size="60x16">60×16</button>
@@ -1102,18 +1106,26 @@
         <div class="space-y-4">
           <!-- Label Size -->
           <div>
-            <label class="text-[10px] text-gray-400 uppercase tracking-wide">Label Size</label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="label-size" class="text-[10px] text-gray-400 uppercase tracking-wide">Label Size</label>
+              <div id="device-unit-toggle" class="unit-toggle unit-toggle-sm" role="group" aria-label="Measurement unit" title="Switch between millimeters and inches">
+                <button type="button" class="unit-toggle-btn active" data-unit="mm" aria-pressed="true">mm</button>
+                <button type="button" class="unit-toggle-btn" data-unit="in" aria-pressed="false">in</button>
+              </div>
+            </div>
             <select id="label-size" class="w-full mt-1 px-2 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-400">
-              <!-- D-series (D50) sizes — 44x16 is the confirmed working default -->
+              <!-- D-series (D50) sizes — 44x16 is the default -->
               <option value="44x16" selected>44x16mm</option>
               <option value="60x16">60x16mm</option>
               <option value="80x16">80x16mm</option>
               <option value="100x16">100x16mm</option>
+              <option value="40x18">40x18mm</option>
+              <option value="40x20">40x20mm</option>
+              <option value="50x19">50x19mm</option>
+              <option value="50x20">50x20mm</option>
               <option value="40x16">40x16mm</option>
               <option value="30x16">30x16mm</option>
               <option value="60x20">60x20mm</option>
-              <option value="50x20">50x20mm</option>
-              <option value="40x20">40x20mm</option>
               <option value="30x20">30x20mm</option>
               <option value="20x20">20x20mm</option>
               <option value="40x24">40x24mm</option>
@@ -1147,16 +1159,19 @@
             </div>
             <!-- Custom size inputs -->
             <div id="custom-size" class="hidden flex items-center gap-1 mt-1 flex-wrap">
-              <input type="number" id="custom-width" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="W" min="10" max="300">
+              <input type="number" id="custom-width" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="W" min="10" max="300" step="1">
               <span id="custom-size-x" class="text-gray-400 text-xs">x</span>
-              <input type="number" id="custom-height" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="H" min="10" max="200">
-              <span class="text-xs text-gray-400">mm</span>
+              <input type="number" id="custom-height" class="w-14 px-2 py-1 text-xs border border-gray-300 rounded-lg" placeholder="H" min="10" max="200" step="1">
+              <span id="custom-size-unit" class="text-xs text-gray-400">mm</span>
               <label class="flex items-center gap-1 cursor-pointer">
                 <input type="checkbox" id="custom-round" class="w-3.5 h-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                 <span class="text-xs text-gray-500">Round</span>
               </label>
               <button id="save-custom-size" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors" title="Save custom size">Save</button>
             </div>
+            <p id="d50-print-band-note" class="hidden text-[11px] text-blue-600/90 bg-blue-50/80 border border-blue-100 rounded-md px-2 py-1 mt-1.5 leading-snug">
+              D50 printhead is 18 mm (0.71&quot;) tall — taller labels are centered automatically in the 18 mm printable band.
+            </p>
             <button id="delete-custom-size" class="hidden mt-1 px-2 py-1 text-xs bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Delete this saved size">Delete</button>
           </div>
 
@@ -1199,7 +1214,8 @@
                 <option value="pm241">PM-241-BT (4 inch / 102mm)</option>
               </optgroup>
               <optgroup label="D-Series">
-                <option value="d-series">D30 / D35 / D50 / Q30 / Q30S</option>
+                <option value="d50">D50 (180 DPI, 18mm printhead)</option>
+                <option value="d-series">D30 / D35 / Q30 / Q30S (203 DPI)</option>
               </optgroup>
             </select>
             <p class="text-[10px] text-gray-400 mt-1">Override if auto-detect doesn't work</p>
@@ -1416,7 +1432,8 @@
               <option value="pm241">PM-241-BT (4 inch / 102mm)</option>
             </optgroup>
             <optgroup label="D-Series">
-              <option value="d-series">D30 / D35 / D50 / Q30 / Q30S</option>
+              <option value="d50">D50 (180 DPI, 18mm printhead)</option>
+              <option value="d-series">D30 / D35 / Q30 / Q30S (203 DPI)</option>
             </optgroup>
           </select>
           <div class="text-xs text-gray-400 mt-1">Override if auto-detect doesn't work</div>
@@ -1517,7 +1534,8 @@
             <option value="pm241">PM-241-BT (4 inch / 102mm)</option>
           </optgroup>
           <optgroup label="D-Series">
-            <option value="d-series">D30 / D35 / D50 / Q30 / Q30S</option>
+            <option value="d50">D50 (180 DPI, 18mm printhead)</option>
+            <option value="d-series">D30 / D35 / Q30 / Q30S (203 DPI)</option>
           </optgroup>
         </select>
         <button id="prompt-model-confirm" disabled class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -1988,19 +2006,27 @@
       <div class="p-4 overflow-y-auto" style="max-height: calc(100vh - 80px);">
         <!-- Label Settings -->
         <div class="mb-6">
-          <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Label Size</label>
+          <div class="flex items-center justify-between gap-2">
+            <label for="mobile-label-size" class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Label Size</label>
+            <div id="mobile-unit-toggle" class="unit-toggle unit-toggle-sm" role="group" aria-label="Measurement unit" title="Switch between millimeters and inches">
+              <button type="button" class="unit-toggle-btn active" data-unit="mm" aria-pressed="true">mm</button>
+              <button type="button" class="unit-toggle-btn" data-unit="in" aria-pressed="false">in</button>
+            </div>
+          </div>
           <div class="flex items-center gap-2 mt-1">
             <select id="mobile-label-size" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm">
-              <!-- D-series (D50) sizes — 44x16 is the confirmed working default -->
+              <!-- D-series (D50) sizes — 44x16 is the default -->
               <option value="44x16" selected>44x16mm</option>
               <option value="60x16">60x16mm</option>
               <option value="80x16">80x16mm</option>
               <option value="100x16">100x16mm</option>
+              <option value="40x18">40x18mm</option>
+              <option value="40x20">40x20mm</option>
+              <option value="50x19">50x19mm</option>
+              <option value="50x20">50x20mm</option>
               <option value="40x16">40x16mm</option>
               <option value="30x16">30x16mm</option>
               <option value="60x20">60x20mm</option>
-              <option value="50x20">50x20mm</option>
-              <option value="40x20">40x20mm</option>
               <option value="30x20">30x20mm</option>
               <option value="20x20">20x20mm</option>
               <option value="40x24">40x24mm</option>
@@ -2036,10 +2062,10 @@
           <!-- Custom size inputs (hidden by default) -->
           <div id="mobile-custom-size" class="hidden mt-2">
             <div class="flex items-center gap-2">
-              <input type="number" id="mobile-custom-width" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Width" min="10" max="300">
+              <input type="number" id="mobile-custom-width" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Width" min="10" max="300" step="1">
               <span class="text-gray-400 text-base">x</span>
-              <input type="number" id="mobile-custom-height" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Height" min="10" max="200">
-              <span class="text-base text-gray-400">mm</span>
+              <input type="number" id="mobile-custom-height" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-base" placeholder="Height" min="10" max="200" step="1">
+              <span id="mobile-custom-size-unit" class="text-base text-gray-400">mm</span>
             </div>
             <div class="flex items-center gap-2 mt-2">
               <label class="flex items-center gap-2 flex-1 cursor-pointer">
