@@ -991,31 +991,51 @@ export async function validateAndInstallGoogleFont(rawInput, options = {}) {
   }
 
   const encoded = encodeCss2Family(parsedFamily);
+  // Use discrete axis tuples instead of range syntax (e.g. 400..900):
+  // Google Fonts CSS2 rejects range syntax with HTTP 400 (without ACAO headers,
+  // which surfaces as a CORS TypeError in browser fetch) for static fonts like
+  // "Cherry Bomb One" and for variable fonts whose axis bounds are narrower than
+  // 400..900 (like "Space Grotesk" or "Caveat"). Discrete tuple lists return
+  // HTTP 200 with ACAO:* and only the weights/styles the font actually supports.
+  const ALL_DISCRETE_ITAL_WGHT =
+    'ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900';
+  const ALL_DISCRETE_WGHT = 'wght@100;200;300;400;500;600;700;800;900';
   const cascadeSpecs = [
-    `${encoded}:ital,wght@0,400..900;1,400..900`,
-    `${encoded}:wght@400..900`,
-    `${encoded}:wght@400;700`,
+    `${encoded}:${ALL_DISCRETE_ITAL_WGHT}`,
+    `${encoded}:${ALL_DISCRETE_WGHT}`,
     `${encoded}`,
   ];
 
   let matchedSpec = null;
   let matchedUrl = null;
   let matchedCss = null;
-  let networkError = false;
+  let serverError = false;
+  let timedOut = false;
+  let sawHttpNotFound = false;
+  let sawFetchError = false;
 
-  for (const spec of cascadeSpecs) {
-    const url = buildCss2Url(spec);
+  const fetchWithTimeout = async (url, fetchOptions = {}, limitMs = Math.max(timeoutMs, 4000)) => {
     let controller = null;
     let abortTimer = null;
     try {
       if (typeof AbortController !== 'undefined') {
         controller = new AbortController();
-        abortTimer = setTimeout(() => controller.abort(), Math.max(timeoutMs, 4000));
+        abortTimer = setTimeout(() => controller.abort(), limitMs);
       }
-      const res = await fetchImpl(url, {
+      return await fetchImpl(url, {
         method: 'GET',
+        ...fetchOptions,
         ...(controller ? { signal: controller.signal } : {}),
       });
+    } finally {
+      if (abortTimer !== null) clearTimeout(abortTimer);
+    }
+  };
+
+  for (const spec of cascadeSpecs) {
+    const url = buildCss2Url(spec);
+    try {
+      const res = await fetchWithTimeout(url);
       if (res.ok) {
         const cssText = await res.text();
         if (cssText && /@font-face/i.test(cssText)) {
@@ -1025,17 +1045,49 @@ export async function validateAndInstallGoogleFont(rawInput, options = {}) {
           break;
         }
       } else if (res.status >= 500) {
-        networkError = true;
+        serverError = true;
+      } else if (res.status === 400 || res.status === 404) {
+        sawHttpNotFound = true;
       }
-    } catch {
-      networkError = true;
-      break;
-    } finally {
-      if (abortTimer !== null) clearTimeout(abortTimer);
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        timedOut = true;
+        break;
+      }
+      // In browsers, Google Fonts omits Access-Control-Allow-Origin on HTTP 400,
+      // so both CORS-blocked 400s and offline failures throw TypeError. Keep trying
+      // simpler fallback specs instead of bailing out on the first failure.
+      sawFetchError = true;
     }
   }
 
   if (!matchedCss || !matchedUrl) {
+    let networkError = serverError || timedOut;
+
+    // If every spec threw a fetch error (and we never got a readable 400/404),
+    // distinguish a CORS-blocked 400 (unknown font) from genuinely being offline
+    // by probing a guaranteed-200 Google Fonts CSS2 URL with ACAO:*.
+    if (!networkError && sawFetchError && !sawHttpNotFound) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        networkError = true;
+      } else {
+        try {
+          const probeRes = await fetchWithTimeout(
+            `${GOOGLE_CSS2_BASE}?family=Inter&text=a`,
+            { cache: 'no-store' },
+            Math.min(Math.max(timeoutMs, 2500), 4000)
+          );
+          if (!probeRes.ok && probeRes.status >= 500) {
+            networkError = true;
+          }
+          // If probeRes.ok (or even a readable 4xx), Google Fonts is reachable,
+          // so the requested font was simply not found.
+        } catch {
+          networkError = true;
+        }
+      }
+    }
+
     return {
       ok: false,
       font: null,
@@ -1053,6 +1105,9 @@ export async function validateAndInstallGoogleFont(rawInput, options = {}) {
       : parsedMeta.weights.includes(400)
         ? 400
         : parsedMeta.weights[0];
+  const defaultStyle = parsedMeta.styles.includes('normal')
+    ? 'normal'
+    : (parsedMeta.styles[0] || 'normal');
 
   const fontRecord = {
     family: parsedMeta.family,
@@ -1076,7 +1131,7 @@ export async function validateAndInstallGoogleFont(rawInput, options = {}) {
   _injectedFamilies.add(fontRecord.family.toLowerCase());
   await awaitDocumentFontLoad(fontRecord.family, {
     weight: defaultWeight,
-    style: 'normal',
+    style: defaultStyle,
     size: 24,
     timeoutMs,
   });
@@ -1099,24 +1154,36 @@ export async function validateAndInstallGoogleFont(rawInput, options = {}) {
 
 /**
  * Batch-inject stylesheets for the curated title fonts (excluding dedicatedLink fonts
- * like Dela Gothic One, which load in their own <link> on demand) so the font picker
- * previews render quickly without blocking initial page load.
+ * like Dela Gothic One, which load in their own <link> on demand) and any user-saved
+ * custom Google Fonts so the font picker previews render quickly without blocking
+ * initial page load.
  */
 export function preloadCuratedPreviewFonts() {
-  if (_curatedBatchInjected) return;
-  _curatedBatchInjected = true;
+  if (!_curatedBatchInjected) {
+    _curatedBatchInjected = true;
 
-  const batchable = CURATED_TITLE_FONTS.filter(f => !f.dedicatedLink);
-  // Split into 2 tidy requests of ~11-12 families so URLs stay short and cacheable
-  const chunkSize = 12;
-  for (let i = 0; i < batchable.length; i += chunkSize) {
-    const chunk = batchable.slice(i, i + chunkSize);
-    const params = chunk.map(f => `family=${f.css2Family}`).join('&');
-    const url = `${GOOGLE_CSS2_BASE}?${params}&display=swap`;
-    injectStylesheetLink(url, `curated-batch-${i / chunkSize}`);
-    for (const f of chunk) {
-      _injectedFamilies.add(f.family.toLowerCase());
+    const batchable = CURATED_TITLE_FONTS.filter(f => !f.dedicatedLink);
+    // Split into 2 tidy requests of ~11-12 families so URLs stay short and cacheable
+    const chunkSize = 12;
+    for (let i = 0; i < batchable.length; i += chunkSize) {
+      const chunk = batchable.slice(i, i + chunkSize);
+      const params = chunk.map(f => `family=${f.css2Family}`).join('&');
+      const url = `${GOOGLE_CSS2_BASE}?${params}&display=swap`;
+      injectStylesheetLink(url, `curated-batch-${i / chunkSize}`);
+      for (const f of chunk) {
+        _injectedFamilies.add(f.family.toLowerCase());
+      }
     }
+  }
+
+  // Also inject stylesheets for saved custom Google Fonts individually so
+  // "My Google Fonts" previews render in their real typeface after page reload.
+  for (const custom of getCustomGoogleFonts()) {
+    const key = custom.family.toLowerCase();
+    if (_injectedFamilies.has(key)) continue;
+    const url = custom.css2Url || buildCss2Url(custom.css2Family || encodeCss2Family(custom.family));
+    injectStylesheetLink(url, custom.family);
+    _injectedFamilies.add(key);
   }
 }
 

@@ -111,18 +111,60 @@ test.describe('Wave 2B UX — Concept B Batch Strip, Curated Fonts & Lazy Sticke
     expect(docCount).toBe(2);
   });
 
-  test('3. Curated title fonts render in picker and + Add Google Font validates & persists custom fonts', async ({ page }) => {
-    // Mock Google Fonts CSS2 response cleanly for deterministic offline testing
+  test('3. Curated title fonts render in picker and + Add Google Font validates, distinguishes errors & persists across reload', async ({ page }) => {
+    let simulateOffline = false;
+    const requestedUrls = [];
+
+    // Mock Google Fonts CSS2 responses with realistic CORS behavior:
+    // - Valid fonts return HTTP 200 WITH access-control-allow-origin: *
+    // - Unknown fonts (or unsupported range syntax `..`) return HTTP 400 WITHOUT ACAO,
+    //   matching real fonts.googleapis.com behavior that triggers a browser CORS TypeError.
     await page.route('https://fonts.googleapis.com/css2*', async (route) => {
       const url = route.request().url();
-      if (url.includes('Rubik+Bubbles') || url.includes('Rubik%20Bubbles')) {
+      requestedUrls.push(url);
+
+      if (simulateOffline) {
+        await route.abort('internetdisconnected');
+        return;
+      }
+
+      // Real Google Fonts rejects range syntax (e.g. 400..900) on static single-weight fonts with 400 (no ACAO)
+      const hasRangeSyntax = /@\d+\.\.\d+|,\d+\.\.\d+/.test(url);
+
+      if (url.includes('family=Inter&text=a')) {
         await route.fulfill({
           status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'text/css; charset=utf-8',
+          body: `@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; src: local('Arial'); }`,
+        });
+      } else if ((url.includes('Cherry+Bomb+One') || url.includes('Cherry%20Bomb%20One')) && !hasRangeSyntax) {
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'text/css; charset=utf-8',
+          body: `@font-face { font-family: 'Cherry Bomb One'; font-style: normal; font-weight: 400; src: local('Arial'); }`,
+        });
+      } else if ((url.includes('Rubik+Bubbles') || url.includes('Rubik%20Bubbles')) && !hasRangeSyntax) {
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
           contentType: 'text/css; charset=utf-8',
           body: `@font-face { font-family: 'Rubik Bubbles'; font-style: normal; font-weight: 400; src: local('Arial'); }`,
         });
+      } else if (url.includes('Space+Grotesk') && !hasRangeSyntax) {
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'text/css; charset=utf-8',
+          body: [
+            `@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 300; src: local('Arial'); }`,
+            `@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 700; src: local('Arial'); }`,
+          ].join('\n'),
+        });
       } else {
-        await route.fulfill({ status: 400, body: 'Not Found' });
+        // Deliberately omit access-control-allow-origin to mirror real Google Fonts 400 responses
+        await route.fulfill({ status: 400, contentType: 'text/html; charset=utf-8', body: 'Bad Request' });
       }
     });
 
@@ -146,12 +188,30 @@ test.describe('Wave 2B UX — Concept B Batch Strip, Curated Fonts & Lazy Sticke
     await expect(page.locator('#google-font-modal')).toBeVisible();
     await expect(page.locator('#open-google-fonts-link')).toHaveAttribute('href', 'https://fonts.google.com');
 
-    // Test invalid font error handling first
+    // 1) Non-existent font (returns CORS-blocked 400) must report "not found", NOT offline
     await page.locator('#google-font-input').fill('DefinitelyNotARealFontXYZ');
     await page.locator('#google-font-submit').click();
     await expect(page.locator('#google-font-error')).toBeVisible();
+    await expect(page.locator('#google-font-error')).toContainText('was not found on Google Fonts');
 
-    // Install a valid font via specimen URL format
+    // 2) Genuine network failure must report "Could not reach Google Fonts"
+    simulateOffline = true;
+    await page.locator('#google-font-input').fill('Cherry Bomb One');
+    await page.locator('#google-font-submit').click();
+    await expect(page.locator('#google-font-error')).toBeVisible();
+    await expect(page.locator('#google-font-error')).toContainText('Could not reach Google Fonts');
+    simulateOffline = false;
+
+    // 3) Install single-weight font "Cherry Bomb One" by plain name
+    await page.locator('#google-font-input').fill('Cherry Bomb One');
+    await page.locator('#google-font-submit').click();
+    await expect(page.locator('#google-font-modal')).toBeHidden();
+    const cherryBtn = fontList.locator('button.font-item[data-family="Cherry Bomb One"]');
+    await expect(cherryBtn).toBeAttached();
+    await expect(cherryBtn).toHaveClass(/font-picker-selected/);
+
+    // 4) Install a second font via specimen URL format
+    await page.locator('#add-google-font-btn').click();
     await page.locator('#google-font-input').fill('https://fonts.google.com/specimen/Rubik+Bubbles');
     await page.locator('#google-font-submit').click();
 
@@ -162,11 +222,30 @@ test.describe('Wave 2B UX — Concept B Batch Strip, Curated Fonts & Lazy Sticke
     await expect(customBtn).toHaveClass(/font-picker-selected/);
     await expect(fontList.locator('button.remove-custom-font-btn[data-family="Rubik Bubbles"]')).toBeAttached();
 
-    // Verify persisted in localStorage
+    // Verify both fonts are persisted in localStorage with valid CSS2 URLs
     const savedCustom = await page.evaluate(() => {
       return JSON.parse(localStorage.getItem('phomymo_custom_google_fonts') || '[]');
     });
+    expect(savedCustom.some(f => f.family === 'Cherry Bomb One')).toBe(true);
     expect(savedCustom.some(f => f.family === 'Rubik Bubbles')).toBe(true);
+
+    // 5) Reload page and verify saved custom fonts reload cleanly into head & picker
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    const historyVisibleAfterReload = await page.locator('#view-history').evaluate(
+      el => !el.classList.contains('hidden')
+    );
+    if (historyVisibleAfterReload) {
+      await page.locator('#history-new-label').click();
+    }
+    await expect(page.locator('#view-editor')).toBeVisible();
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const links = Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'));
+        return links.some(l => (l.href || '').includes('Cherry+Bomb+One'));
+      });
+    }, { timeout: 4000 }).toBe(true);
+    await expect(page.locator('#font-list-inline button.font-item[data-family="Cherry Bomb One"]')).toBeAttached();
   });
 
   test('4. Lazy-loaded sticker packs load on demand, cross-pack search works, and Tabler bold stroke weights update cleanly', async ({ page }) => {
