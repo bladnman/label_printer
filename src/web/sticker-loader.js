@@ -362,23 +362,36 @@ export function loadPack(packId) {
 
 /**
  * Search across all packs instantaneously using search-index.json.
- * Optionally filters by packId and/or category, and automatically loads
+ * Optionally filters by packId/packIds and/or category, and automatically loads
  * the matching pack(s) so returned results include hydrated `sticker` objects.
  *
  * @param {string} query
- * @param {{ packId?: string|null, category?: string|null, limit?: number, preloadPacks?: boolean }} [options]
- * @returns {Promise<Array<{ packId: string, id: string, name: string, category: string, tags: string, score: number, sticker: object|null }>>}
+ * @param {{ packId?: string|null, packIds?: Iterable<string>|null, category?: string|null, limit?: number, preloadPacks?: boolean }} [options]
+ * @returns {Promise<Array<{ packId: string, id: string, name: string, category: string, tags: string, score: number, sticker: object|null }> & { totalMatches?: number }>}
  */
 export async function searchAllStickers(query, options = {}) {
   const {
     packId = null,
+    packIds = null,
     category = null,
     limit = 120,
     preloadPacks = true,
   } = options;
 
   const q = String(query || '').trim().toLowerCase();
-  const normPack = packId && packId !== 'all' ? normalizePackId(packId) : null;
+  let allowedPacks = null;
+  if (packIds != null) {
+    const normalized = [...packIds]
+      .filter(p => p && p !== 'all')
+      .map(p => normalizePackId(p))
+      .filter(Boolean);
+    if (normalized.length > 0) {
+      allowedPacks = new Set(normalized);
+    }
+  } else if (packId && packId !== 'all') {
+    const norm = normalizePackId(packId);
+    if (norm) allowedPacks = new Set([norm]);
+  }
   const catLow = category && category !== 'all' ? String(category).trim().toLowerCase() : null;
 
   const index = await loadSearchIndex();
@@ -387,7 +400,7 @@ export async function searchAllStickers(query, options = {}) {
   const scored = [];
 
   for (const entry of index.entries) {
-    if (normPack && entry.packId !== normPack) continue;
+    if (allowedPacks && !allowedPacks.has(entry.packId)) continue;
     if (catLow && entry._catLow !== catLow) continue;
 
     let score = 0;
@@ -433,7 +446,7 @@ export async function searchAllStickers(query, options = {}) {
     await Promise.all(neededPacks.map(pid => loadPack(pid).catch(() => null)));
   }
 
-  return top.map(({ entry, score }) => {
+  const results = top.map(({ entry, score }) => {
     const pack = _packCache.get(entry.packId);
     const sticker = pack ? (pack.byId.get(entry.id) || null) : null;
     return {
@@ -446,6 +459,8 @@ export async function searchAllStickers(query, options = {}) {
       sticker,
     };
   });
+  results.totalMatches = scored.length;
+  return results;
 }
 
 /**

@@ -175,27 +175,65 @@ test.describe('Wave 2B UX — Concept B Batch Strip, Curated Fonts & Lazy Sticke
     const drawer = page.locator('#sticker-drawer');
     await expect(drawer).toBeVisible();
 
-    // Essentials pack loads by default
+    // Initially no pack is selected (empty selection = all packs)
     await expect(drawer.locator('.sticker-drawer-tile').first()).toBeVisible({ timeout: 5000 });
+    await expect(drawer.locator('.pack-pill.active')).toHaveCount(0);
+    await expect(drawer.locator('.pack-pill[aria-pressed="true"]')).toHaveCount(0);
+    await expect(drawer.locator('#sticker-drawer-count')).toHaveText('(9,864)');
 
-    // Switch to Phosphor pack on demand
-    await drawer.locator('.pack-pill[data-pack="phosphor"]').click();
-    await expect(drawer.locator('.sticker-drawer-tile').first()).toBeVisible({ timeout: 5000 });
-
-    // Switch to Fluent Emoji pack on demand
-    await drawer.locator('.pack-pill[data-pack="fluent-emoji"]').click();
-    await expect(drawer.locator('.sticker-drawer-tile').first()).toBeVisible({ timeout: 5000 });
-
-    // Cross-pack search across all 9,864 stickers
+    // Cross-pack search across all 9,864 stickers when no pack is selected
     const searchInput = page.locator('#sticker-drawer-search');
-    await searchInput.fill('coffee');
-    await expect(drawer.locator('.sticker-drawer-tile').first()).toBeVisible({ timeout: 5000 });
-    const searchCount = await drawer.locator('.sticker-drawer-tile').count();
-    expect(searchCount).toBeGreaterThan(2);
+    await searchInput.fill('heart');
+    await expect.poll(async () => {
+      return drawer.locator('.sticker-drawer-tile').evaluateAll(
+        els => [...new Set(els.map(el => el.dataset.pack))].length
+      );
+    }).toBeGreaterThan(2);
 
-    // Clear search and switch to Tabler pack, place first Tabler sticker
-    await drawer.locator('.pack-pill[data-pack="tabler"]').click();
-    const firstTablerTile = drawer.locator('.sticker-drawer-tile').first();
+    // Toggle Phosphor on: search stays active and filters strictly to Phosphor
+    const phosphorPill = drawer.locator('.pack-pill[data-pack="phosphor"]');
+    const fluentPill = drawer.locator('.pack-pill[data-pack="fluent-emoji"]');
+    const tablerPill = drawer.locator('.pack-pill[data-pack="tabler"]');
+
+    await phosphorPill.click();
+    await expect(phosphorPill).toHaveClass(/active/);
+    await expect(phosphorPill).toHaveAttribute('aria-pressed', 'true');
+    await expect(searchInput).toHaveValue('heart');
+    await expect(searchInput).toHaveAttribute('placeholder', 'Search Phosphor…');
+    await expect.poll(async () => {
+      return drawer.locator('.sticker-drawer-tile').evaluateAll(
+        els => [...new Set(els.map(el => el.dataset.pack))]
+      );
+    }).toEqual(['phosphor']);
+
+    // Toggle Fluent Emoji on as well: both packs are selected and search includes both
+    await fluentPill.click();
+    await expect(phosphorPill).toHaveAttribute('aria-pressed', 'true');
+    await expect(fluentPill).toHaveAttribute('aria-pressed', 'true');
+    await expect(searchInput).toHaveAttribute('placeholder', 'Search 2 selected packs…');
+    await expect.poll(async () => {
+      return drawer.locator('.sticker-drawer-tile').evaluateAll(
+        els => [...new Set(els.map(el => el.dataset.pack))].sort()
+      );
+    }).toEqual(['fluent-emoji', 'phosphor']);
+
+    // Toggle both off: returns to none selected (= all packs)
+    await phosphorPill.click();
+    await fluentPill.click();
+    await expect(drawer.locator('.pack-pill.active')).toHaveCount(0);
+    await expect(searchInput).toHaveAttribute('placeholder', 'Search all 9,864 stickers…');
+    await expect.poll(async () => {
+      return drawer.locator('.sticker-drawer-tile').evaluateAll(
+        els => [...new Set(els.map(el => el.dataset.pack))].length
+      );
+    }).toBeGreaterThan(2);
+
+    // Clear search, toggle Tabler pack on, verify sub-categories appear, and place first Tabler sticker
+    await searchInput.fill('');
+    await tablerPill.click();
+    await expect(tablerPill).toHaveAttribute('aria-pressed', 'true');
+    await expect(drawer.locator('.drawer-cat-chip').first()).toBeVisible({ timeout: 5000 });
+    const firstTablerTile = drawer.locator('.sticker-drawer-tile[data-pack="tabler"]').first();
     await expect(firstTablerTile).toBeVisible({ timeout: 5000 });
     await firstTablerTile.click();
 
@@ -203,6 +241,16 @@ test.describe('Wave 2B UX — Concept B Batch Strip, Curated Fonts & Lazy Sticke
     await expect(page.locator('#props-icon')).toBeVisible();
     await expect(page.locator('#prop-sticker-stroke-value')).toHaveText('2.75px');
     await expect(page.locator('#sticker-weight-presets button[data-weight-preset="bold"]')).toHaveClass(/active/);
+
+    // Inline swap browser also starts with no pack selected (all packs) and toggles cleanly
+    await expect(page.locator('#inline-icon-categories .inline-icon-cat-tab[aria-pressed="true"]')).toHaveCount(0);
+    await page.locator('#inline-icon-categories .inline-icon-cat-tab[data-pack="health"]').click();
+    await expect(page.locator('#inline-icon-categories .inline-icon-cat-tab[data-pack="health"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => {
+      return page.locator('#inline-icon-grid .inline-icon-item').evaluateAll(
+        els => [...new Set(els.map(el => el.dataset.pack))]
+      );
+    }).toEqual(['health']);
 
     // Change Stroke Weight from Bold (2.75) to Heavy (3.5)
     await page.locator('#sticker-weight-presets button[data-weight-preset="heavy"]').click();

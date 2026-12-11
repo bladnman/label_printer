@@ -820,6 +820,15 @@ button.toolbar-btn.toolbar-btn-menu {
   border-color: #18181b;
   color: #ffffff;
 }
+.pack-pill.active:hover {
+  background: #27272a;
+  border-color: #27272a;
+  color: #ffffff;
+}
+.pack-pill:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
 
 /* Bottom Collapsible Session Filmstrip */
 .filmstrip-wrap {

@@ -6089,24 +6089,134 @@ let stickerFavorites = (() => {
   return [...new Set(migrated)];
 })();
 
-let drawerActivePack = 'essentials';
+const drawerSelectedPacks = new Set();
 let drawerActiveCategory = 'All';
 let drawerSearchQuery = '';
 let drawerVisibleLimit = STICKER_PAGE_LIMIT;
 let drawerDebounceTimer = null;
 let drawerRequestSeq = 0;
 
-let modalActivePack = 'essentials';
+const modalSelectedPacks = new Set();
 let modalActiveCategory = 'All';
 let modalSearchQuery = '';
 let modalVisibleLimit = STICKER_PAGE_LIMIT;
 let iconPickerDebounceTimer = null;
 let modalRequestSeq = 0;
 
-let inlineActivePack = 'essentials';
+const inlineSelectedPacks = new Set();
 let inlineVisibleLimit = 90;
 let inlineIconDebounceTimer = null;
 let inlineRequestSeq = 0;
+
+function togglePackInSet(packSet, packId) {
+  if (packSet.has(packId)) {
+    packSet.delete(packId);
+  } else {
+    packSet.add(packId);
+  }
+}
+
+function getStickerSearchPlaceholder(selectedPacks, suffix = '') {
+  const end = suffix ? ` ${suffix}` : '';
+  if (!selectedPacks || selectedPacks.size === 0) {
+    return `Search all 9,864 stickers${end}…`;
+  }
+  if (selectedPacks.size === 1) {
+    const [onlyId] = selectedPacks;
+    const label = onlyId === 'favorites'
+      ? 'Favorites'
+      : (PACK_PILL_LABELS[onlyId] || STICKER_PACKS.find(p => p.id === onlyId)?.shortLabel || onlyId);
+    return `Search ${label}${end}…`;
+  }
+  return `Search ${selectedPacks.size} selected packs${end}…`;
+}
+
+async function queryStickersForSelection({ query = '', selectedPacks, activeCategory = 'All', limit = STICKER_PAGE_LIMIT }) {
+  const q = String(query || '').trim();
+  const hasFavorites = selectedPacks.has('favorites');
+  const regularPacks = [...selectedPacks].filter(id => id !== 'favorites');
+  const isFavoritesOnly = hasFavorites && regularPacks.length === 0;
+
+  if (isFavoritesOnly) {
+    const favItems = await resolveFavoriteStickers(q);
+    return {
+      items: favItems.slice(0, limit),
+      totalCount: favItems.length,
+      categories: [],
+      resolvedCategory: 'All',
+      isFavoritesOnly: true,
+    };
+  }
+
+  // Single regular pack browse (no search query): load pack directly to expose sub-category chips
+  if (!q && !hasFavorites && regularPacks.length === 1) {
+    const pack = await loadPack(regularPacks[0]);
+    const categories = Array.isArray(pack.categories) ? pack.categories : [...pack.byCategory.keys()];
+    const resolvedCategory = activeCategory !== 'All' && categories.includes(activeCategory)
+      ? activeCategory
+      : 'All';
+    const allItems = resolvedCategory === 'All'
+      ? pack.items
+      : (pack.byCategory.get(resolvedCategory) || []);
+    return {
+      items: allItems.slice(0, limit),
+      totalCount: allItems.length,
+      categories,
+      resolvedCategory,
+      isFavoritesOnly: false,
+    };
+  }
+
+  // Favorites combined with one or more regular packs
+  if (hasFavorites && regularPacks.length > 0) {
+    const [favItems, results] = await Promise.all([
+      resolveFavoriteStickers(q),
+      searchAllStickers(q, { packIds: regularPacks, limit, preloadPacks: true }),
+    ]);
+    const seen = new Set();
+    const combined = [];
+    for (const s of favItems) {
+      const key = stickerFavKey(s);
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(s);
+      }
+    }
+    for (const r of results) {
+      if (!r.sticker) continue;
+      const key = stickerFavKey(r.sticker);
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(r.sticker);
+      }
+    }
+    const regularSet = new Set(regularPacks.map(normalizePackId));
+    const extraFavs = favItems.filter(s => !regularSet.has(normalizePackId(s.packId))).length;
+    const totalCount = (results.totalMatches ?? results.length) + extraFavs;
+    return {
+      items: combined.slice(0, limit),
+      totalCount,
+      categories: [],
+      resolvedCategory: 'All',
+      isFavoritesOnly: false,
+    };
+  }
+
+  // Default: empty selection (= all packs), multi-pack browse, or search scoped to selected packs
+  const results = await searchAllStickers(q, {
+    packIds: regularPacks,
+    limit,
+    preloadPacks: true,
+  });
+  const items = results.map(r => r.sticker).filter(Boolean);
+  return {
+    items,
+    totalCount: results.totalMatches ?? items.length,
+    categories: [],
+    resolvedCategory: 'All',
+    isFavoritesOnly: false,
+  };
+}
 
 const PACK_PILL_LABELS = {
   essentials: 'Essentials',
@@ -6144,8 +6254,10 @@ function toggleStickerFavorite(sticker) {
     stickerFavorites = [key, ...stickerFavorites];
   }
   saveStickerFavorites();
+  renderStickerDrawerPacks();
   refreshStickerDrawer();
   if (!$('#icon-picker-dialog')?.classList.contains('hidden')) {
+    renderModalStickerPacks();
     refreshModalStickerPicker();
   }
 }
@@ -6231,20 +6343,20 @@ function renderStickerDrawerPacks() {
   ];
 
   container.innerHTML = pills.map(p => {
-    const active = p.id === drawerActivePack && !drawerSearchQuery.trim();
-    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}">${p.label}</button>`;
+    const active = drawerSelectedPacks.has(p.id);
+    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}" aria-pressed="${active ? 'true' : 'false'}">${p.label}</button>`;
   }).join('');
+
+  const searchInput = $('#sticker-drawer-search');
+  if (searchInput) {
+    searchInput.placeholder = getStickerSearchPlaceholder(drawerSelectedPacks);
+  }
 
   container.querySelectorAll('.pack-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      drawerActivePack = btn.dataset.pack;
+      togglePackInSet(drawerSelectedPacks, btn.dataset.pack);
       drawerActiveCategory = 'All';
       drawerVisibleLimit = STICKER_PAGE_LIMIT;
-      if (drawerSearchQuery) {
-        drawerSearchQuery = '';
-        const input = $('#sticker-drawer-search');
-        if (input) input.value = '';
-      }
       renderStickerDrawerPacks();
       refreshStickerDrawer();
     });
@@ -6263,32 +6375,24 @@ async function refreshStickerDrawer() {
   grid.innerHTML = '<div class="text-xs text-gray-400 text-center py-8">Loading stickers…</div>';
 
   try {
-    let items = [];
-    let categories = [];
+    const {
+      items: slice,
+      totalCount,
+      categories,
+      resolvedCategory,
+      isFavoritesOnly,
+    } = await queryStickersForSelection({
+      query,
+      selectedPacks: drawerSelectedPacks,
+      activeCategory: drawerActiveCategory,
+      limit: drawerVisibleLimit,
+    });
+    if (reqId !== drawerRequestSeq) return;
 
-    if (query) {
-      if (catsContainer) catsContainer.innerHTML = '';
-      const results = await searchAllStickers(query, { limit: 120, preloadPacks: true });
-      if (reqId !== drawerRequestSeq) return;
-      items = results.map(r => r.sticker).filter(Boolean);
-    } else if (drawerActivePack === 'favorites') {
-      if (catsContainer) catsContainer.innerHTML = '';
-      items = await resolveFavoriteStickers('');
-      if (reqId !== drawerRequestSeq) return;
-    } else {
-      const pack = await loadPack(drawerActivePack);
-      if (reqId !== drawerRequestSeq) return;
-      categories = Array.isArray(pack.categories) ? pack.categories : [...pack.byCategory.keys()];
-      if (drawerActiveCategory !== 'All' && !categories.includes(drawerActiveCategory)) {
-        drawerActiveCategory = 'All';
-      }
-      items = drawerActiveCategory === 'All'
-        ? pack.items
-        : (pack.byCategory.get(drawerActiveCategory) || []);
-    }
+    drawerActiveCategory = resolvedCategory;
 
     if (countEl) {
-      countEl.textContent = items.length ? `(${items.length.toLocaleString()})` : '';
+      countEl.textContent = totalCount ? `(${totalCount.toLocaleString()})` : '';
     }
 
     // Render category chips when browsing a single pack with multiple categories
@@ -6314,22 +6418,21 @@ async function refreshStickerDrawer() {
       }
     }
 
-    if (items.length === 0) {
+    if (slice.length === 0) {
       grid.innerHTML = `<div class="text-xs text-gray-400 text-center py-8">${
-        drawerActivePack === 'favorites' && !query
+        isFavoritesOnly && !query
           ? 'Star any sticker to save it to Favorites.'
           : 'No matching stickers found.'
       }</div>`;
       return;
     }
 
-    const slice = items.slice(0, drawerVisibleLimit);
     const tilesHtml = slice.map((item, idx) => {
       const svgPreview = renderStickerPreviewSvg(item, 28);
       const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
       const isFav = isStickerFavorite(item);
       const starFill = isFav ? 'fill="#f59e0b" stroke="#f59e0b"' : 'fill="none" stroke="currentColor"';
-      return `<button type="button" class="sticker-drawer-tile group relative flex flex-col items-center gap-1 p-1.5 rounded-lg border border-gray-100 hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer bg-white" data-idx="${idx}" title="${escapeHtml(displayName)} (${escapeHtml(item.packId)})">
+      return `<button type="button" class="sticker-drawer-tile group relative flex flex-col items-center gap-1 p-1.5 rounded-lg border border-gray-100 hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer bg-white" data-idx="${idx}" data-pack="${escapeHtml(item.packId)}" title="${escapeHtml(displayName)} (${escapeHtml(item.packId)})">
         <span class="sticker-fav-btn absolute top-0.5 right-0.5 w-4 h-4 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 ${isFav ? '!opacity-100' : ''} hover:bg-amber-50 transition-opacity" data-idx="${idx}" title="${isFav ? 'Remove favorite' : 'Favorite'}">
           <svg class="w-2.5 h-2.5 text-gray-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
         </span>
@@ -6338,8 +6441,8 @@ async function refreshStickerDrawer() {
       </button>`;
     }).join('');
 
-    const moreBtnHtml = items.length > slice.length
-      ? `<button type="button" id="sticker-drawer-more" class="w-full mt-2 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Show more (${items.length - slice.length} left)</button>`
+    const moreBtnHtml = totalCount > slice.length
+      ? `<button type="button" id="sticker-drawer-more" class="w-full mt-2 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Show more (${(totalCount - slice.length).toLocaleString()} left)</button>`
       : '';
 
     grid.innerHTML = `<div class="grid grid-cols-3 gap-1.5">${tilesHtml}</div>${moreBtnHtml}`;
@@ -6381,7 +6484,7 @@ function showIconPicker() {
   const searchInput = $('#icon-picker-search');
   if (searchInput) searchInput.value = '';
   modalSearchQuery = '';
-  modalActivePack = 'essentials';
+  modalSelectedPacks.clear();
   modalActiveCategory = 'All';
   modalVisibleLimit = STICKER_PAGE_LIMIT;
 
@@ -6403,20 +6506,23 @@ function renderModalStickerPacks() {
   if (!container) return;
   const pills = [
     ...STICKER_PACKS.map(p => ({ id: p.id, label: PACK_PILL_LABELS[p.id] || p.shortLabel || p.label })),
-    { id: 'favorites', label: '★ Favs' },
+    { id: 'favorites', label: `★ Favs${stickerFavorites.length ? ` (${stickerFavorites.length})` : ''}` },
   ];
   container.innerHTML = pills.map(p => {
-    const active = p.id === modalActivePack && !modalSearchQuery.trim();
-    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}">${p.label}</button>`;
+    const active = modalSelectedPacks.has(p.id);
+    return `<button type="button" class="pack-pill${active ? ' active' : ''}" data-pack="${p.id}" aria-pressed="${active ? 'true' : 'false'}">${p.label}</button>`;
   }).join('');
+
+  const searchInput = $('#icon-picker-search');
+  if (searchInput) {
+    searchInput.placeholder = getStickerSearchPlaceholder(modalSelectedPacks);
+  }
+
   container.querySelectorAll('.pack-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      modalActivePack = btn.dataset.pack;
+      togglePackInSet(modalSelectedPacks, btn.dataset.pack);
       modalActiveCategory = 'All';
       modalVisibleLimit = STICKER_PAGE_LIMIT;
-      modalSearchQuery = '';
-      const input = $('#icon-picker-search');
-      if (input) input.value = '';
       renderModalStickerPacks();
       refreshModalStickerPicker();
     });
@@ -6433,26 +6539,21 @@ async function refreshModalStickerPicker() {
   grid.innerHTML = '<div class="text-sm text-gray-400 text-center py-8">Loading stickers…</div>';
 
   try {
-    let items = [];
-    let categories = [];
-    if (query) {
-      if (catsContainer) catsContainer.innerHTML = '';
-      const results = await searchAllStickers(query, { limit: 120, preloadPacks: true });
-      if (reqId !== modalRequestSeq) return;
-      items = results.map(r => r.sticker).filter(Boolean);
-    } else if (modalActivePack === 'favorites') {
-      if (catsContainer) catsContainer.innerHTML = '';
-      items = await resolveFavoriteStickers('');
-      if (reqId !== modalRequestSeq) return;
-    } else {
-      const pack = await loadPack(modalActivePack);
-      if (reqId !== modalRequestSeq) return;
-      categories = Array.isArray(pack.categories) ? pack.categories : [...pack.byCategory.keys()];
-      if (modalActiveCategory !== 'All' && !categories.includes(modalActiveCategory)) {
-        modalActiveCategory = 'All';
-      }
-      items = modalActiveCategory === 'All' ? pack.items : (pack.byCategory.get(modalActiveCategory) || []);
-    }
+    const {
+      items: slice,
+      totalCount,
+      categories,
+      resolvedCategory,
+      isFavoritesOnly,
+    } = await queryStickersForSelection({
+      query,
+      selectedPacks: modalSelectedPacks,
+      activeCategory: modalActiveCategory,
+      limit: modalVisibleLimit,
+    });
+    if (reqId !== modalRequestSeq) return;
+
+    modalActiveCategory = resolvedCategory;
 
     if (catsContainer) {
       if (!query && categories.length > 1) {
@@ -6465,6 +6566,7 @@ async function refreshModalStickerPicker() {
         catsContainer.querySelectorAll('.icon-category-tab').forEach(btn => {
           btn.addEventListener('click', () => {
             modalActiveCategory = btn.dataset.category;
+            modalVisibleLimit = STICKER_PAGE_LIMIT;
             refreshModalStickerPicker();
           });
         });
@@ -6473,18 +6575,21 @@ async function refreshModalStickerPicker() {
       }
     }
 
-    if (items.length === 0) {
-      grid.innerHTML = '<div class="text-sm text-gray-400 text-center py-8">No stickers found</div>';
+    if (slice.length === 0) {
+      grid.innerHTML = `<div class="text-sm text-gray-400 text-center py-8">${
+        isFavoritesOnly && !query
+          ? 'Star any sticker to save it to Favorites.'
+          : 'No stickers found'
+      }</div>`;
       return;
     }
 
-    const slice = items.slice(0, modalVisibleLimit);
     const gridHtml = slice.map((item, idx) => {
       const svgPreview = renderStickerPreviewSvg(item, 32);
       const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
       const isFav = isStickerFavorite(item);
       const starFill = isFav ? 'fill="orange" stroke="orange"' : 'fill="none" stroke="currentColor"';
-      return `<button type="button" class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-idx="${idx}" title="${escapeHtml(displayName)}">
+      return `<button type="button" class="icon-grid-item relative flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors" data-idx="${idx}" data-pack="${escapeHtml(item.packId)}" title="${escapeHtml(displayName)} (${escapeHtml(item.packId)})">
         <span class="icon-fav-btn absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors" data-idx="${idx}">
           <svg class="w-3 h-3 text-gray-400 hover:text-orange-400" ${starFill} viewBox="0 0 24 24" stroke-width="2"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
         </span>
@@ -6493,7 +6598,11 @@ async function refreshModalStickerPicker() {
       </button>`;
     }).join('');
 
-    grid.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>`;
+    const moreBtnHtml = totalCount > slice.length
+      ? `<button type="button" id="icon-picker-more" class="w-full mt-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Show more (${(totalCount - slice.length).toLocaleString()} left)</button>`
+      : '';
+
+    grid.innerHTML = `<div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${gridHtml}</div>${moreBtnHtml}`;
 
     grid.querySelectorAll('.icon-grid-item').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -6511,6 +6620,10 @@ async function refreshModalStickerPicker() {
         const sticker = slice[Number(btn.dataset.idx)];
         if (sticker) toggleStickerFavorite(sticker);
       });
+    });
+    $('#icon-picker-more')?.addEventListener('click', () => {
+      modalVisibleLimit += STICKER_PAGE_LIMIT;
+      refreshModalStickerPicker();
     });
   } catch (err) {
     if (reqId !== modalRequestSeq) return;
@@ -6753,7 +6866,6 @@ function updateStickerPropertiesUI(element) {
   }
 
   // Sync swap browser pack tabs & grid
-  if (!inlineActivePack) inlineActivePack = packId || 'essentials';
   buildInlineIconCategoryTabs();
   refreshInlineStickerGrid();
 }
@@ -6768,17 +6880,20 @@ function buildInlineIconCategoryTabs() {
   }));
 
   container.innerHTML = pills.map(p => {
-    const isActive = p.id === inlineActivePack;
-    const cls = isActive ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
-    return `<button type="button" class="inline-icon-cat-tab flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${cls} whitespace-nowrap" data-pack="${p.id}">${p.label}</button>`;
+    const isActive = inlineSelectedPacks.has(p.id);
+    const cls = isActive ? 'bg-gray-900 text-white hover:bg-gray-800' : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+    return `<button type="button" class="inline-icon-cat-tab flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${cls} whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1" data-pack="${p.id}" aria-pressed="${isActive ? 'true' : 'false'}">${p.label}</button>`;
   }).join('');
+
+  const searchInput = $('#inline-icon-search');
+  if (searchInput) {
+    searchInput.placeholder = getStickerSearchPlaceholder(inlineSelectedPacks, 'to swap');
+  }
 
   container.querySelectorAll('.inline-icon-cat-tab').forEach(btn => {
     btn.addEventListener('click', () => {
-      inlineActivePack = btn.dataset.pack;
+      togglePackInSet(inlineSelectedPacks, btn.dataset.pack);
       inlineVisibleLimit = 90;
-      const searchInput = $('#inline-icon-search');
-      if (searchInput) searchInput.value = '';
       buildInlineIconCategoryTabs();
       refreshInlineStickerGrid();
     });
@@ -6797,23 +6912,19 @@ async function refreshInlineStickerGrid() {
   container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">Loading…</div>';
 
   try {
-    let items = [];
-    if (query) {
-      const results = await searchAllStickers(query, { limit: 90, preloadPacks: true });
-      if (reqId !== inlineRequestSeq) return;
-      items = results.map(r => r.sticker).filter(Boolean);
-    } else {
-      const pack = await loadPack(inlineActivePack);
-      if (reqId !== inlineRequestSeq) return;
-      items = pack.items;
-    }
+    const { items: slice } = await queryStickersForSelection({
+      query,
+      selectedPacks: inlineSelectedPacks,
+      activeCategory: 'All',
+      limit: inlineVisibleLimit,
+    });
+    if (reqId !== inlineRequestSeq) return;
 
-    if (!items || items.length === 0) {
+    if (!slice || slice.length === 0) {
       container.innerHTML = '<div class="text-xs text-gray-400 text-center py-4">No stickers found</div>';
       return;
     }
 
-    const slice = items.slice(0, inlineVisibleLimit);
     const activePack = element ? normalizePackId(element.packId || (element.type === 'emoji' ? 'openmoji' : 'tabler')) : '';
     const activeId = element ? (element.stickerId || element.iconName || element.emojiHexcode || element.emojiName) : '';
 
@@ -6822,7 +6933,7 @@ async function refreshInlineStickerGrid() {
       const displayName = (item.name || item.id).replace(/[-_]/g, ' ');
       const isSelected = activePack === normalizePackId(item.packId) && activeId === (item.id || item.hexcode || item.name);
       const selectedClass = isSelected ? ' ring-2 ring-blue-400 bg-blue-50' : '';
-      return `<button type="button" class="inline-icon-item flex flex-col items-center gap-0.5 p-1.5 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${selectedClass}" data-idx="${idx}" title="${escapeHtml(displayName)}">
+      return `<button type="button" class="inline-icon-item flex flex-col items-center gap-0.5 p-1.5 rounded-lg hover:bg-gray-100 active:bg-gray-200 cursor-pointer border border-transparent hover:border-gray-200 transition-colors${selectedClass}" data-idx="${idx}" data-pack="${escapeHtml(item.packId)}" title="${escapeHtml(displayName)} (${escapeHtml(item.packId)})">
         <div class="w-6 h-6 flex items-center justify-center">${svgPreview}</div>
         <span class="text-[9px] text-gray-500 leading-tight text-center truncate w-full">${escapeHtml(displayName)}</span>
       </button>`;
